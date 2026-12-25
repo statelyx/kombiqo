@@ -41,6 +41,19 @@ workflows:
         # Upload for the existing internal group; do not request external beta review.
         submit_to_testflight: false
         submit_to_app_store: false
+  store-screenshots:
+    name: Kombiqo App Store screenshots
+    max_build_duration: 15
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: kombiqo-app-store
+    environment:
+      node: 22.19.0
+    scripts:
+      - name: Upload screenshots
+        script: |
+          export APP_VERSION=$(node -p "require('./package.json').version")
+          fastlane ios screenshots
   android-debug:
     name: Kombiqo Android test APK
     max_build_duration: 45
