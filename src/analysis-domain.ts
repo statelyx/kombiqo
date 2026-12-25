@@ -69,6 +69,12 @@ function fromKinds(kinds: { kind: string; confidence: number }[]): { category: C
   const [, noun, subtype] = KINDS[best.kind];
   return { category, noun, subtype };
 }
+/** Is this a picture of something from the category? Tops, jackets and dresses are too close to tell apart strictly. */
+export function looksLike(category: Category, evidence: Evidence): boolean {
+  if (!evidence.kinds?.length) return true;
+  const upper: Category[] = ['Üstler', 'Dış giyim', 'Elbiseler'], near = upper.includes(category) ? upper : [category];
+  return evidence.kinds.reduce((sum, entry) => sum + (near.includes(KINDS[entry.kind]?.[0]) && Number.isFinite(entry.confidence) ? entry.confidence : 0), 0) >= .5;
+}
 export const nameFor = (colorName: string | undefined, noun: string) => { const text = colorName ? `${colorName} ${noun}` : noun; return text.charAt(0).toLocaleUpperCase('tr') + text.slice(1); };
 
 export function fromEvidence(e: Evidence): Analysis {
@@ -98,7 +104,7 @@ export function fromPiece(piece: OutfitPiece): Garment & { sure: boolean } {
   const found = total > 0 ? fromKinds(kinds.map(entry => ({ ...entry, confidence: entry.confidence / total }))) : undefined;
   const category = found?.category ?? allowed[0], colorName = dominantColor(piece.pixels ?? []);
   const color = COLORS.find(entry => entry.name === colorName) ?? COLORS[0];
-  return { id: '', name: nameFor(colorName, found?.noun ?? PLAIN[category]), category, subtype: found?.subtype, color: color.hex, colorName: color.name, fit: 'Düz', styles: ['Minimal'], occasions: ['Günlük'], image: piece.image, cutout: true, sure: total >= .35 };
+  return { id: '', name: nameFor(colorName, found?.noun ?? PLAIN[category]), category, subtype: found?.subtype, color: color.hex, colorName: color.name, fit: 'Düz', styles: ['Minimal'], occasions: ['Günlük'], image: piece.image, cutout: true, worn: true, sure: total >= .35 };
 }
 
 export function hasAnalysis(a: Analysis) { return Object.values(a).some(v => v !== undefined && (!Array.isArray(v) || v.length > 0)); }

@@ -14,9 +14,8 @@ function GarmentArtBase({ item, size = 130, hanger = false, tile }: { item: Garm
   if (item.image) return <View accessible accessibilityLabel={item.name} style={{ width: size, height: size * 1.2, backgroundColor: item.backdrop === 'Taş' ? '#E0DFDB' : item.backdrop === 'Krem' ? '#F2EDE3' : tile, borderRadius: 16 }}>
     {item.cutout && <Svg width={size} height={size * 1.2} viewBox="0 0 160 192" style={{ position: 'absolute' }}>
       <Ellipse cx="80" cy="179" rx="43" ry="5" fill="#30251C" opacity="0.09" />
-      {hanger && <ProductHanger category={item.category} />}
-    </Svg>}
-    <View style={{ marginTop: item.cutout && hanger ? size * .21 : 0, alignItems: 'center' }}><ProductImage image={item.category === 'Ayakkabılar' && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image} strokes={item.preferredAngle === 'second' ? [] : item.brush} width={item.cutout && hanger ? size * .8 : size} height={item.cutout && hanger ? size * .96 : size * 1.2} /></View>
+      </Svg>}
+    <View style={{ alignItems: 'center' }}><ProductImage image={item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image} strokes={item.preferredAngle === 'second' ? [] : item.brush} width={size} height={size * 1.2} /></View>
   </View>;
   return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Svg width={size} height={size * 1.2} viewBox="0 0 160 192">
     <Defs><LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={item.color} /><Stop offset="1" stopColor={item.color} stopOpacity="0.78" /></LinearGradient></Defs>

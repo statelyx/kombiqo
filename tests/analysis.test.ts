@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dominantColor, fromEvidence, sanitizeAnalysis, fromPiece } from '../src/analysis-domain';
+import { dominantColor, fromEvidence, sanitizeAnalysis, fromPiece, looksLike } from '../src/analysis-domain';
 import { createBackup, emptyData, parseBackup } from '../src/domain';
 
 describe('photo suggestions', () => {
@@ -46,4 +46,11 @@ it('sorts the pieces of a mirror photo by where they sit on the body', () => {
   expect(fromPiece({ part: 'upper', image: 'x', kinds, pixels: grey })).toMatchObject({ category: 'Dış giyim', subtype: 'Mont' });
   expect(fromPiece({ part: 'shoes', image: 'x', kinds, pixels: grey })).toMatchObject({ category: 'Ayakkabılar', name: 'Gri sneaker', sure: true });
   expect(fromPiece({ part: 'all', image: 'x' })).toMatchObject({ category: 'Elbiseler', name: 'Elbise', sure: false });
+});
+
+it('accepts a studio picture only when it still shows that sort of thing', () => {
+  expect(looksLike('Ayakkabılar', { kinds: [{ kind: 'sneaker', confidence: .6 }, { kind: 'canta', confidence: .4 }] })).toBe(true);
+  expect(looksLike('Üstler', { kinds: [{ kind: 'mont', confidence: .7 }] })).toBe(true);
+  expect(looksLike('Altlar', { kinds: [{ kind: 'canta', confidence: .7 }, { kind: 'jean', confidence: .3 }] })).toBe(false);
+  expect(looksLike('Altlar', {})).toBe(true);
 });
