@@ -67,7 +67,8 @@ export async function loadTexture(gl: GL, item: Garment): Promise<Picture> {
 }
 
 type Line = { points: [number, number][]; width: number; line?: boolean };
-const HOOK: [number, number][] = [[-.045, -.035], [-.042, .005], [-.022, .03], [.008, .034], [.034, .014], [.036, -.018], [.014, -.05], [0, -.085], [0, -.2]];
+// Hanger hook: most of a circle over the line, then the neck.
+const HOOK: [number, number][] = [...Array.from({ length: 15 }, (_, i): [number, number] => { const a = Math.PI * (1.08 - i / 14 * 1.42); return [Math.cos(a) * .04, -.006 + Math.sin(a) * .04]; }), [.022, -.052], [.006, -.07], [0, -.095], [0, -.2]];
 // How a piece hangs: the size of its cloth, where it starts below the line, and what holds it.
 export function hangFor(item: Garment, picture: Pick<Picture, 'aspect' | 'drawn'>): { shape: Shape; strings: Line[] } {
   const width = Math.min(1, 1.2 * picture.aspect), height = width / picture.aspect;

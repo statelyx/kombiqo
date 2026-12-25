@@ -27,12 +27,14 @@ export class Cloth {
   private rollSpeed = 0;
   private lastHook?: Vec;
   private hookSpeed = 0;
+  private lastYaw = 0;
 
   constructor(readonly shape: Shape) {}
 
   // Moves the cloth forward and returns how fast its liveliest point still moves.
   update(seconds: number, hook: Vec, yaw: number, scale: number, grab?: Grab, calm = false): number {
-    if (!this.placed) { this.place(hook, yaw, scale); this.placed = true; }
+    if (!this.placed) { this.place(hook, yaw, scale); this.placed = true; this.lastYaw = yaw; }
+    this.turn(hook, (yaw - this.lastYaw) * .82); this.lastYaw = yaw;
     this.clock = Math.min(this.clock + seconds, .05);
     let speed = 0;
     while (this.clock >= STEP) { this.clock -= STEP; speed = Math.max(speed, this.step(hook, yaw, scale, grab, calm)); }
@@ -47,6 +49,15 @@ export class Cloth {
       this.rest[i] = hook.x + this.dip.x + turned * cy;
       this.rest[i + 1] = hook.y + this.dip.y + x * sr + y * cr;
       this.rest[i + 2] = hook.z + this.dip.z - turned * sy;
+    }
+  }
+  // Turning carries most of the cloth along; the rest trails. Otherwise a half turn wrings it to a point.
+  private turn(hook: Vec, angle: number) {
+    if (Math.abs(angle) < 1e-5) return;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    for (const points of [this.position, this.previous]) for (let i = 0; i < points.length; i += 3) {
+      const x = points[i] - hook.x, z = points[i + 2] - hook.z;
+      points[i] = hook.x + x * c + z * s; points[i + 2] = hook.z + z * c - x * s;
     }
   }
   private place(hook: Vec, yaw: number, scale: number) {
