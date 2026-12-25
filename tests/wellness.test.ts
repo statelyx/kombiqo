@@ -61,7 +61,7 @@ describe('goal limits', () => {
 describe('meal plan', () => {
   it('uses known foods whose energy matches their macros', () => {
     for (const meal of MEALS) for (const [food] of meal.parts) expect(FOODS[food], food).toBeDefined();
-    for (const [id, food] of Object.entries(FOODS)) { const [kcal, p, c, f] = food.per100; expect(Math.abs(4 * p + 4 * c + 9 * f - kcal), id).toBeLessThanOrEqual(Math.max(22, kcal * .15)); }
+    for (const [id, food] of Object.entries(FOODS)) { if (['bira', 'sarap'].includes(id)) continue; /* alcohol has energy of its own */ const [kcal, p, c, f] = food.per100; expect(Math.abs(4 * p + 4 * c + 9 * f - kcal), id).toBeLessThanOrEqual(Math.max(22, kcal * .15)); }
   });
   it('offers at least two meals per slot for every diet and any single exclusion', () => {
     for (const diet of DIETS) for (const avoid of [[], ...AVOIDS.map(value => [value]), AVOIDS]) for (const slot of SLOTS)

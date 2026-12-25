@@ -8,9 +8,10 @@ import { turkeyDate } from './day-planner';
 import { toggleValue } from './domain';
 import { Action, Chip, f as base } from './feature-ui';
 import { FOODS, Slot } from './foods';
+import { estimate, readMeal } from './meal-text';
 import { SelectList } from './profile';
 import { C, SERIF } from './theme';
-import { ACTIVITIES, AVOIDS, DIETS, Entry, GOALS, Goal, PlannedMeal, SEXES, WATER_GLASSES, WORKOUTS, Wellness, amount, bmi, currentWeight, dayLog, dayMenu, editDay, guided, habits, logWeight, milestones, nutrition, parseNumber, swapMeal, targets, total, tr, validateWellness, weekFrom, weekProgress, weekday } from './wellness';
+import { ACTIVITIES, AVOIDS, DIETS, Entry, GOALS, Goal, PlannedMeal, SEXES, WATER_GLASSES, WORKOUTS, Wellness, amount, bmi, currentWeight, dayLog, dayMenu, editDay, guided, habits, logWeight, milestones, parseNumber, swapMeal, targets, total, tr, validateWellness, weekFrom, weekProgress, weekday } from './wellness';
 
 const f = { ...base, title: { ...base.title, fontFamily: SERIF, fontSize: 25 }, panel: { ...base.panel, padding: 20, gap: 12 }, input: { ...base.input, backgroundColor: C.bg, fontSize: 16, minHeight: 52 }, muted: { ...base.muted, fontSize: 13, lineHeight: 20 } };
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
@@ -49,6 +50,7 @@ export function WellnessPage({ value, age, onChange, onConfirm, onNotice, onSpor
     {full && view === 'Program' && <Program w={value} today={today} update={update} onNotice={onNotice} />}
     {full && view === 'Hedefim' && <GoalView w={value} today={today} update={update} onEdit={() => setEditing(true)} onNotice={onNotice} />}
     <View style={f.panel}><Text style={f.muted}>{full ? 'Hesaplar sağlıklı yetişkinler için yaklaşık değerlerdir ve tıbbi tavsiye değildir. ' : ''}Beslenmende büyük bir değişiklik yapmadan önce doktoruna veya bir diyetisyene danış.</Text>
+      {full && <Text style={f.muted}>Tek tek besinlerin değerleri ABD Tarım Bakanlığı listesindendir. Türk yemekleri bu değerlerle, tipik bir tarifin malzemelerinden hesaplanır; ölçülmüş değer değil, tahmindir.</Text>}
       {full && SOURCES.map(([label, url]) => <Text key={url} accessibilityRole="link" onPress={() => { Linking.openURL(url).catch(() => onNotice('Sayfa açılamadı. İnternet bağlantını kontrol et.')); }} style={[f.muted, { color: C.green, textDecorationLine: 'underline', paddingVertical: 4 }]}>{label}</Text>)}
       <Action label="Kilo ve beslenme kayıtlarımı sil" onPress={() => onConfirm({ title: 'Bu kayıtlar silinsin mi?', label: 'Kalıcı olarak sil', body: 'Boyun, kilo geçmişin, hedefin ve beslenme kayıtların silinecek. Gardırobun etkilenmez. Bu işlem geri alınamaz.', action: () => { onChange(() => undefined); setView('Bugün'); } })} /></View>
     {setup}
@@ -77,15 +79,15 @@ function Check({ title, detail, done, onPress }: { title: string; detail: string
 
 function Today({ w, date, full, update, onSportOutfit }: { w: Wellness; date: string; full: boolean; update: (change: (w: Wellness) => Wellness) => void; onSportOutfit: () => void }) {
   const [adding, setAdding] = useState(false);
-  const day = dayLog(w, date), eaten = total(day.entries), goal = full ? targets(w) : undefined;
+  const day = dayLog(w, date), eaten = total(day.entries), spread = day.entries.reduce((sum, entry) => sum + (entry.spread ?? 0), 0), goal = full ? targets(w) : undefined;
   const setWater = (water: number) => update(v => editDay(v, date, d => ({ ...d, water })));
   return <>
     {goal && <View style={f.panel}>
       <Ring eaten={eaten.kcal} goal={goal.kcal} />
-      <Text style={[f.muted, { textAlign: 'center' }]}>Hedef {kcalText(goal.kcal)} kcal · alınan {kcalText(eaten.kcal)}</Text>
+      <Text style={[f.muted, { textAlign: 'center' }]}>Hedef {kcalText(goal.kcal)} kcal · alınan {spread ? 'yaklaşık ' : ''}{kcalText(eaten.kcal)}{spread ? ` (±${kcalText(Math.round(spread / 10) * 10)})` : ''}</Text>
       <View style={{ flexDirection: 'row', gap: 14 }}><Bar label="Protein" value={eaten.protein} goal={goal.protein} /><Bar label="Karbonhidrat" value={eaten.carbs} goal={goal.carbs} /><Bar label="Yağ" value={eaten.fat} goal={goal.fat} /></View>
       <Primary label="Yediğimi ekle" onPress={() => setAdding(true)} />
-      {day.entries.map(entry => <View key={entry.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}><Text style={[f.text, { flex: 1 }]}>{entry.name}</Text><Text style={f.muted}>{kcalText(entry.kcal)} kcal</Text><Pressable accessibilityRole="button" accessibilityLabel={`${entry.name} kaydını sil`} onPress={() => update(v => editDay(v, date, d => ({ ...d, entries: d.entries.filter(item => item.id !== entry.id) })))} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={18} color={C.muted} /></Pressable></View>)}
+      {day.entries.map(entry => <View key={entry.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}><Text style={[f.text, { flex: 1 }]}>{entry.name}</Text><Text style={f.muted}>{entry.spread ? '~' : ''}{kcalText(entry.kcal)} kcal</Text><Pressable accessibilityRole="button" accessibilityLabel={`${entry.name} kaydını sil`} onPress={() => update(v => editDay(v, date, d => ({ ...d, entries: d.entries.filter(item => item.id !== entry.id) })))} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={18} color={C.muted} /></Pressable></View>)}
     </View>}
     <View style={f.panel}><View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}><Text style={f.title}>Su</Text><Text style={f.muted}>{day.water} / {WATER_GLASSES} bardak</Text></View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{Array.from({ length: WATER_GLASSES }, (_, index) => <Pressable key={index} accessibilityRole="button" accessibilityLabel={`${index + 1} bardak su`} accessibilityState={{ selected: index < day.water }} onPress={() => setWater(day.water === index + 1 ? index : index + 1)} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={index < day.water ? 'water' : 'water-outline'} size={26} color={index < day.water ? C.green : C.rail} /></Pressable>)}</View></View>
@@ -93,33 +95,44 @@ function Today({ w, date, full, update, onSportOutfit }: { w: Wellness; date: st
       {habits(w, date).map(habit => <Check key={habit.id} title={habit.title} detail={habit.detail} done={day.habits.includes(habit.id)} onPress={() => update(v => editDay(v, date, d => ({ ...d, habits: toggleValue(d.habits, habit.id) })))} />)}
       <Text style={f.muted}>Son 7 günde {weekProgress(w, date)} adım tamamladın.</Text>
       {full && !WORKOUTS[w.goal][weekday(date)].rest && <Action label="Spor kombinimi seç" onPress={onSportOutfit} />}</View>
-    {adding && <AddFood onClose={() => setAdding(false)} onAdd={entry => { update(v => editDay(v, date, d => ({ ...d, entries: [...d.entries, entry] }))); setAdding(false); }} />}
+    {adding && <AddFood onClose={() => setAdding(false)} onAdd={entries => { update(v => editDay(v, date, d => ({ ...d, entries: [...d.entries, ...entries] }))); setAdding(false); }} />}
   </>;
 }
 
 const entryId = () => `y-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-function AddFood({ onClose, onAdd }: { onClose: () => void; onAdd: (entry: Entry) => void }) {
-  const [query, setQuery] = useState(''), [food, setFood] = useState<string>(), [grams, setGrams] = useState(''), [name, setName] = useState(''), [kcal, setKcal] = useState(''), [error, setError] = useState('');
-  const norm = (value: string) => value.trim().toLocaleLowerCase('tr');
-  const found = Object.entries(FOODS).filter(([, item]) => norm(item.name).includes(norm(query)));
-  const weight = parseNumber(grams), preview = food && weight > 0 ? nutrition([{ food, grams: weight }]) : undefined;
+const KIND = { besin: 'Resmi besin listesinden', benzer: 'En yakın üründen tahmin', tarif: 'Tarife göre tahmin' };
+const EXAMPLES = ['Kuru fasulye', 'Pilav', 'Mercimek çorbası', 'Ayran', 'Menemen', '2 dilim ekmek', 'Lahmacun', 'Çoban salata'];
+const range = (kcal: number, spread: number) => spread ? `${kcalText(Math.round((kcal - spread) / 10) * 10)}–${kcalText(Math.round((kcal + spread) / 10) * 10)} kcal` : `${kcalText(kcal)} kcal`;
+function AddFood({ onClose, onAdd }: { onClose: () => void; onAdd: (entries: Entry[]) => void }) {
+  const [text, setText] = useState(''), [weights, setWeights] = useState<Record<string, string>>({}), [open, setOpen] = useState<string>(), [name, setName] = useState(''), [kcal, setKcal] = useState(''), [error, setError] = useState('');
+  const read = readMeal(text);
+  const rows = read.found.map((found, index) => {
+    const key = `${index}-${found.item.id}-${found.grams}`, typed = weights[key], grams = typed === undefined ? found.grams : parseNumber(typed);
+    const valid = grams > 0 && grams <= 5000;
+    return { key, item: found.item, typed: typed ?? String(found.grams), grams, valid, values: estimate({ item: found.item, grams: valid ? grams : 0 }) };
+  });
+  const sum = total(rows.map(row => row.values)), spread = rows.reduce((all, row) => all + row.values.spread, 0);
   function add() {
-    if (food) {
-      if (!(weight > 0 && weight <= 3000)) { setError('Miktarı 1 ile 3000 gram arasında yaz.'); return; }
-      onAdd({ ...preview!, id: entryId(), name: `${FOODS[food].name} · ${tr(weight, 0)} g` }); return;
-    }
+    if (rows.some(row => !row.valid)) { setError('Miktarları 1 ile 5000 gram arasında yaz.'); return; }
+    onAdd(rows.map(({ item, grams, values }) => ({ id: entryId(), name: `${item.name} · ${tr(grams, 0)} g`, kcal: values.kcal, protein: values.protein, carbs: values.carbs, fat: values.fat, ...(values.spread ? { spread: values.spread } : {}) })));
+  }
+  function addOwn() {
     const energy = parseNumber(kcal);
     if (!name.trim() || !(energy > 0 && energy <= 5000)) { setError('Yediğinin adını ve 1 ile 5000 arasında kalorisini yaz.'); return; }
-    onAdd({ id: entryId(), name: name.trim(), kcal: energy, protein: 0, carbs: 0, fat: 0 });
+    onAdd([{ id: entryId(), name: name.trim(), kcal: energy, protein: 0, carbs: 0, fat: 0 }]);
   }
   return <Sheet title="Ne yedin?" onClose={onClose}>
-    {food ? <><Text style={f.text}>{FOODS[food].name}</Text><Text style={f.muted}>Miktar (gram)</Text><TextInput accessibilityLabel="Miktar gram" value={grams} onChangeText={setGrams} keyboardType="decimal-pad" maxLength={6} style={f.input} />
-      <View style={f.row}>{[.5, 1, 1.5, 2].map(times => <Chip key={times} label={`${tr(times)} porsiyon`} selected={weight === FOODS[food].portion * times} onPress={() => setGrams(tr(FOODS[food].portion * times))} />)}</View>
-      {preview && <Text style={f.text}>{kcalText(preview.kcal)} kcal · {tr(preview.protein, 0)} g protein · {tr(preview.carbs, 0)} g karbonhidrat · {tr(preview.fat, 0)} g yağ</Text>}
-      {!!error && <Text style={{ color: C.warningText }}>{error}</Text>}<Primary label="Güne ekle" onPress={add} /><Action label="Başka bir şey seç" onPress={() => { setFood(undefined); setError(''); }} /></>
-    : <><TextInput accessibilityLabel="Besin ara" placeholder="Yumurta, mercimek, elma…" placeholderTextColor={C.muted} value={query} onChangeText={setQuery} maxLength={40} style={f.input} />
-      {found.map(([id, item]) => <Pressable key={id} accessibilityRole="button" onPress={() => { setFood(id); setGrams(String(item.portion)); setError(''); }} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10, minHeight: 46, alignItems: 'center', borderBottomWidth: 1, borderColor: C.line }}><Text style={[f.text, { flex: 1 }]}>{item.name}</Text><Text style={f.muted}>{kcalText(item.per100[0] * item.portion / 100)} kcal · {item.portion} g</Text></Pressable>)}
-      <View style={f.panel}><Text style={f.title}>Listede yok mu?</Text><Text style={f.muted}>Paketinde yazan kaloriyi elle girebilirsin. Protein, karbonhidrat ve yağ hesaba katılmaz.</Text><TextInput accessibilityLabel="Yiyeceğin adı" placeholder="Yiyeceğin adı" placeholderTextColor={C.muted} value={name} onChangeText={setName} maxLength={60} style={f.input} /><TextInput accessibilityLabel="Kalori" placeholder="Kalori (kcal)" placeholderTextColor={C.muted} value={kcal} onChangeText={setKcal} keyboardType="decimal-pad" maxLength={6} style={f.input} />{!!error && <Text style={{ color: C.warningText }}>{error}</Text>}<Primary label="Güne ekle" onPress={add} /></View></>}
+    <TextInput accessibilityLabel="Yediklerini yaz" placeholder="Kuru fasulye pilav, yarım porsiyon cacık…" placeholderTextColor={C.muted} value={text} onChangeText={value => { setText(value); setError(''); }} multiline maxLength={300} style={[f.input, { minHeight: 84, textAlignVertical: 'top' }]} />
+    <View style={f.row}>{EXAMPLES.map(label => <Chip key={label} label={label} onPress={() => setText(value => value.trim() ? `${value.trim().replace(/,$/, '')}, ${label.toLocaleLowerCase('tr')}` : label)} />)}</View>
+    {rows.map(({ key, item, typed, values }) => <View key={key} style={[f.panel, { marginVertical: 4, padding: 16, gap: 6 }]}>
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={[f.text, { fontWeight: '600' }]}>{item.name}</Text><Text style={f.muted}>{range(values.kcal, values.spread)}</Text></View><TextInput accessibilityLabel={`${item.name} miktarı, gram`} value={typed} onChangeText={value => setWeights(all => ({ ...all, [key]: value }))} keyboardType="decimal-pad" maxLength={5} style={[f.input, { width: 76, minHeight: 44, padding: 8, textAlign: 'center' }]} /><Text style={f.muted}>g</Text></View>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open === key }} disabled={item.kind !== 'tarif'} onPress={() => setOpen(open === key ? undefined : key)} style={{ minHeight: item.kind === 'tarif' ? 32 : 20, justifyContent: 'center' }}><Text style={[f.muted, { color: C.green }]}>{KIND[item.kind]}{item.kind === 'tarif' ? open === key ? ' · gizle' : ' · içindekiler' : ''}</Text></Pressable>
+      {open === key && <Text style={f.muted}>{item.grams} gramlık porsiyonda: {item.parts.map(([food, weight]) => `${FOODS[food].name} ${weight} g`).join(' · ')}</Text>}
+    </View>)}
+    {read.unknown.length > 0 && <Text accessibilityLiveRegion="polite" style={{ color: C.warningText, fontSize: 13, lineHeight: 20 }}>Tanımadım ve hesaba katmadım: {read.unknown.join(', ')}. Aşağıdan elle ekleyebilirsin.</Text>}
+    {rows.length > 0 && <><Text style={f.title}>Toplam {spread ? 'yaklaşık ' : ''}{kcalText(sum.kcal)} kcal</Text><Text style={f.muted}>{spread ? `Tarife, yağa ve porsiyona göre ${range(sum.kcal, spread)} arasında olabilir. ` : ''}{tr(sum.protein, 0)} g protein · {tr(sum.carbs, 0)} g karbonhidrat · {tr(sum.fat, 0)} g yağ</Text>
+      {!!error && <Text style={{ color: C.warningText }}>{error}</Text>}<Primary label="Güne ekle" onPress={add} /></>}
+    <View style={f.panel}><Text style={f.title}>Kalorisini biliyor musun?</Text><Text style={f.muted}>Paketinde yazan kaloriyi elle girebilirsin. Protein, karbonhidrat ve yağ hesaba katılmaz.</Text><TextInput accessibilityLabel="Yiyeceğin adı" placeholder="Yiyeceğin adı" placeholderTextColor={C.muted} value={name} onChangeText={setName} maxLength={60} style={f.input} /><TextInput accessibilityLabel="Kalori" placeholder="Kalori (kcal)" placeholderTextColor={C.muted} value={kcal} onChangeText={setKcal} keyboardType="decimal-pad" maxLength={6} style={f.input} />{!!error && !rows.length && <Text style={{ color: C.warningText }}>{error}</Text>}<Action label="Bunu ekle" onPress={addOwn} /></View>
   </Sheet>;
 }
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {

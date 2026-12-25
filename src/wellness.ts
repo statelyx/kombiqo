@@ -12,7 +12,8 @@ export const DIETS = ['Her şeyi yerim', 'Vejetaryen', 'Vegan'] as const;
 export const AVOIDS: Contains[] = ['gluten', 'süt', 'yumurta', 'balık', 'kuruyemiş'];
 export type Goal = keyof typeof GOALS;
 export type Nutrition = { kcal: number; protein: number; carbs: number; fat: number };
-export type Entry = Nutrition & { id: string; name: string; meal?: string };
+// `spread` is how many kcal a dish estimate may reasonably be off, either way.
+export type Entry = Nutrition & { id: string; name: string; meal?: string; spread?: number };
 export type DayLog = { entries: Entry[]; water: number; habits: string[]; meals?: Partial<Record<Slot, string>> };
 export type Wellness = {
   height: number; age: number; sex: typeof SEXES[number]; activity: number; goal: Goal; target?: number; pace: number;
@@ -191,4 +192,4 @@ export const isWellness = (w: any): w is Wellness =>
   Array.isArray(w.weights) && w.weights.every((entry: any) => entry && isDate(entry.date) && Number.isFinite(entry.kg) && entry.kg > 0) &&
   !!w.days && typeof w.days === 'object' && !Array.isArray(w.days) && Object.entries(w.days).every(([date, day]: [string, any]) => isDate(date) && !!day && isAmount(day.water) &&
     Array.isArray(day.habits) && day.habits.every((id: any) => typeof id === 'string') && (day.meals === undefined || (!!day.meals && typeof day.meals === 'object')) &&
-    Array.isArray(day.entries) && day.entries.every((entry: any) => entry && typeof entry.id === 'string' && typeof entry.name === 'string' && [entry.kcal, entry.protein, entry.carbs, entry.fat].every(isAmount)));
+    Array.isArray(day.entries) && day.entries.every((entry: any) => entry && typeof entry.id === 'string' && typeof entry.name === 'string' && [entry.kcal, entry.protein, entry.carbs, entry.fat, entry.spread ?? 0].every(isAmount)));
