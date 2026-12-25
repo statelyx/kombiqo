@@ -2,10 +2,12 @@ import CoreML
 import Foundation
 
 /// The two small networks shipped with the app. Both run on the phone; no picture leaves it.
-/// `clothes`: which cells of a 256 x 256 photo are clothing. `kinds`: what sort of garment a 224 x 224 crop shows.
+/// `clothes`: which cells of a 256 x 256 photo are clothing, and which are other things worn, such as shoes. `kinds`: what sort of garment a 224 x 224 crop shows.
 enum GarmentModels {
   enum Name: String { case clothes, kinds }
   static let kinds = ["blazer", "bluz", "bot", "canta", "ceket", "elbise", "esofman", "etek", "gomlek", "gozluk", "hirka", "jean", "kemer", "klasik", "mont", "pantolon", "polo", "sal", "sandalet", "sapka", "sirtcanta", "sneaker", "sort", "sweat", "tayt", "tisort", "topuklu", "triko"]
+
+  static let shoes: Set<String> = ["bot", "klasik", "sandalet", "sneaker", "topuklu"]
 
   private static var loaded = [Name: MLModel]()
   private static let lock = NSLock()
@@ -19,6 +21,13 @@ enum GarmentModels {
     let output = try model(name, folder: folder).prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": input]))
     guard let result = output.featureValue(for: "result")?.multiArrayValue else { throw CocoaError(.coderValueNotFound) }
     return (0..<result.count).map { result[$0].floatValue }
+  }
+
+  /// How likely each cell is clothing, and how likely something else that is worn: shoes, a bag.
+  static func worn(_ image: [Float], side: Int, folder: Bundle) throws -> (clothes: [Float], other: [Float]) {
+    let both = try run(.clothes, image, side: side, folder: folder)
+    guard both.count == side * side * 2 else { throw CocoaError(.coderInvalidValue) }
+    return (stride(from: 0, to: both.count, by: 2).map { both[$0] }, stride(from: 1, to: both.count, by: 2).map { both[$0] })
   }
 
   private static func model(_ name: Name, folder: Bundle) throws -> MLModel {

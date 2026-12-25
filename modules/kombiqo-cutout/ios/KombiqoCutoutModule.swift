@@ -38,6 +38,11 @@ public class KombiqoCutoutModule: Module {
       return ["labels": labels, "text": Array(text.prefix(30)), "pixels": samples, "kinds": kinds, "person": person]
     }
 
+    // Everything the person in a mirror photo wears, already cut out. Empty when nobody is in the photo.
+    AsyncFunction("readOutfit") { (source: String) -> [[String: Any]] in
+      try readOutfit(loadImage(source, longestSide: 1536))
+    }
+
     Function("isSupported") { () -> Bool in
       if #available(iOS 17.0, *) { return true }
       return false
@@ -51,8 +56,12 @@ public class KombiqoCutoutModule: Module {
       // Normalize orientation and bound memory use before inference.
       let photo = try loadImage(source, longestSide: 1536)
       let person = hasPerson(VNImageRequestHandler(cgImage: photo, options: [:]))
-      // Shoes and bags cannot be told apart from the person carrying them.
+      // A bag cannot be told apart from the person carrying it. Shoes can, when they are clearly visible.
       if person && part == "object" {
+        if pair, let figure = Figure(photo), let shoes = cutShoes(photo, figure: figure)?.garment.trimmed(margin: 0)?.closingGap(),
+           let png = cgImage(from: shoes).flatMap({ UIImage(cgImage: $0).pngData() }) {
+          return "data:image/png;base64," + png.base64EncodedString()
+        }
         throw CutoutError("Fotoğrafta kişi görünüyor. Bu ürünü tek başına çekilmiş bir fotoğraftan ekle.")
       }
       let garment = try cutGarment(photo, person: person, pair: pair, part: GarmentMask.Part(rawValue: part ?? "") ?? .auto)
@@ -154,37 +163,150 @@ private func cutGarment(_ image: CGImage, person: Bool, pair: Bool, part: Garmen
   return try pixels(of: rendered)
 }
 
+/// The most visible person in the photo. All places are photo pixels counted from the top left.
+private struct Figure {
+  var box: CGRect
+  /// The person with some room around them.
+  var area: CGRect
+  var joints: [VNHumanBodyPoseObservation.JointName: CGPoint]
+
+  init?(_ image: CGImage) {
+    let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+    let people = VNDetectHumanRectanglesRequest()
+    people.upperBodyOnly = false
+    try? VNImageRequestHandler(cgImage: image, options: [:]).perform([people])
+    guard let nearest = (people.results ?? []).filter({ $0.confidence >= 0.5 })
+      .max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height })?.boundingBox else { return nil }
+    // Vision counts from the bottom, pictures from the top.
+    box = CGRect(x: nearest.minX * whole.width, y: (1 - nearest.maxY) * whole.height, width: nearest.width * whole.width, height: nearest.height * whole.height)
+    area = box.insetBy(dx: -box.width * 0.14, dy: -box.height * 0.06).intersection(whole).integral
+    joints = [:]
+    guard let crop = image.cropping(to: area) else { return nil }
+    let pose = VNDetectHumanBodyPoseRequest()
+    try? VNImageRequestHandler(cgImage: crop, options: [:]).perform([pose])
+    for (name, point) in (try? pose.results?.first?.recognizedPoints(.all)) ?? [:] where point.confidence > 0.3 {
+      joints[name] = CGPoint(x: area.minX + point.location.x * area.width, y: area.minY + (1 - point.location.y) * area.height)
+    }
+  }
+
+  /// Both legs hang down and both feet are on the floor, so the ankles say where the shoes are.
+  var standing: Bool {
+    guard let leftHip = joints[.leftHip], let rightHip = joints[.rightHip], let leftKnee = joints[.leftKnee], let rightKnee = joints[.rightKnee],
+          let left = joints[.leftAnkle], let right = joints[.rightAnkle] else { return false }
+    let hip = (leftHip.y + rightHip.y) / 2, size = box.height
+    return left.y > leftKnee.y + 0.1 * size && right.y > rightKnee.y + 0.1 * size
+      && leftKnee.y > hip + 0.05 * size && rightKnee.y > hip + 0.05 * size && abs(left.y - right.y) < 0.12 * size
+  }
+}
+
 /// Takes one garment off the most visible person. Parts hidden behind a hand or a phone stay missing.
 private func cutFromPerson(_ image: CGImage, part: GarmentMask.Part) throws -> GarmentPixels {
-  let failed = CutoutError("Kıyafet kişiden ayrılamadı. Kıyafetin tamamının göründüğü, daha aydınlık bir fotoğraf dene.")
-  let width = CGFloat(image.width), height = CGFloat(image.height), whole = CGRect(x: 0, y: 0, width: width, height: height)
-  let people = VNDetectHumanRectanglesRequest()
-  people.upperBodyOnly = false
-  try VNImageRequestHandler(cgImage: image, options: [:]).perform([people])
-  guard let nearest = (people.results ?? []).filter({ $0.confidence >= 0.5 })
-    .max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height })?.boundingBox else { throw failed }
-  // Vision counts from the bottom, pictures from the top.
-  let found = CGRect(x: nearest.minX * width, y: (1 - nearest.maxY) * height, width: nearest.width * width, height: nearest.height * height)
-  let area = found.insetBy(dx: -found.width * 0.14, dy: -found.height * 0.06).intersection(whole).integral
-  guard let garment = try? cutClothes(image, area: area, part: part) else { throw failed }
+  guard let figure = Figure(image), let garment = try? cutClothes(image, area: figure.area, part: part) else {
+    throw CutoutError("Kıyafet kişiden ayrılamadı. Kıyafetin tamamının göründüğü, daha aydınlık bir fotoğraf dene.")
+  }
   return garment
 }
 
-/// Keeps the clothing inside `area`, which counts from the top. With a part, a person is expected there.
-private func cutClothes(_ image: CGImage, area: CGRect, part: GarmentMask.Part) throws -> GarmentPixels {
-  let failed = CutoutError("Kıyafet ayrılamadı.")
-  guard let crop = image.cropping(to: area) else { throw failed }
-  let outlines = VNGeneratePersonSegmentationRequest()
-  outlines.qualityLevel = .accurate
-  outlines.outputPixelFormat = kCVPixelFormatType_OneComponent8
-  let pose = VNDetectHumanBodyPoseRequest()
-  let handler = VNImageRequestHandler(cgImage: crop, options: [:])
-  try? handler.perform([outlines])
-  try? handler.perform([pose])
-  let hips = [VNHumanBodyPoseObservation.JointName.leftHip, .rightHip]
-    .compactMap { try? pose.results?.first?.recognizedPoint($0) }.filter { $0.confidence > 0.3 }
-  let hip = hips.isEmpty ? nil : Float(1 - hips.map { $0.location.y }.reduce(0, +) / CGFloat(hips.count))
+/// What the clothing network and Vision see inside `area`, one value per cell.
+private struct Worn {
+  var area: CGRect
+  var clothes: [Float]
+  var person: [Float]?
+  var colours: [SIMD3<Float>]
+  var hip: Float?
 
+  init(_ image: CGImage, area: CGRect) throws {
+    guard let crop = image.cropping(to: area) else { throw CutoutError("Kıyafet ayrılamadı.") }
+    self.area = area
+    let outlines = VNGeneratePersonSegmentationRequest()
+    outlines.qualityLevel = .accurate
+    outlines.outputPixelFormat = kCVPixelFormatType_OneComponent8
+    let pose = VNDetectHumanBodyPoseRequest()
+    let handler = VNImageRequestHandler(cgImage: crop, options: [:])
+    try? handler.perform([outlines])
+    try? handler.perform([pose])
+    let hips = [VNHumanBodyPoseObservation.JointName.leftHip, .rightHip]
+      .compactMap { try? pose.results?.first?.recognizedPoint($0) }.filter { $0.confidence > 0.3 }
+    hip = hips.isEmpty ? nil : Float(1 - hips.map { $0.location.y }.reduce(0, +) / CGFloat(hips.count))
+    person = outlines.results?.first.map { shares(of: $0.pixelBuffer, side: GarmentMask.side) }
+    let grid = try cells(of: crop)
+    colours = grid.colours
+    clothes = try GarmentModels.worn(grid.input, side: GarmentMask.side, folder: modelFolder).clothes
+  }
+
+  /// With a part, a person is expected in the area.
+  func cut(_ part: GarmentMask.Part, from image: CGImage) throws -> GarmentPixels {
+    guard let outline = GarmentMask.outline(clothes: clothes, person: part == .all && hip == nil ? nil : person, colours: colours, hip: hip, part: part)
+    else { throw CutoutError("Kıyafet ayrılamadı.") }
+    return try cutOut(image, area: area, outline: outline)
+  }
+}
+
+/// Keeps the clothing inside `area`, which counts from the top.
+private func cutClothes(_ image: CGImage, area: CGRect, part: GarmentMask.Part) throws -> GarmentPixels {
+  try Worn(image, area: area).cut(part, from: image)
+}
+
+/// The shoes on the feet of a standing person, or nothing when they are not clearly visible.
+private func cutShoes(_ image: CGImage, figure: Figure) -> (garment: GarmentPixels, kinds: [[String: Any]])? {
+  guard figure.standing, let left = figure.joints[.leftAnkle], let right = figure.joints[.rightAnkle] else { return nil }
+  let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height), size = figure.box.height
+  var best: (score: Double, garment: GarmentPixels, kinds: [[String: Any]])?
+  // The network needs to see some leg to know a shoe, but not so much that the shoe gets small. Try a few distances.
+  for (margin, above) in [(0.13, 0.08), (0.15, 0.25), (0.2, 0.42)] as [(CGFloat, CGFloat)] {
+    let minX = min(left.x, right.x) - margin * size, maxX = max(left.x, right.x) + margin * size
+    let bottom = max(left.y, right.y) + 0.12 * size, top = min(left.y, right.y) - above * size
+    let span = max(maxX - minX, bottom - top)
+    let area = CGRect(x: (minX + maxX - span) / 2, y: bottom - span, width: span, height: span).intersection(whole).integral
+    guard area.width >= 20, area.height >= 20, let crop = image.cropping(to: area), let grid = try? cells(of: crop),
+          let seen = try? GarmentModels.worn(grid.input, side: GarmentMask.side, folder: modelFolder) else { continue }
+    let cell = SIMD2(Float(area.width), Float(area.height)) / Float(GarmentMask.side)
+    let ankles = [left, right].map { SIMD2(Float($0.x - area.minX), Float($0.y - area.minY)) }
+    guard let shoes = GarmentMask.shoes(other: seen.other, ankles: ankles, cell: cell, reach: Float(0.12 * size)),
+          shoes.certainty >= 0.7, shoes.length >= 40 else { continue }
+    // Cut off by the edge of the photo.
+    if (shoes.left && area.minX <= 0) || (shoes.right && area.maxX >= whole.maxX) || (shoes.bottom && area.maxY >= whole.maxY) { continue }
+    guard let garment = try? cutOut(image, area: area, outline: shoes.outline), let box = garment.bounds,
+          let kinds = try? kindsOfGarment(image, garment: garment, box: box) else { continue }
+    var sure = 0.0
+    for kind in kinds where GarmentModels.shoes.contains(kind["kind"] as? String ?? "") { sure += (kind["confidence"] as? Double) ?? 0 }
+    let score = sure * Double(shoes.certainty)
+    if sure >= 0.7 && score > (best?.score ?? 0) { best = (score, garment, kinds) }
+  }
+  return best.map { ($0.garment, $0.kinds) }
+}
+
+/// Every garment the person in the photo wears: a dress, or an upper and a lower garment, and shoes when they are clear.
+private func readOutfit(_ image: CGImage) throws -> [[String: Any]] {
+  guard let figure = Figure(image), let worn = try? Worn(image, area: figure.area) else { return [] }
+  func piece(_ part: String, _ garment: GarmentPixels, _ kinds: [[String: Any]]) -> [String: Any]? {
+    guard let box = garment.bounds, let trimmed = garment.trimmed(margin: 0),
+          let png = cgImage(from: part == "shoes" ? trimmed.closingGap() : trimmed).flatMap({ UIImage(cgImage: $0).pngData() }) else { return nil }
+    return ["part": part, "image": "data:image/png;base64," + png.base64EncodedString(), "kinds": kinds, "pixels": garment.samples(24, in: box)]
+  }
+  func cut(_ part: GarmentMask.Part) -> (garment: GarmentPixels, kinds: [[String: Any]])? {
+    guard let garment = try? worn.cut(part, from: image), let box = garment.bounds,
+          let kinds = try? kindsOfGarment(image, garment: garment, box: box) else { return nil }
+    return (garment, kinds)
+  }
+  var found = [[String: Any]?]()
+  // The kinds come most likely first.
+  if worn.hip != nil, let all = cut(.all), let first = all.kinds.first,
+     first["kind"] as? String == "elbise", let share = first["confidence"] as? Double, share > 0.5 {
+    found.append(piece("all", all.garment, all.kinds))
+  } else {
+    if let upper = cut(.upper) { found.append(piece("upper", upper.garment, upper.kinds)) }
+    // Without a knee in the picture only a strip of the lower garment would be visible.
+    if worn.hip != nil, figure.joints[.leftKnee] != nil || figure.joints[.rightKnee] != nil, let lower = cut(.lower) {
+      found.append(piece("lower", lower.garment, lower.kinds))
+    }
+  }
+  if let shoes = cutShoes(image, figure: figure) { found.append(piece("shoes", shoes.garment, shoes.kinds)) }
+  return found.compactMap { $0 }
+}
+
+/// A crop as the clothing network wants it, with the colour of every cell.
+private func cells(of crop: CGImage) throws -> (input: [Float], colours: [SIMD3<Float>]) {
   let side = GarmentMask.side
   let small = try drawn(crop, width: side, height: side, in: CGRect(x: 0, y: 0, width: side, height: side))
   var input = [Float](), colours = [SIMD3<Float>]()
@@ -193,17 +315,18 @@ private func cutClothes(_ image: CGImage, area: CGRect, part: GarmentMask.Part) 
     for k in 0..<3 { input.append(Float(small[i + k]) / 255) }
     colours.append(GarmentPixels.lab(small[i], small[i + 1], small[i + 2]))
   }
-  let clothes = try GarmentModels.run(.clothes, input, side: side, folder: modelFolder)
-  guard let outline = GarmentMask.outline(
-    clothes: clothes, person: part == .all && hip == nil ? nil : outlines.results?.first.map { shares(of: $0.pixelBuffer, side: side) },
-    colours: colours, hip: hip, part: part) else { throw failed }
+  return (input, colours)
+}
 
+/// Makes everything outside the outline transparent. The outline covers `area` of the photo.
+private func cutOut(_ image: CGImage, area: CGRect, outline: [Float]) throws -> GarmentPixels {
+  let side = GarmentMask.side
   // Enlarge the outline smoothly, then sharpen its rim.
   let gray = outline.map { UInt8(max(0, min(255, $0 * 255))) }
   guard let provider = CGDataProvider(data: Data(gray) as CFData),
         let mask = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
                            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: 0), provider: provider,
-                           decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { throw failed }
+                           decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { throw CutoutError("Kıyafet ayrılamadı.") }
   let edges = try drawn(mask, width: image.width, height: image.height, in: CGRect(x: area.minX, y: CGFloat(image.height) - area.maxY, width: area.width, height: area.height))
   var result = try pixels(of: image)
   for i in stride(from: 0, to: result.rgba.count, by: 4) {

@@ -1,12 +1,13 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 import { Category } from './domain';
-import type { Part } from './cutout-domain';
+import type { OutfitPiece, Part } from './cutout-domain';
 import { photoUri } from './photos';
 import { requestPress } from './press-domain';
 type CutoutModule = {
   isSupported(): boolean;
   removeBackground(image: string, pair: boolean, part: string | null): Promise<string>;
+  readOutfit?(image: string): Promise<OutfitPiece[]>;
   prepareForPress?(cutout: string): Promise<{ image: string; backdrop: string }>;
   finishPress?(pressed: string, cutout: string): Promise<string>;
 };
@@ -19,6 +20,10 @@ export const cutoutHint = Platform.OS === 'ios'
 export async function removeBackground(image: string, pair = false, part?: Part): Promise<string> {
   if (!native || !cutoutAvailable) throw new Error(cutoutHint);
   return native.removeBackground(photoUri(image), pair, part ?? null);
+}
+/** Everything the person in the photo wears. Empty when there is no person. */
+export async function readOutfit(image: string): Promise<OutfitPiece[]> {
+  return cutoutAvailable && native?.readOutfit ? native.readOutfit(photoUri(image)) : [];
 }
 /** Only the already cleaned garment is sent; the original photo never leaves the phone. */
 export async function pressGarment(cutout: string, category: Category): Promise<string> {

@@ -1,4 +1,5 @@
-import { CATEGORIES, COLORS, STYLES, OCCASIONS, Category, Style, Occasion, Fit } from './domain';
+import { OutfitPiece, WORN } from './cutout-domain';
+import { CATEGORIES, COLORS, STYLES, OCCASIONS, Category, Garment, Style, Occasion, Fit } from './domain';
 
 export type Analysis = { category?: Category; colorName?: string; brand?: string; styles?: Style[]; occasions?: Occasion[]; fit?: Fit; name?: string; subtype?: string };
 export type Evidence = { labels?: { label: string; confidence: number }[]; text?: string[]; pixels?: number[]; kinds?: { kind: string; confidence: number }[]; person?: boolean };
@@ -84,6 +85,20 @@ export function fromEvidence(e: Evidence): Analysis {
   if (kind) { out.category = kind.category; out.subtype = kind.subtype; }
   if (out.category) out.name = nameFor(out.colorName, kind?.noun ?? PLAIN[out.category]);
   return out;
+}
+
+/**
+ * Describes one garment of an outfit photo. Where it sits on the body settles the category, or narrows it to two.
+ * `sure` is false when the network hardly recognised anything that belongs there: a hidden or badly cut piece.
+ */
+export function fromPiece(piece: OutfitPiece): Garment & { sure: boolean } {
+  const allowed = WORN[piece.part];
+  const kinds = (piece.kinds ?? []).filter(entry => allowed.includes(KINDS[entry.kind]?.[0]) && Number.isFinite(entry.confidence));
+  const total = kinds.reduce((sum, entry) => sum + entry.confidence, 0);
+  const found = total > 0 ? fromKinds(kinds.map(entry => ({ ...entry, confidence: entry.confidence / total }))) : undefined;
+  const category = found?.category ?? allowed[0], colorName = dominantColor(piece.pixels ?? []);
+  const color = COLORS.find(entry => entry.name === colorName) ?? COLORS[0];
+  return { id: '', name: nameFor(colorName, found?.noun ?? PLAIN[category]), category, subtype: found?.subtype, color: color.hex, colorName: color.name, fit: 'Düz', styles: ['Minimal'], occasions: ['Günlük'], image: piece.image, cutout: true, sure: total >= .35 };
 }
 
 export function hasAnalysis(a: Analysis) { return Object.values(a).some(v => v !== undefined && (!Array.isArray(v) || v.length > 0)); }

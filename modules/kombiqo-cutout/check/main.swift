@@ -31,3 +31,18 @@ func rows(_ part: GarmentMask.Part) -> ClosedRange<Int> {
 }
 precondition(rows(.upper) == 60...149 && rows(.auto) == 60...149 && rows(.lower) == 150...239 && rows(.all) == 60...239, "wrong split")
 print("outline: ok")
+
+// Two shoes below the ankles, and a bag on the floor further away.
+var other = [Float](repeating: 0, count: side * side)
+for y in 200..<220 { for x in Array(60..<95) + Array(150..<185) { other[y * side + x] = 0.9 } }
+for y in 180..<225 { for x in 215..<250 { other[y * side + x] = 0.95 } }
+let ankles = [SIMD2<Float>(75, 195) * 2, SIMD2<Float>(165, 195) * 2]
+let shoes = GarmentMask.shoes(other: other, ankles: ankles, cell: SIMD2(2, 2), reach: 80)!
+precondition(shoes.outline[210 * side + 70] > 0.5 && shoes.outline[210 * side + 170] > 0.5 && shoes.outline[200 * side + 230] == 0, "wrong shoes")
+precondition(abs(shoes.length - 70) < 0.1 && abs(shoes.certainty - 0.9) < 0.01 && !shoes.left && !shoes.right && !shoes.bottom, "wrong measures")
+precondition(GarmentMask.shoes(other: other, ankles: [SIMD2(20, 20)], cell: SIMD2(2, 2), reach: 80) == nil, "shoes without a foot")
+var pair = GarmentPixels(rgba: [UInt8](repeating: 0, count: 100 * 4), width: 100, height: 1)
+pair.rgba[3] = 255; pair.rgba[99 * 4 + 3] = 255
+let joined = pair.closingGap()
+precondition(joined.width == 7 && joined.rgba[3] == 255 && joined.rgba[6 * 4 + 3] == 255, "the gap was kept")
+print("shoes: ok")

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dominantColor, fromEvidence, sanitizeAnalysis } from '../src/analysis-domain';
+import { dominantColor, fromEvidence, sanitizeAnalysis, fromPiece } from '../src/analysis-domain';
 import { createBackup, emptyData, parseBackup } from '../src/domain';
 
 describe('photo suggestions', () => {
@@ -36,4 +36,14 @@ describe('garment kinds', () => {
   it.each([[[92, 99, 48], 'Yeşil'], [[78, 74, 40], 'Yeşil'], [[58, 122, 150], 'Mavi'], [[24, 24, 26], 'Siyah'], [[245, 245, 243], 'Beyaz'], [[231, 223, 208], 'Ekru'], [[110, 78, 52], 'Kahve'], [[190, 40, 45], 'Kırmızı'], [[104, 28, 40], 'Bordo'], [[222, 170, 178], 'Pembe'], [[218, 172, 40], 'Sarı'], [[210, 110, 40], 'Turuncu'], [[110, 80, 150], 'Mor']])('reads %j as %s', (rgb, name) => {
     expect(dominantColor([...rgb, 255])).toBe(name);
   });
+});
+
+it('sorts the pieces of a mirror photo by where they sit on the body', () => {
+  const grey = Array.from({ length: 16 }, () => [130, 130, 130, 255]).flat();
+  const kinds = [{ kind: 'sneaker', confidence: .5 }, { kind: 'jean', confidence: .3 }, { kind: 'mont', confidence: .15 }, { kind: 'sweat', confidence: .05 }];
+  const lower = fromPiece({ part: 'lower', image: 'x', kinds, pixels: grey });
+  expect(lower).toMatchObject({ category: 'Altlar', subtype: 'Jean', name: 'Gri jean', sure: false, cutout: true });
+  expect(fromPiece({ part: 'upper', image: 'x', kinds, pixels: grey })).toMatchObject({ category: 'Dış giyim', subtype: 'Mont' });
+  expect(fromPiece({ part: 'shoes', image: 'x', kinds, pixels: grey })).toMatchObject({ category: 'Ayakkabılar', name: 'Gri sneaker', sure: true });
+  expect(fromPiece({ part: 'all', image: 'x' })).toMatchObject({ category: 'Elbiseler', name: 'Elbise', sure: false });
 });

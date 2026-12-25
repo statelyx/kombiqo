@@ -180,6 +180,19 @@ struct GarmentPixels {
     return drift
   }
 
+  /// Moves two shoes that stand far apart next to each other.
+  func closingGap() -> GarmentPixels {
+    let limit = max(3, width / 20)
+    var kept = [Int](), empty = 0
+    for x in 0..<width {
+      empty = (0..<height).contains { rgba[($0 * width + x) * 4 + 3] > 40 } ? 0 : empty + 1
+      if empty <= limit { kept.append(x) }
+    }
+    var out = [UInt8](); out.reserveCapacity(kept.count * height * 4)
+    for y in 0..<height { for x in kept { out += rgba[((y * width + x) * 4)..<((y * width + x + 1) * 4)] } }
+    return GarmentPixels(rgba: out, width: kept.count, height: height)
+  }
+
   /// Tight crop around what is visible.
   func trimmed(margin: Int = 4) -> GarmentPixels? {
     var x0 = width, y0 = height, x1 = -1, y1 = -1

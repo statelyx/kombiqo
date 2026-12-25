@@ -42,6 +42,55 @@ struct GarmentMask {
     return (0..<count).map { rim[$0] && rows.contains($0 / side) ? probability[$0] : 0 }
   }
 
+  struct Shoes {
+    var outline: [Float]
+    /// How sure the network is about the cells it chose, 0...1.
+    var certainty: Float
+    /// Length of the smallest shoe, in photo pixels.
+    var length: Float
+    /// Which sides of the grid the shoes run into.
+    var left: Bool, right: Bool, bottom: Bool
+  }
+
+  /// The shoes around the ankles. `ankles` are photo pixels from the top left of the grid, `cell` is the size of one cell in
+  /// photo pixels, `reach` how far from an ankle a shoe may lie.
+  static func shoes(other: [Float], ankles: [SIMD2<Float>], cell: SIMD2<Float>, reach: Float) -> Shoes? {
+    let count = side * side
+    guard other.count == count, let highest = ankles.map({ $0.y }).min() else { return nil }
+    var solid = other.map { $0 > 0.5 }
+    let core = spread(solid, by: 1, growing: false)
+    let (labels, sizes) = regions(core)
+    guard let largest = sizes.max(), largest >= 200 else { return nil }
+    var sums = [SIMD2<Float>](repeating: .zero, count: sizes.count)
+    var low = [SIMD2<Int>](repeating: SIMD2(side, side), count: sizes.count), high = [SIMD2<Int>](repeating: SIMD2(-1, -1), count: sizes.count)
+    for i in 0..<count where labels[i] > 0 {
+      let at = SIMD2(i % side, i / side), id = labels[i]
+      sums[id] += SIMD2(Float(at.x) + 0.5, Float(at.y) + 0.5)
+      low[id] = SIMD2(min(low[id].x, at.x), min(low[id].y, at.y)); high[id] = SIMD2(max(high[id].x, at.x), max(high[id].y, at.y))
+    }
+    var kept = Set<Int>()
+    for id in 1..<sizes.count where sizes[id] >= 200 && sizes[id] * 10 >= largest * 3 {
+      let centre = sums[id] / Float(sizes[id]) * cell
+      let distance = ankles.map { (($0 - centre) * ($0 - centre)).sum().squareRoot() }.min() ?? .infinity
+      if distance < reach && centre.y > highest - reach / 6 { kept.insert(id) }
+    }
+    guard !kept.isEmpty else { return nil }
+    // One cell was taken off every side above.
+    let lengths = kept.map { max(Float(high[$0].x - low[$0].x + 3) * cell.x, Float(high[$0].y - low[$0].y + 3) * cell.y) }
+    let longest = lengths.max() ?? 0
+    let near = spread((0..<count).map { kept.contains(labels[$0]) }, by: 3, growing: true)
+    var sum: Float = 0, cells = 0
+    for i in 0..<count {
+      solid[i] = solid[i] && near[i]
+      if solid[i] { sum += other[i]; cells += 1 }
+    }
+    let rim = spread(solid, by: 2, growing: true)
+    return Shoes(outline: (0..<count).map { rim[$0] ? other[$0] : 0 }, certainty: sum / Float(max(1, cells)),
+                 length: lengths.filter { $0 > longest * 0.4 }.min() ?? 0,
+                 left: (0..<side).contains { solid[$0 * side + 1] }, right: (0..<side).contains { solid[$0 * side + side - 2] },
+                 bottom: (0..<side).contains { solid[(side - 2) * side + $0] })
+  }
+
   /// The row near the hips where the colour changes most: the hem of the upper garment.
   private static func waist(_ solid: [Bool], _ colours: [SIMD3<Float>], hip: Float) -> Int? {
     var sums = [SIMD3<Float>](repeating: .zero, count: side + 1), counts = [Int](repeating: 0, count: side + 1)
