@@ -83,6 +83,8 @@ workflows:
       - name: Upload screenshots
         script: |
           export APP_VERSION=$(node -p "require('./package.json').version")
+          # Codemagic also starts this for other pushes; upload only when the file names this version.
+          [ "$(cat ci/screenshots.txt)" = "$APP_VERSION" ] || { echo "No new screenshots asked for"; exit 0; }
           fastlane ios screenshots
   android-debug:
     name: Kombiqo Android test APK
