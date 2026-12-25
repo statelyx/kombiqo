@@ -10,7 +10,7 @@ Bu belge mevcut uygulamanın teknik veri davranışını açıklar; mağaza gizl
 - Uygulamanın silinmesi veya tarayıcı verilerinin temizlenmesi verileri kaybettirebilir. İşletim sisteminin yedekleme davranışı cihaz ayarlarına bağlıdır.
 - TestFlight/Apple'ın kendi tanılama ve dağıtım süreçleri uygulamanın yerel kayıt mekanizmasından ayrıdır.
 
-Kullanıcıya dönük metin `docs/gizlilik.html`, destek sayfası `docs/destek.html` dosyasındadır. Uygulama bu sayfalara `src/links.ts` üzerinden bağlanır; mağazaya göndermeden önce bu sayfalar ücretsiz bir adreste yayınlanmalı.
+Kullanıcıya dönük metin `docs/gizlilik.html`, destek sayfası `docs/destek.html` dosyasındadır. Uygulama bu sayfalara `src/links.ts` üzerinden bağlanır. Sayfalar https://kombiqo.statelyx.workers.dev adresinde yayındadır; `docs/` değişince `node scripts/build-site.mjs` çıktısı Cloudflare'deki `kombiqo` Worker'ına yeniden konmalıdır.
 
 ## İsteğe bağlı akıllı ekleme
 
