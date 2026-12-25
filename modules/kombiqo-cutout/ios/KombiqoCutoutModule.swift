@@ -72,11 +72,12 @@ public class KombiqoCutoutModule: Module {
     }
 
     // Small JPEG of the cleaned garment on a flat backdrop. Nothing of the room leaves the phone.
-    AsyncFunction("prepareForPress") { (cutout: String) -> [String: String] in
+    AsyncFunction("prepareForPress") { (cutout: String, kind: String) -> [String: String] in
       var garment = try pixels(of: loadImage(cutout, longestSide: 1024))
       garment.solidify()
-      let name = garment.safestBackdrop()
-      guard let rgb = GarmentPixels.backdrops.first(where: { $0.name == name })?.rgb,
+      let shoes = GarmentPixels.Kind(rawValue: kind) == .shoes
+      let name = shoes ? GarmentPixels.shoeBackdrop.name : garment.safestBackdrop()
+      guard let rgb = shoes ? GarmentPixels.shoeBackdrop.rgb : GarmentPixels.backdrops.first(where: { $0.name == name })?.rgb,
             let image = cgImage(from: garment) else { throw CutoutError("Fotoğraf hazırlanamadı.") }
       let longest = CGFloat(max(image.width, image.height)) * 1.16
       let scale = 511.0 / longest
@@ -95,15 +96,19 @@ public class KombiqoCutoutModule: Module {
       return ["image": jpeg.base64EncodedString(), "backdrop": name]
     }
 
-    // Cuts the pressed picture out of its backdrop and returns it to the garment's own colour.
-    AsyncFunction("finishPress") { (pressed: String, cutout: String) -> String in
+    // Cuts the pressed picture out of its backdrop, returns it to the garment's own colour and refuses it
+    // when it would not pass for a product photo.
+    AsyncFunction("finishPress") { (pressed: String, cutout: String, kind: String) -> String in
+      guard #available(iOS 17.0, *), let view = GarmentPixels.Kind(rawValue: kind) else { throw CutoutError("Ütüleme iOS 17 veya üzerini gerektirir.") }
       var photo = try pixels(of: loadImage(cutout, longestSide: 768))
       photo.solidify()
-      var result = try pixels(of: loadImage(pressed, longestSide: 1024))
-      guard result.removeBackdrop(), result.lockColour(to: photo) < GarmentPixels.maximumDrift,
-            let trimmed = result.trimmed(), let image = cgImage(from: trimmed),
+      let picture = try loadImage(pressed, longestSide: 1024)
+      var result = try view == .shoes ? cutGarment(picture, person: false, pair: true, part: .all) : pixels(of: picture)
+      guard view == .shoes || result.removeBackdrop(),
+            result.lockColour(to: photo, hung: view == .hung) < GarmentPixels.maximumDrift,
+            let product = result.productPicture(view), let image = cgImage(from: product),
             let png = UIImage(cgImage: image).pngData() else {
-        throw CutoutError("Ütülenmiş görsel kıyafetine yeterince benzemedi. Temizlenmiş fotoğrafın duruyor.")
+        throw CutoutError("Stüdyo görseli yeterince iyi çıkmadı, bu yüzden kullanılmadı.")
       }
       return "data:image/png;base64," + png.base64EncodedString()
     }

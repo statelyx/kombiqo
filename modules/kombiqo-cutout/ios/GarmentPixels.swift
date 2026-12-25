@@ -12,6 +12,13 @@ struct GarmentPixels {
     ("green", (0, 200, 80)), ("blue", (30, 80, 230)), ("magenta", (230, 40, 200)),
   ]
 
+  /// Shoes shine, and a coloured backdrop would shine in them. Grey cannot be keyed out; the phone's object cutout is used instead.
+  static let shoeBackdrop = (name: "grey", rgb: (210, 210, 210))
+
+  /// How a kind of garment is shown.
+  enum Kind: String { case hung, shoes, loose }
+  static let minimumSymmetry: Float = 0.85
+
   /// Beyond this hue difference (OKLab) the picture is no longer the same garment.
   static let maximumDrift: Float = 0.09
 
@@ -111,29 +118,36 @@ struct GarmentPixels {
     } }
     for p in 0..<count where !beside[p] && alpha[p] >= 0.05 { alpha[p] = 1 }
 
-    // Keep the garment and other sizeable pieces (a second shoe); drop specks.
-    var label = [Int32](repeating: 0, count: count), sizes = [0], stack = [Int]()
+    // Keep the garment, other sizeable pieces and the thin wire of a hanger's hook; drop specks.
+    var label = [Int32](repeating: 0, count: count), sizes = [0], stack = [Int](), bottoms = [0], middles = [0]
     for start in 0..<count where alpha[start] > 0.5 && label[start] == 0 {
-      let id = Int32(sizes.count); var size = 0
+      let id = Int32(sizes.count); var size = 0, bottom = 0, left = width, right = 0
       label[start] = id; stack.append(start)
       while let p = stack.popLast() {
         size += 1
         let x = p % width
+        bottom = max(bottom, p / width); left = min(left, x); right = max(right, x)
         for n in [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]
         where n >= 0 && n < count && label[n] == 0 && alpha[n] > 0.5 { label[n] = id; stack.append(n) }
       }
-      sizes.append(size)
+      sizes.append(size); bottoms.append(bottom); middles.append((left + right) / 2)
     }
     let largest = sizes.max() ?? 0
+    // Reflections on the wire can cut it into short pieces: they lie above the garment, near the middle.
+    let main = sizes.firstIndex(of: largest) ?? 0
+    let mainTop = (label.firstIndex(of: Int32(main)) ?? 0) / width
+    let kept = sizes.indices.map { k in
+      k > 0 && (sizes[k] * 12 >= largest || (sizes[k] >= 12 && bottoms[k] <= mainTop + height / 40 && abs(middles[k] - middles[main]) * 10 <= width))
+    }
     guard largest * 100 > count * 6, largest * 100 < count * 92 else { return false }
     for p in 0..<count {
       let i = p * 4
-      if label[p] != 0, sizes[Int(label[p])] * 12 < largest { alpha[p] = 0 }
+      if label[p] != 0, !kept[Int(label[p])] { alpha[p] = 0 }
       // Soft edge pixels must touch the kept garment.
       if label[p] == 0, alpha[p] > 0 {
         let x = p % width
         let touches = [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]
-          .contains { $0 >= 0 && $0 < count && label[$0] != 0 && sizes[Int(label[$0])] * 12 >= largest }
+          .contains { $0 >= 0 && $0 < count && label[$0] != 0 && kept[Int(label[$0])] }
         if !touches { alpha[p] = 0 }
       }
       rgba[i + 3] = UInt8((alpha[p] * 255).rounded())
@@ -163,15 +177,19 @@ struct GarmentPixels {
 
   /// Pulls the studio picture back to the photographed garment's own colour.
   /// Returns how far the hue had drifted before the correction.
-  mutating func lockColour(to photo: GarmentPixels) -> Float {
+  mutating func lockColour(to photo: GarmentPixels, hung: Bool = false) -> Float {
     let want = photo.colour(), have = colour()
     guard want.pixels > 500, have.pixels > 500 else { return 1 }
     var shift = want.mean - have.mean
     let drift = hypotf(shift.y, shift.z)
     // Hue follows the photo; brightness only half way, because dim photos are what we are fixing.
     shift.x = max(-0.12, min(0.12, shift.x * 0.5))
+    // The hanger is not part of the photo and keeps its own wood colour.
+    let wood = SIMD2<Float>(0.045, 0.085)
     for i in stride(from: 0, to: rgba.count, by: 4) where rgba[i + 3] > 0 {
       var c = Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])
+      let x = i / 4 % width, y = i / 4 / width
+      if hung, y * 3 < height, abs(2 * x - width) * 5 < width * 2, c.x > 0.45, hypotf(c.y - wood.x, c.z - wood.y) < 0.055 { continue }
       // Leave pure white prints and deep blacks neutral.
       let tone = max(0, min(1, (0.99 - c.x) / 0.12)) * max(0, min(1, c.x / 0.2))
       c.x += shift.x * tone; c.y += shift.y * tone; c.z += shift.z * tone
@@ -186,6 +204,75 @@ struct GarmentPixels {
     for x in 0..<width {
       guard let top = (0..<height).first(where: { shoes.rgba[($0 * width + x) * 4 + 3] > 100 }) else { continue }
       for y in max(0, top - 2)..<height { rgba[(y * width + x) * 4 + 3] = 0 }
+    }
+  }
+
+  /// Where the hanger's hook ends, in a trimmed picture. Nil when the top is not a thin hook but fabric.
+  func hook() -> Int? {
+    var x0 = width, x1 = -1
+    for y in 0..<max(6, height / 33) { for x in 0..<width where rgba[(y * width + x) * 4 + 3] > 128 { x0 = min(x0, x); x1 = max(x1, x) } }
+    guard x1 >= x0, (x1 - x0) * 100 <= width * 16, abs((x0 + x1) / 2 - width / 2) * 100 <= width * 15 else { return nil }
+    return (x0 + x1) / 2
+  }
+
+  /// How well the left half covers the right half when folded over, 0 to 1. Tries fold lines near the middle.
+  func symmetry() -> Float {
+    var best: Float = 0
+    let shown = { (x: Int, y: Int) in x >= 0 && x < self.width && self.rgba[(y * self.width + x) * 4 + 3] > 128 }
+    for shift in stride(from: -width / 12, through: width / 12, by: max(1, width / 120)) {
+      var both = 0, either = 0
+      for y in stride(from: 0, to: height, by: 3) { for x in stride(from: 0, to: width, by: 3) {
+        let here = shown(x, y), there = shown(width - 1 - x + shift, y)
+        if here && there { both += 1 }
+        if here || there { either += 1 }
+      } }
+      best = max(best, Float(both) / Float(max(1, either)))
+    }
+    return best
+  }
+
+  /// Number of separate sizeable things. Two shoes in side view overlap and count as one.
+  func pieces() -> Int {
+    var seen = [Bool](repeating: false, count: width * height), sizes = [Int](), stack = [Int]()
+    for start in 0..<seen.count where !seen[start] && rgba[start * 4 + 3] > 128 {
+      var size = 0
+      seen[start] = true; stack.append(start)
+      while let p = stack.popLast() {
+        size += 1
+        let x = p % width
+        for n in [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]
+        where n >= 0 && n < seen.count && !seen[n] && rgba[n * 4 + 3] > 128 { seen[n] = true; stack.append(n) }
+      }
+      sizes.append(size)
+    }
+    let largest = sizes.max() ?? 0
+    return sizes.filter { $0 * 12 >= largest }.count
+  }
+
+  /// Empty columns on one side, so that `x` ends up in the middle.
+  func centred(on x: Int) -> GarmentPixels {
+    let left = max(0, width - 1 - 2 * x), right = max(0, 2 * x - width + 1)
+    var out = [UInt8](); out.reserveCapacity((width + left + right) * height * 4)
+    for y in 0..<height {
+      out += [UInt8](repeating: 0, count: left * 4)
+      out += rgba[(y * width * 4)..<((y + 1) * width * 4)]
+      out += [UInt8](repeating: 0, count: right * 4)
+    }
+    return GarmentPixels(rgba: out, width: width + left + right, height: height)
+  }
+
+  /// A finished product picture, or nil when it would not look like one in a shop: clothes hang straight on a hanger
+  /// whose hook ends in the top middle, shoes are one pair seen from the side.
+  func productPicture(_ kind: Kind) -> GarmentPixels? {
+    guard let picture = trimmed() else { return nil }
+    switch kind {
+    case .hung:
+      guard let hook = picture.hook(), picture.symmetry() >= Self.minimumSymmetry else { return nil }
+      return picture.centred(on: hook)
+    case .shoes:
+      return picture.pieces() == 1 && picture.width * 10 >= picture.height * 8 ? picture : nil
+    case .loose:
+      return picture
     }
   }
 

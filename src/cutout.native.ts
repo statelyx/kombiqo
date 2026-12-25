@@ -3,13 +3,13 @@ import { Platform } from 'react-native';
 import { Category } from './domain';
 import type { OutfitPiece, Part } from './cutout-domain';
 import { photoUri } from './photos';
-import { requestPress, Similar } from './press-domain';
+import { requestPress, showing, Similar } from './press-domain';
 type CutoutModule = {
   isSupported(): boolean;
   removeBackground(image: string, pair: boolean, part: string | null): Promise<string>;
   readOutfit?(image: string): Promise<OutfitPiece[]>;
-  prepareForPress?(cutout: string): Promise<{ image: string; backdrop: string }>;
-  finishPress?(pressed: string, cutout: string): Promise<string>;
+  prepareForPress?(cutout: string, kind: string): Promise<{ image: string; backdrop: string }>;
+  finishPress?(pressed: string, cutout: string, kind: string): Promise<string>;
 };
 const native = requireOptionalNativeModule<CutoutModule>('KombiqoCutout');
 export const cutoutAvailable = Platform.OS === 'ios' && !!native?.isSupported();
@@ -26,12 +26,12 @@ export async function readOutfit(image: string): Promise<OutfitPiece[]> {
   return cutoutAvailable && native?.readOutfit ? native.readOutfit(photoUri(image)) : [];
 }
 /** Only the already cleaned garment is sent; the original photo never leaves the phone. */
-export async function pressGarment(cutout: string, category: Category, _worn = false, _similar?: Similar): Promise<string> {
+export async function pressGarment(cutout: string, category: Category, worn = false, similar?: Similar): Promise<string> {
   if (!native?.prepareForPress || !native.finishPress || !pressAvailable) throw new Error(cutoutHint);
   const source = photoUri(cutout);
-  const prepared = await native.prepareForPress(source);
+  const prepared = await native.prepareForPress(source, showing(category));
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), 45000);
-  try { return await native.finishPress(await requestPress(prepared.image, prepared.backdrop, category, controller.signal), source); }
+  try { return await native.finishPress(await requestPress({ ...prepared, category, worn, similar }, controller.signal), source, showing(category)); }
   finally { clearTimeout(deadline); }
 }
