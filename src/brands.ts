@@ -1,0 +1,2 @@
+// Curated clothing brands appearing in Dolap's public catalogue; no affiliation.
+export const BRANDS = ['Adidas', 'Bershka', 'Beymen', 'Colin’s', 'Columbia', 'DeFacto', 'Derimod', 'Diesel', 'H&M', 'İpekyol', 'Jack & Jones', 'Koton', 'Lacoste', 'LC Waikiki', 'Levi’s', 'Mango', 'Massimo Dutti', 'Mavi', 'Network', 'New Balance', 'Nike', 'Oysho', 'Pull & Bear', 'Puma', 'Reebok', 'Skechers', 'Stradivarius', 'The North Face', 'Tommy Hilfiger', 'Trendyolmilla', 'Under Armour', 'U.S. Polo Assn.', 'Vakko', 'Zara'];

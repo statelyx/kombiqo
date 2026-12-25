@@ -95,7 +95,20 @@ struct GarmentPixels {
       }
       // Shadow makes the backdrop darker, never lighter or coloured: such a hole is part of the shoe.
       let mean = sum / Float(hole.count)
-      guard enclosed, mean.x > grey.x + 0.05 || hypotf(mean.y - grey.y, mean.z - grey.z) > 0.04 else { continue }
+      guard enclosed else { continue }
+      if mean.x <= grey.x + 0.05, hypotf(mean.y - grey.y, mean.z - grey.z) <= 0.04 {
+        // It looks like backdrop. A pale stripe does too, but there the shoe goes on in the same colour around the hole,
+        // while an opening ends at a visible edge.
+        var around = [Float]()
+        for p in hole {
+          let x = p % width, y = p / width
+          for (nx, ny) in [(x - 4, y), (x + 4, y), (x, y - 4), (x, y + 4)] where nx >= 0 && ny >= 0 && nx < width && ny < height {
+            let n = ny * width + nx
+            if rgba[n * 4 + 3] > 40 { let c = at(n) - mean; around.append((c.x * c.x + c.y * c.y + c.z * c.z).squareRoot()) }
+          }
+        }
+        guard !around.isEmpty, around.sorted()[around.count / 2] < 0.06 else { continue }
+      }
       for p in hole {
         for c in 0..<3 { rgba[p * 4 + c] = picture.rgba[p * 4 + c] }
         rgba[p * 4 + 3] = 255
@@ -111,6 +124,18 @@ struct GarmentPixels {
       }
     } }
     for p in 0..<count where !beside[p] { rgba[p * 4 + 3] = 255 }
+  }
+
+  /// The picture was taken in a studio: one even, light colour all around.
+  func plainBackdrop() -> Bool {
+    var edge = [SIMD3<Float>]()
+    let at = { (x: Int, y: Int) in let i = (y * self.width + x) * 4; return Self.lab(self.rgba[i], self.rgba[i + 1], self.rgba[i + 2]) }
+    for x in stride(from: 1, to: width - 1, by: 3) { edge.append(at(x, 1)); edge.append(at(x, height - 2)) }
+    for y in stride(from: 1, to: height - 1, by: 3) { edge.append(at(1, y)); edge.append(at(width - 2, y)) }
+    guard edge.count > 20 else { return false }
+    let middle = SIMD3(edge.map(\.x).sorted()[edge.count / 2], edge.map(\.y).sorted()[edge.count / 2], edge.map(\.z).sorted()[edge.count / 2])
+    let even = edge.filter { let c = $0 - middle; return (c.x * c.x + c.y * c.y + c.z * c.z).squareRoot() < 0.05 }.count
+    return middle.x > 0.8 && even * 100 >= edge.count * 92
   }
 
   /// Removes the flat studio backdrop. Returns false when no clean, single garment remains.

@@ -71,6 +71,19 @@ public class KombiqoCutoutModule: Module {
       return "data:image/png;base64," + png.base64EncodedString()
     }
 
+    // A shop's own studio picture needs no drawing: it is only cut out. Empty when the photo is not such a picture,
+    // or when it would not fit the wardrobe as it is, such as a shirt without a hanger.
+    AsyncFunction("productPicture") { (source: String, kind: String) -> String in
+      guard #available(iOS 17.0, *), let view = GarmentPixels.Kind(rawValue: kind) else { return "" }
+      let photo = try loadImage(source, longestSide: 1024), whole = try pixels(of: photo)
+      guard whole.plainBackdrop(), !hasPerson(VNImageRequestHandler(cgImage: photo, options: [:])) else { return "" }
+      var garment = try cutGarment(photo, person: false, pair: view == .shoes, part: .all)
+      garment.fillInside(from: whole)
+      guard let product = garment.productPicture(view), product.width >= 200, let image = cgImage(from: product),
+            let png = UIImage(cgImage: image).pngData() else { return "" }
+      return "data:image/png;base64," + png.base64EncodedString()
+    }
+
     // Small JPEG of the cleaned garment on a flat backdrop. Nothing of the room leaves the phone.
     AsyncFunction("prepareForPress") { (cutout: String, kind: String) -> [String: String] in
       var garment = try pixels(of: loadImage(cutout, longestSide: 1024))

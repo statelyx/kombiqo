@@ -8,6 +8,7 @@ type CutoutModule = {
   isSupported(): boolean;
   removeBackground(image: string, pair: boolean, part: string | null): Promise<string>;
   readOutfit?(image: string): Promise<OutfitPiece[]>;
+  productPicture?(image: string, kind: string): Promise<string>;
   prepareForPress?(cutout: string, kind: string): Promise<{ image: string; backdrop: string }>;
   finishPress?(pressed: string, cutout: string, kind: string): Promise<string>;
 };
@@ -24,6 +25,10 @@ export async function removeBackground(image: string, pair = false, part?: Part)
 /** Everything the person in the photo wears. Empty when there is no person. */
 export async function readOutfit(image: string): Promise<OutfitPiece[]> {
   return cutoutAvailable && native?.readOutfit ? native.readOutfit(photoUri(image)) : [];
+}
+/** A shop's studio picture, cut out and ready for the wardrobe as it is. Undefined when it has to be drawn. */
+export async function productPicture(image: string, category: Category): Promise<string | undefined> {
+  return (pressAvailable && await native?.productPicture?.(photoUri(image), showing(category))) || undefined;
 }
 /** Only the already cleaned garment is sent; the original photo never leaves the phone. */
 export async function pressGarment(cutout: string, category: Category, worn = false, similar?: Similar): Promise<string> {

@@ -1,7 +1,7 @@
 import { localEvidence } from './local-analysis';
 import { looksLike } from './analysis-domain';
 import { partOf } from './cutout-domain';
-import { pressGarment, removeBackground } from './cutout';
+import { pressGarment, productPicture, removeBackground } from './cutout';
 import { Garment } from './domain';
 import { PressError } from './press-domain';
 
@@ -29,9 +29,18 @@ export async function pressPiece(cut: string, piece: Piece): Promise<StudioPictu
   return { image, similar: true };
 }
 export async function studioPicture(item: Garment): Promise<StudioPicture> {
-  const cut = item.cutout && item.image && !item.studio ? item.image : await removeBackground(item.originalImage ?? item.image!, item.category === 'Ayakkabılar', partOf(item.category));
+  const source = item.originalImage ?? item.image!;
+  const shop = item.worn ? undefined : await productPicture(source, item.category).catch(() => undefined);
+  if (shop) return { image: shop, similar: false };
+  const cut = item.cutout && item.image && !item.studio ? item.image : await removeBackground(source, item.category === 'Ayakkabılar', partOf(item.category));
   return pressPiece(cut, item);
 }
+/** Free pictures are renewed at midnight UTC, so days are counted there. */
+export const studioDay = (now = new Date()) => now.toISOString().slice(0, 10);
+const TRIES = 2;
+/** Pieces the app may prepare by itself today, and those whose photo needs the person's help. */
+export const waiting = (items: Garment[], day: string) => items.filter(item => !onShelf(item) && (item.studioTries ?? 0) < TRIES && item.studioTried !== day);
+export const stuck = (items: Garment[]) => items.filter(item => !onShelf(item) && (item.studioTries ?? 0) >= TRIES);
 /** The same network that names a new photo must recognise the finished picture as the same sort of thing. */
 async function checkPicture(picture: string, piece: Pick<Garment, 'category'>): Promise<void> {
   const evidence = await localEvidence(picture).catch(() => ({}));

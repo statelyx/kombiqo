@@ -76,5 +76,5 @@ it('turns service answers into a picture or a plain Turkish message', async () =
   expect(JSON.parse((request as any).mock.calls[1][1].body)).toEqual({ kind: 'shoes', backdrop: 'grey', image: JPEG, shop: true, worn: true, similar: { type: 'Bot', colour: 'Siyah' } });
   await expect(requestPress({ image: JPEG, backdrop: 'green', category: 'Üstler' }, signal, answer({ error: 'daily-limit' }, 429))).rejects.toThrow('hakkı doldu');
   await expect(requestPress({ image: JPEG, backdrop: 'green', category: 'Üstler' }, signal, answer({ error: 'refused' }, 422))).rejects.toThrow('logo');
-  await expect(requestPress({ image: JPEG, backdrop: 'green', category: 'Üstler' }, signal, vi.fn().mockRejectedValue(new Error('offline')) as any)).rejects.toThrow('İnternetini');
+  await expect(requestPress({ image: JPEG, backdrop: 'green', category: 'Üstler' }, signal, vi.fn().mockRejectedValue(new Error('offline')) as any)).rejects.toThrow('bağlantı gelince');
 });

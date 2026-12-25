@@ -8,6 +8,12 @@ describe('photo suggestions', () => {
     expect(dominantColor([250, 250, 250, 0])).toBeUndefined();
     expect(dominantColor([NaN, 0, 0, 255])).toBeUndefined();
   });
+  it('names a shoe after its upper, not its pale sole and stripe', () => {
+    const many = (colour: number[], count: number) => Array.from({ length: count }, () => [...colour, 255]).flat();
+    const olive = [...many([112, 108, 72], 40), ...many([226, 222, 212], 60)];
+    expect([dominantColor(olive), dominantColor(olive, true)]).toEqual(['Ekru', 'Yeşil']);
+    expect(dominantColor([...many([244, 243, 240], 90), ...many([40, 40, 40], 10)], true)).toBe('Beyaz');
+  });
   it('requires a readable whole brand name and a confident clothing label', () => {
     expect(fromEvidence({ text: ['LACOSTE'], labels: [{ label: 't_shirt', confidence: .9 }] })).toMatchObject({ brand: 'Lacoste', category: 'Üstler' });
     expect(fromEvidence({ text: ['NIKESHOP'], labels: [{ label: 'dress', confidence: .2 }] }).brand).toBeUndefined();
