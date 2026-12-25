@@ -53,13 +53,13 @@ export const THEMES: Record<Style, Theme> = {
   },
   Sportif: {
     dark: false, note: 'Kort yeşili, turuncu, hızlı',
-    type: { display: 'BarlowCondensed_700Bold_Italic', size: 1.2, tracking: -.6, leading: 1.08, round: .75 },
+    type: { display: 'BarlowCondensed_700Bold_Italic', size: 1.2, tracking: -.6, leading: 1.2, round: .75 },
     colors: { ...base, bg: '#F1F7F5', ink: '#0B2A2C', muted: '#486264', line: '#D3E1DE', coral: '#B3330F', pale: '#DFECE8', green: '#0E655D', warmPanel: '#E3EFEB', accentPanel: '#F4E5DD', softPanel: '#F8FBFA', panel: '#E6F0ED', cardPanel: '#E6F0ED', navActive: '#F6DFD5', rail: '#9DB9B4', scrim: '#0B2A2C66', tile: '#F1F7F5', shadow: '#0B2A2C' },
     stage: { wall: '#7FC0B4', floor: '#D9734B', ink: '#0B2A2C', detail: '#F8FBFA', pattern: 'kort', line: '#F8FBFA', width: .018, sag: .05, hanger: '#0B2A2C' },
   },
   Romantik: {
     dark: false, note: 'Pudra, gül kurusu, kurdele',
-    type: { display: 'Cormorant_600SemiBold_Italic', size: 1.2, tracking: -.6, leading: 1.08, round: 1.35 },
+    type: { display: 'Cormorant_600SemiBold_Italic', size: 1.2, tracking: -.6, leading: 1.2, round: 1.35 },
     colors: { ...base, bg: '#FCF4F3', ink: '#45202D', muted: '#7A5560', line: '#F0DCDC', coral: '#A93256', pale: '#F6E4E4', green: '#85495F', warmPanel: '#F8E7E6', accentPanel: '#F8E0E3', softPanel: '#FFFAF9', panel: '#F8E9E8', cardPanel: '#F8E9E8', navActive: '#F5D7DE', rail: '#D8B2B8', scrim: '#45202D66', tile: '#FCF4F3', shadow: '#45202D' },
     stage: { wall: '#F0D2D2', floor: '#E2B9BC', ink: '#45202D', detail: '#E6C0C2', pattern: 'perde', line: '#A93256', width: .03, sag: .2, hanger: '#B98A5E' },
   },

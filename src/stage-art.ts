@@ -1,0 +1,88 @@
+import { Asset } from 'expo-asset';
+import type { ExpoWebGLRenderingContext } from 'expo-gl';
+import { Image, Platform } from 'react-native';
+import type { Shape } from './cloth';
+import type { Garment } from './domain';
+import { photoUri } from './photos';
+
+const ART = {
+  tisort: require('../assets/garments/tisort.png'), cizgili: require('../assets/garments/cizgili.png'), gomlek: require('../assets/garments/gomlek.png'), triko: require('../assets/garments/triko.png'),
+  blazer: require('../assets/garments/blazer.png'), mont: require('../assets/garments/mont.png'),
+  pantolon: require('../assets/garments/pantolon.png'), jean: require('../assets/garments/jean.png'), sort: require('../assets/garments/sort.png'), etek: require('../assets/garments/etek.png'),
+  elbise: require('../assets/garments/elbise.png'), sneaker: require('../assets/garments/sneaker.png'), loafer: require('../assets/garments/loafer.png'), bot: require('../assets/garments/bot.png'),
+  canta: require('../assets/garments/canta.png'), sal: require('../assets/garments/sal.png'),
+};
+type Art = keyof typeof ART;
+// Pieces without a photo get the drawing closest to their type, or to what their name says.
+export function artFor(item: Pick<Garment, 'category' | 'subtype' | 'name'>): Art {
+  const text = `${item.subtype ?? ''} ${item.name}`.toLocaleLowerCase('tr'), says = (...words: string[]) => words.some(word => text.includes(word));
+  switch (item.category) {
+    case 'Üstler': return says('çizgili') ? 'cizgili' : says('gömlek') ? 'gomlek' : says('triko', 'hırka', 'kazak', 'sweat', 'tunik') ? 'triko' : 'tisort';
+    case 'Altlar': return says('etek') ? 'etek' : says('şort') ? 'sort' : says('jean', 'denim', 'kot') ? 'jean' : 'pantolon';
+    case 'Dış giyim': return says('mont', 'kaban', 'parka') ? 'mont' : 'blazer';
+    case 'Elbiseler': return 'elbise';
+    case 'Ayakkabılar': return says('bot', 'çizme') ? 'bot' : says('loafer', 'babet', 'topuklu', 'klasik') ? 'loafer' : 'sneaker';
+    case 'Çantalar': return 'canta';
+    default: return 'sal';
+  }
+}
+
+export type Picture = { texture: WebGLTexture; aspect: number; drawn: boolean };
+type GL = ExpoWebGLRenderingContext;
+const drawings = new WeakMap<GL, Map<Art, Promise<Picture>>>();
+
+async function upload(gl: GL, uri: string, drawn: boolean, known?: { width: number; height: number }): Promise<Picture> {
+  let source: any, size = known;
+  if (Platform.OS === 'web') {
+    source = new (globalThis as any).Image(); source.src = uri; await source.decode();
+    size = { width: source.naturalWidth, height: source.naturalHeight };
+  } else {
+    if (!uri.startsWith('file://')) throw new Error('Fotoğraf dosyası bulunamadı.');
+    source = { localUri: uri };
+    size ??= await Image.getSize(uri);
+  }
+  const texture = gl.createTexture()!;
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  return { texture, aspect: size.width / size.height, drawn };
+}
+function drawing(gl: GL, name: Art): Promise<Picture> {
+  const known = drawings.get(gl) ?? new Map<Art, Promise<Picture>>();
+  drawings.set(gl, known);
+  let picture = known.get(name);
+  if (!picture) {
+    picture = Asset.fromModule(ART[name]).downloadAsync().then(asset => upload(gl, asset.localUri ?? asset.uri, true, { width: 512, height: 614 }));
+    known.set(name, picture);
+  }
+  return picture;
+}
+export async function loadTexture(gl: GL, item: Garment): Promise<Picture> {
+  const photo = item.category === 'Ayakkabılar' && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image;
+  // A photo that cannot be read must not leave a gap on the line.
+  if (photo) { try { return await upload(gl, photoUri(photo), false); } catch { /* fall back to the drawing */ } }
+  return drawing(gl, artFor(item));
+}
+
+type Line = { points: [number, number][]; width: number; line?: boolean };
+const HOOK: [number, number][] = [[-.045, -.035], [-.042, .005], [-.022, .03], [.008, .034], [.034, .014], [.036, -.018], [.014, -.05], [0, -.085], [0, -.2]];
+// How a piece hangs: the size of its cloth, where it starts below the line, and what holds it.
+export function hangFor(item: Garment, picture: Pick<Picture, 'aspect' | 'drawn'>): { shape: Shape; strings: Line[] } {
+  const width = Math.min(1, 1.2 * picture.aspect), height = width / picture.aspect;
+  const upper = ['Üstler', 'Dış giyim', 'Elbiseler'].includes(item.category), rigid = ['Ayakkabılar', 'Çantalar'].includes(item.category);
+  const shape = (top: number, stiff = false): Shape => ({ width, height, top, stiff });
+  if (upper && (picture.drawn || item.cutout)) {
+    const top = picture.drawn ? -.155 : -.22, reach = item.category === 'Elbiseler' ? .15 : Math.min(.27, width * .32);
+    return { shape: shape(top), strings: [{ points: HOOK, width: .009 }, { points: [[-reach, -.33], [-reach * .5, -.27], [0, -.2], [reach * .5, -.27], [reach, -.33]], width: .015 }] };
+  }
+  if (picture.drawn && item.category !== 'Altlar') {
+    if (item.category === 'Çantalar') return { shape: shape(.2, true), strings: [] };
+    if (item.category !== 'Ayakkabılar') return { shape: shape(.075), strings: [] };
+    return { shape: shape(.1, true), strings: [{ points: [[.01, 0], [.05, -.36]], width: .007, line: true }, { points: [[-.01, 0], [-.05, -.58]], width: .007, line: true }] };
+  }
+  // Trousers, skirts and photos with a background hang from two clips.
+  const top = picture.drawn ? -.14 : -.2, reach = picture.drawn ? .2 : width * .36;
+  return { shape: shape(top, rigid), strings: [{ points: HOOK, width: .009 }, { points: [[-reach - .05, -.2], [reach + .05, -.2]], width: .013 }, ...[-reach, reach].map(x => ({ points: [[x, -.18], [x, -.255]] as [number, number][], width: .024 }))] };
+}
