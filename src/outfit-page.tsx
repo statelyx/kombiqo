@@ -14,7 +14,7 @@ import { C, T } from './theme';
 const REASONS = ['Tarz', 'Renk', 'Kesim', 'Fazla açık', 'Fazla kapalı', 'Fazla resmi'];
 type Change = React.Dispatch<React.SetStateAction<AppData>>;
 // Where someone is going comes before the seasons.
-const PLACES_FIRST = ['kahve', 'aksam', 'konser', 'yagmur', 'havaalani'], SITUATIONS = [...PLACES_FIRST.flatMap(id => MOMENTS.find(entry => entry.id === id) ?? []), ...MOMENTS.filter(entry => !PLACES_FIRST.includes(entry.id))];
+const PLACES_FIRST = ['hafta-sonu', 'kahve', 'aksam', 'konser', 'okul', 'gorusme', 'dugun', 'yagmur', 'havaalani'], SITUATIONS = [...PLACES_FIRST.flatMap(id => MOMENTS.find(entry => entry.id === id) ?? []), ...MOMENTS.filter(entry => !PLACES_FIRST.includes(entry.id))];
 type DiscoverProps = { data: AppData; daily?: DailyOutfit; occasion: Occasion; pinned?: string; onOccasion: (occasion: Occasion) => void; onPin: (id?: string) => void; onChange: Change; onPlace: (outfit: Outfit) => void; onOpen: (outfit: Outfit) => void; onGarment: (item: Garment) => void; onWardrobe: () => void };
 
 /** One suggestion at a time: pass, keep it, or put it on a day. */

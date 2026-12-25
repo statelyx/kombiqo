@@ -126,9 +126,11 @@ export class StageEngine {
   setStage(stage: Theme['stage']) { this.stage = stage; }
   setItems(items: Garment[], index?: number) {
     const same = this.items.length === items.length && this.items.every((item, i) => item.id === items[i].id);
+    // Another selection starts at its beginning, unless it holds the piece in front; without one piece the line stays where it is.
+    const front = items.findIndex(item => item.id === this.items[Math.round(this.goal)]?.id), stay = front >= 0 ? front : Math.abs(items.length - this.items.length) < 2 ? this.goal : 0;
     this.items = items;
     if (index !== undefined) { this.scroll = this.goal = this.lastIndex = index; this.speed = 0; }
-    else if (!same) { const next = clamp(this.goal, 0, Math.max(0, items.length - 1)); this.goal = next; this.scroll = next + 1.2; }
+    else if (!same) { const next = clamp(stay, 0, Math.max(0, items.length - 1)); this.goal = next; this.scroll = next + 1.2; }
   }
   go(index: number) { this.goal = clamp(index, 0, Math.max(0, this.items.length - 1)); }
 

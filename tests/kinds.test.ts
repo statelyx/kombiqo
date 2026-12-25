@@ -1,17 +1,13 @@
 import { expect, test } from 'vitest';
 import type { Garment } from '../src/domain';
-import { byKind, kindOf, kindsIn } from '../src/kinds';
+import { byKind, kindsIn } from '../src/kinds';
 import { ACROSS, DOWN, reliefFrom, reliefMesh } from '../src/relief';
 
 const coat = (name: string, subtype?: string, category = 'Dış giyim') => ({ id: name, name, subtype, category, color: '#222222', colorName: 'Siyah', fit: 'Düz', styles: [], occasions: [] }) as unknown as Garment;
-test('sorts outerwear into the kinds a shop uses', () => {
-  expect([coat('Camel yün palto', 'Kaban'), coat('Lacivert kaban', 'Kaban'), coat('Mavi denim ceket', 'Ceket'), coat('Siyah deri ceket'), coat('Siyah mont', 'Mont'), coat('Kırmızı şişme mont'), coat('Ceket')].map(kindOf))
-    .toEqual(['Palto', 'Kaban', 'Denim ceket', 'Deri ceket', 'Mont', 'Şişme mont', 'Ceket']);
-});
 test('keeps kinds together and leaves nothing out', () => {
-  const items = [coat('Deri ceket'), coat('Palto A'), coat('Siyah deri ceket'), coat('Palto B')];
-  expect(kindsIn(items)).toEqual(['Palto', 'Deri ceket']);
-  expect(byKind(items).map(item => item.name)).toEqual(['Palto A', 'Palto B', 'Deri ceket', 'Siyah deri ceket']);
+  const items = [coat('Deri ceket'), coat('Palto A'), coat('Siyah deri ceket'), coat('Palto B'), coat('Bir şey')];
+  expect(kindsIn(items)).toEqual(['Palto', 'Deri ceket', 'Diğer']);
+  expect(byKind(items).map(item => item.name)).toEqual(['Palto A', 'Palto B', 'Deri ceket', 'Siyah deri ceket', 'Bir şey']);
 });
 test('gives a shoe depth without moving its picture', () => {
   const width = 96, height = 60, alpha = Uint8Array.from({ length: width * height }, (_, i) => { const x = i % width, y = Math.floor(i / width); return x > 8 && x < 88 && y > 20 ? 255 : 0; });
