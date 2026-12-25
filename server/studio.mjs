@@ -15,6 +15,11 @@ const CLIPS = 'It hangs full length from a black shop trouser hanger: two metal 
 // For a look-alike the app names the kind and colour it recognised; names outside these lists are refused.
 const TYPES = { 'Tişört': 't-shirt', Bluz: 'blouse', 'Gömlek': 'button-up shirt', Triko: 'knit sweater', 'Hırka': 'cardigan', Sweatshirt: 'sweatshirt', Tunik: 'tunic', Pantolon: 'pair of trousers', Jean: 'pair of jeans', Etek: 'skirt', 'Şort': 'pair of shorts', Tayt: 'pair of leggings', 'Eşofman altı': 'pair of sweatpants', Ceket: 'jacket', Blazer: 'blazer', Mont: 'jacket', Kaban: 'wool coat', 'Trençkot': 'trench coat', Sneaker: 'pair of sneakers', Topuklu: 'pair of heeled shoes', Babet: 'pair of ballet flats', Loafer: 'pair of loafers', Bot: 'pair of boots', Sandalet: 'pair of sandals', Elbise: 'dress', Tulum: 'jumpsuit' };
 const COLOURS = { Ekru: 'off-white', Lacivert: 'navy blue', Gri: 'grey', Siyah: 'black', Mavi: 'blue', Kahve: 'brown', 'Yeşil': 'green', Beyaz: 'white', Pembe: 'pink', Bordo: 'burgundy', 'Kırmızı': 'red', Turuncu: 'orange', 'Sarı': 'yellow', Mor: 'purple' };
+/**
+ * @param {string} kind
+ * @param {string} backdrop
+ * @param {{ shop?: boolean, worn?: boolean, similar?: { type?: string, colour: string } }} [options]
+ */
 export function studioPrompt(kind, backdrop, { shop = false, worn = false, similar } = {}) {
   const soft = !['shoes', 'bag', 'accessory'].includes(kind), scene = `The background is one flat uniform ${BACKDROPS[backdrop]}, without shadow, and does not tint the item.`;
   const what = similar ? `${COLOURS[similar.colour]} ${Object.hasOwn(TYPES, similar.type) ? TYPES[similar.type] : GARMENTS[kind]}` : GARMENTS[kind];
@@ -22,7 +27,7 @@ export function studioPrompt(kind, backdrop, { shop = false, worn = false, simil
   if (shop && kind === 'shoes') return same + `Clean and new. Exact side profile as in a product listing: the camera is at ground level at 90 degrees to the shoes, which stand flat on the ground with their toes pointing left, the second shoe directly behind the first and mostly covered by it. No front view, no shoe leans, no sole is visible. Complete the parts that are hidden in the photo in the same design. Soft even studio light. ${scene} Both shoes visible and centred, with space around them. No person, no legs, no text.`;
   if (shop && soft) return same + (similar ? '' : 'The neckline, collar, buttons, zips, pockets, sleeve length and hem stay the same. ')
     + (worn ? 'It was cut out of a photo of a person wearing it: show it empty and new, and complete the parts that were hidden by the body, hands or other clothes in the same design. ' : '')
-    + `Neatly ironed, front view, straight and symmetrical${kind === 'bottom' ? '' : ', sleeves hanging straight down at the sides'}. ${kind === 'bottom' ? CLIPS : WOOD} Remove any price tag, paper swing tag or barcode sticker. Soft even studio light. ${scene} Whole item and whole hook visible and centred, with space around them. No person.`;
+    + `Neatly ironed, front view, straight and symmetrical${kind === 'bottom' ? '' : ', sleeves hanging straight down at the sides'}. ${kind === 'bottom' ? `${similar ? '' : 'This is the front: the waist button and fly are in the middle, as worn, and any zip seen in the photo stays in its place. '}${CLIPS}` : WOOD} Remove any price tag, paper swing tag or barcode sticker. Soft even studio light. ${scene} Whole item and whole hook visible and centred, with space around them. No person.`;
   return `${soft ? 'Iron' : 'Clean and tidy'} this ${GARMENTS[kind]}. Keep it the very same item: identical colour, identical pattern, print, text, logo, `
     + `${soft ? 'neckline, collar, buttons, pockets, sleeve length and hem' : 'shape, material, stitching and details'}. Do not add details that are not in the photo. `
     + (soft ? 'Only remove the wrinkles, creases and folds, straighten it so it hangs upright and symmetrical, front view, with soft even light. ' : 'Only remove dust and marks, same viewing angle, with soft even light. ')

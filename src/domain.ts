@@ -17,16 +17,29 @@ export type AppData = { version: 1; items: Garment[]; preferences: Preferences; 
 export const COLORS = [{ name: 'Ekru', hex: '#E7DFD0' }, { name: 'Lacivert', hex: '#19243B' }, { name: 'Gri', hex: '#858585' }, { name: 'Siyah', hex: '#343432' }, { name: 'Mavi', hex: '#819BAD' }, { name: 'Kahve', hex: '#826652' }, { name: 'Yeşil', hex: '#7B8469' }, { name: 'Beyaz', hex: '#F4F2ED' }, { name: 'Pembe', hex: '#CEA5A1' }, { name: 'Bordo', hex: '#824B52' }, { name: 'Kırmızı', hex: '#B23A3A' }, { name: 'Turuncu', hex: '#C9763F' }, { name: 'Sarı', hex: '#D9B650' }, { name: 'Mor', hex: '#7A6391' }];
 export const DEFAULT_PREFERENCES: Preferences = { styles: ['Minimal', 'Sokak stili'], fits: ['Düz', 'Bol'], exploration: true };
 export const DEMO_ITEMS: Garment[] = [
-  { id: 'demo-1', name: 'Ekru basic tişört', category: 'Üstler', color: '#E7DFD0', colorName: 'Ekru', fit: 'Bol', styles: ['Minimal', 'Sokak stili'], occasions: ['Günlük', 'Dışarıda'], demo: true },
-  { id: 'demo-2', name: 'Çizgili gömlek', category: 'Üstler', color: '#A4B6C0', colorName: 'Mavi', fit: 'Düz', styles: ['Minimal', 'Klasik'], occasions: ['Günlük', 'İş', 'Dışarıda'], demo: true },
-  { id: 'demo-3', name: 'Zeytin triko', category: 'Üstler', color: '#7B8469', colorName: 'Yeşil', fit: 'Bol', styles: ['Minimal', 'Romantik'], occasions: ['Günlük', 'Dışarıda'], demo: true },
-  { id: 'demo-4', name: 'Düz kesim denim', category: 'Altlar', color: '#819BAD', colorName: 'Mavi', fit: 'Düz', styles: ['Minimal', 'Sokak stili'], occasions: ['Günlük', 'Dışarıda'], demo: true },
-  { id: 'demo-5', name: 'Kahve pileli pantolon', category: 'Altlar', color: '#826652', colorName: 'Kahve', fit: 'Bol', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], demo: true },
-  { id: 'demo-6', name: 'Siyah rahat pantolon', category: 'Altlar', color: '#343432', colorName: 'Siyah', fit: 'Bol', styles: ['Sokak stili', 'Sportif'], occasions: ['Günlük', 'Dışarıda'], demo: true },
-  { id: 'demo-7', name: 'Beyaz sneaker', category: 'Ayakkabılar', color: '#F4F2ED', colorName: 'Beyaz', fit: 'Düz', styles: ['Minimal', 'Sokak stili', 'Sportif'], occasions: ['Günlük', 'Dışarıda'], demo: true },
-  { id: 'demo-8', name: 'Kahve loafer', category: 'Ayakkabılar', color: '#826652', colorName: 'Kahve', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], demo: true },
-  { id: 'demo-9', name: 'Kum rengi blazer', category: 'Dış giyim', color: '#C3B298', colorName: 'Ekru', fit: 'Bol', styles: ['Klasik', 'Minimal'], occasions: ['İş', 'Dışarıda'], demo: true },
+  { id: 'demo-1', name: 'Beyaz tişört', category: 'Üstler', subtype: 'Tişört', color: '#F4F2ED', colorName: 'Beyaz', fit: 'Düz', styles: ['Minimal', 'Sokak stili', 'Sportif'], occasions: ['Günlük', 'Dışarıda'], art: 'tisort-beyaz', demo: true },
+  { id: 'demo-2', name: 'Siyah tişört', category: 'Üstler', subtype: 'Tişört', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Minimal', 'Sokak stili', 'Sportif'], occasions: ['Günlük', 'Dışarıda'], art: 'tisort-siyah', demo: true },
+  { id: 'demo-3', name: 'Beyaz gömlek', category: 'Üstler', subtype: 'Gömlek', color: '#F4F2ED', colorName: 'Beyaz', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], art: 'gomlek-beyaz', demo: true },
+  { id: 'demo-4', name: 'Mavi jean', category: 'Altlar', subtype: 'Jean', color: '#819BAD', colorName: 'Mavi', fit: 'Düz', styles: ['Minimal', 'Sokak stili'], occasions: ['Günlük', 'Dışarıda'], art: 'jean-mavi', demo: true },
+  { id: 'demo-5', name: 'Siyah pantolon', category: 'Altlar', subtype: 'Pantolon', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], art: 'pantolon-siyah', demo: true },
+  { id: 'demo-7', name: 'Beyaz sneaker', category: 'Ayakkabılar', subtype: 'Sneaker', color: '#F4F2ED', colorName: 'Beyaz', fit: 'Düz', styles: ['Minimal', 'Sokak stili', 'Sportif'], occasions: ['Günlük', 'Dışarıda'], art: 'sneaker-beyaz', demo: true },
+  { id: 'demo-8', name: 'Siyah loafer', category: 'Ayakkabılar', subtype: 'Loafer', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], art: 'loafer-siyah', demo: true },
+  { id: 'demo-9', name: 'Lacivert blazer', category: 'Dış giyim', subtype: 'Blazer', color: '#19243B', colorName: 'Lacivert', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['İş', 'Dışarıda'], art: 'blazer-lacivert', demo: true },
+  { id: 'demo-10', name: 'Gri triko', category: 'Üstler', subtype: 'Triko', color: '#858585', colorName: 'Gri', fit: 'Bol', styles: ['Minimal', 'Klasik', 'Romantik'], occasions: ['Günlük', 'İş', 'Dışarıda'], art: 'triko-gri', demo: true },
+  { id: 'demo-11', name: 'Siyah deri ceket', category: 'Dış giyim', subtype: 'Ceket', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Sokak stili'], occasions: ['Günlük', 'Dışarıda'], art: 'ceket-deri', demo: true },
+  { id: 'demo-12', name: 'Mavi denim ceket', category: 'Dış giyim', subtype: 'Ceket', color: '#819BAD', colorName: 'Mavi', fit: 'Düz', styles: ['Sokak stili', 'Minimal'], occasions: ['Günlük', 'Dışarıda'], art: 'ceket-denim', demo: true },
+  { id: 'demo-13', name: 'Siyah chelsea bot', category: 'Ayakkabılar', subtype: 'Bot', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Klasik', 'Sokak stili'], occasions: ['Günlük', 'Dışarıda'], art: 'chelsea-siyah', demo: true },
+  { id: 'demo-14', name: 'Siyah klasik ayakkabı', category: 'Ayakkabılar', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Klasik'], occasions: ['İş', 'Dışarıda'], art: 'klasik-siyah', demo: true },
+  { id: 'demo-15', name: 'Siyah bez ayakkabı', category: 'Ayakkabılar', subtype: 'Sneaker', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Sokak stili', 'Sportif'], occasions: ['Günlük', 'Dışarıda'], art: 'bez-siyah', demo: true },
 ];
+/** Samples kept from before they had pictures become the new ones. Those had a second pair of black trousers, demo-6. */
+export function refreshSamples(data: AppData): AppData {
+  const old = (item: Garment) => item.demo && !item.art && !item.image;
+  if (!data.items.some(old)) return data;
+  const cleaned = data.items.some(item => item.id === 'demo-6' && old(item)) ? removeItem(data, 'demo-6') : data;
+  const items = cleaned.items.map(item => old(item) ? { ...item, ...DEMO_ITEMS.find(sample => sample.id === item.id) } : item);
+  return { ...cleaned, items: [...items, ...DEMO_ITEMS.filter(sample => !items.some(item => item.id === sample.id))] };
+}
 export const emptyData = (): AppData => ({ version: 1, items: [], preferences: { ...DEFAULT_PREFERENCES }, saved: [], rejected: [], onboarded: false });
 export const outfitId = (ids: string[], occasion: Occasion) => `${occasion}:${[...ids].sort().join('|')}`;
 
@@ -177,7 +190,7 @@ export function readStored(raw: string | null, target: number = SCHEMA_VERSION, 
     migrated = step(migrated);
   }
   if (!isStoredData(migrated, target)) throw new Error(UNREADABLE);
-  return { data: migrated as AppData };
+  return { data: refreshSamples(migrated as AppData) };
 }
 
 // --- Backup file ------------------------------------------------------------

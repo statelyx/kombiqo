@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PREFERENCES, DEMO_ITEMS, emptyData, outfitId, recommend, removeItem, saveItem, Feedback, Garment, Outfit } from '../src/domain';
+import { existsSync } from 'node:fs';
+import { DEFAULT_PREFERENCES, DEMO_ITEMS, emptyData, outfitId, recommend, refreshSamples, removeItem, saveItem, Feedback, Garment, Outfit } from '../src/domain';
 const run = (items = DEMO_ITEMS) => recommend(items, DEFAULT_PREFERENCES, 'Günlük', [], []);
 
 // Ranking is deterministic; these snapshots prove optimisations never change the result.
@@ -9,24 +10,27 @@ describe('Kombiqo ranking stability', () => {
     expect(ranked(run())).toMatchInlineSnapshot(`
       [
         "Günlük:demo-1|demo-4|demo-7 · Günün iyi fikri",
-        "Günlük:demo-1|demo-4|demo-8 · Günün iyi fikri",
-        "Günlük:demo-2|demo-5|demo-7 · Günün iyi fikri",
-        "Günlük:demo-1|demo-6|demo-7 · Sokağın ritmi",
-        "Günlük:demo-3|demo-5|demo-8 · Günün iyi fikri",
         "Günlük:demo-2|demo-4|demo-7 · Günün iyi fikri",
-        "Günlük:demo-3|demo-6|demo-8 · Günün iyi fikri",
-        "Günlük:demo-1|demo-5|demo-7 · Sade bir uyum",
-        "Günlük:demo-2|demo-4|demo-8 · Günün iyi fikri",
-        "Günlük:demo-3|demo-5|demo-7 · Günün iyi fikri",
-        "Günlük:demo-1|demo-6|demo-8 · Sade bir uyum",
-        "Günlük:demo-2|demo-5|demo-8 · Günün iyi fikri",
+        "Günlük:demo-1|demo-5|demo-8 · Sade bir uyum",
+        "Günlük:demo-13|demo-2|demo-4 · Sokağın ritmi",
+        "Günlük:demo-10|demo-5|demo-7 · Günün iyi fikri",
+        "Günlük:demo-1|demo-15|demo-4 · Sokağın ritmi",
+        "Günlük:demo-13|demo-3|demo-5 · Biraz daha özenli",
+        "Günlük:demo-15|demo-2|demo-4 · Sokağın ritmi",
+        "Günlük:demo-10|demo-5|demo-8 · Günün iyi fikri",
+        "Günlük:demo-3|demo-4|demo-7 · Günün iyi fikri",
+        "Günlük:demo-2|demo-5|demo-8 · Sade bir uyum",
+        "Günlük:demo-1|demo-13|demo-4 · Sokağın ritmi",
       ]
     `);
   });
   it('keeps the ranked order for a work occasion', () => {
     expect(ranked(recommend(DEMO_ITEMS, DEFAULT_PREFERENCES, 'İş', [], []))).toMatchInlineSnapshot(`
       [
-        "İş:demo-2|demo-5|demo-8 · Günün iyi fikri",
+        "İş:demo-10|demo-14|demo-5 · Biraz daha özenli",
+        "İş:demo-3|demo-5|demo-8 · Sade bir uyum",
+        "İş:demo-10|demo-5|demo-8 · Günün iyi fikri",
+        "İş:demo-14|demo-3|demo-5 · Biraz daha özenli",
       ]
     `);
   });
@@ -37,17 +41,17 @@ describe('Kombiqo ranking stability', () => {
     expect(ranked(recommend(branded, DEFAULT_PREFERENCES, 'Günlük', [first], [first.id], feedback, ['Levi’s']))).toMatchInlineSnapshot(`
       [
         "Günlük:demo-2|demo-4|demo-7 · Günün iyi fikri",
-        "Günlük:demo-1|demo-6|demo-7 · Sokağın ritmi",
-        "Günlük:demo-1|demo-4|demo-8 · Günün iyi fikri",
-        "Günlük:demo-3|demo-5|demo-7 · Günün iyi fikri",
-        "Günlük:demo-2|demo-4|demo-8 · Günün iyi fikri",
+        "Günlük:demo-1|demo-15|demo-4 · Sokağın ritmi",
         "Günlük:demo-1|demo-5|demo-7 · Sade bir uyum",
-        "Günlük:demo-3|demo-6|demo-8 · Günün iyi fikri",
-        "Günlük:demo-2|demo-5|demo-7 · Günün iyi fikri",
+        "Günlük:demo-13|demo-2|demo-4 · Sokağın ritmi",
         "Günlük:demo-3|demo-4|demo-8 · Günün iyi fikri",
-        "Günlük:demo-1|demo-6|demo-8 · Sade bir uyum",
-        "Günlük:demo-3|demo-4|demo-7 · Günün iyi fikri",
+        "Günlük:demo-10|demo-5|demo-7 · Günün iyi fikri",
+        "Günlük:demo-15|demo-2|demo-4 · Sokağın ritmi",
         "Günlük:demo-1|demo-5|demo-8 · Sade bir uyum",
+        "Günlük:demo-10|demo-13|demo-5 · Biraz daha özenli",
+        "Günlük:demo-3|demo-4|demo-7 · Günün iyi fikri",
+        "Günlük:demo-1|demo-13|demo-4 · Sokağın ritmi",
+        "Günlük:demo-2|demo-5|demo-8 · Sade bir uyum",
       ]
     `);
   });
@@ -112,7 +116,7 @@ describe('Kombiqo recommendations', () => {
     const result = removeItem(data, outfit.itemIds[0]);
     expect(result.saved).toEqual([]);
     expect(result.items.some(item => item.id === outfit.itemIds[0])).toBe(false);
-    expect(data.items).toHaveLength(9);
+    expect(data.items).toHaveLength(DEMO_ITEMS.length);
   });
 });
 
@@ -132,5 +136,24 @@ describe('editing a garment', () => {
   });
   it('appends a new garment', () => {
     expect(saveItem(data, { ...DEMO_ITEMS[0], id: 'new' }).items.at(-1)!.id).toBe('new');
+  });
+});
+
+describe('sample wardrobe', () => {
+  it('has a bundled picture for every piece and enough to make outfits', () => {
+    expect(new Set(DEMO_ITEMS.map(item => item.id)).size).toBe(DEMO_ITEMS.length);
+    for (const item of DEMO_ITEMS) expect(existsSync(`assets/garments/${item.art}.png`)).toBe(true);
+    expect(run().length).toBeGreaterThan(3);
+  });
+  it('replaces samples from before they had pictures and keeps everything the person added', () => {
+    const old = (id: string): Garment => ({ ...DEMO_ITEMS[0], id, name: 'Eski örnek', art: undefined, laundry: true });
+    const mine: Garment = { ...DEMO_ITEMS[0], id: 'mine', name: 'Benim', demo: undefined, art: undefined, image: 'kombiqo-photo:a.png' };
+    const next = refreshSamples({ ...emptyData(), items: [old('demo-1'), old('demo-6'), mine] });
+    expect(next.items[0]).toEqual({ ...DEMO_ITEMS[0], laundry: true });
+    expect(next.items[1]).toEqual(mine);
+    expect(next.items).toHaveLength(DEMO_ITEMS.length + 1);
+    // Samples the person deleted later stay deleted.
+    const fewer = { ...emptyData(), items: [DEMO_ITEMS[0]] };
+    expect(refreshSamples(fewer)).toBe(fewer);
   });
 });
