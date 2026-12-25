@@ -31,7 +31,7 @@ Tarayıcıda arayüz önizlemesi: `npm.cmd run web`. Bu, native iPhone testinin 
 - Silinen/düzenlenen parçalara bağlı kayıtlı kombinlerin temizlenmesi.
 - İlk açılışta kişisel tarz profili; kombinleri sağa/sola kaydırarak oylama ve son kaydırmayı geri alma.
 - Panodan görsel yapıştırma, marka seçimi; tamamı cihazda çalışır.
-- Yedekleme: gardırobun tamamı panoya veya bir dosyaya aktarılabilir ve yedekten geri yüklenebilir.
+- Yedekleme: iPhone ve Android’de fotoğraflar dahil tek dosya olarak paylaşılır ve geri yüklenir. Panoya kopyalanan yedekte fotoğraf bulunmaz; tarayıcıda yalnızca pano kullanılır.
 
 ## Verilerin korunması
 

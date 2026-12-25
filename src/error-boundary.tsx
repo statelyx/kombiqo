@@ -23,7 +23,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
 const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg, justifyContent: 'center' },
   card: { padding: 25, margin: 24, backgroundColor: C.warmPanel, borderRadius: 25 },
-  kicker: { fontSize: 10, letterSpacing: 1.5, color: C.coral, fontWeight: '700', marginBottom: 16 },
+  kicker: { fontSize: 11, letterSpacing: 1.5, color: C.coral, fontWeight: '700', marginBottom: 16 },
   title: { fontFamily: SERIF, fontSize: 30, lineHeight: 38, color: C.ink, marginBottom: 10 },
   body: { color: C.muted, fontSize: 14, lineHeight: 22 },
   button: { minHeight: 49, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 15, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', marginTop: 22 },

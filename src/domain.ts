@@ -88,6 +88,13 @@ export function recommend(items: Garment[], preferences: Preferences, occasion: 
   }
   return selected;
 }
+// Editing keeps every outfit the piece belongs to. Only a new category breaks them, because the
+// outfit would no longer be a top, a bottom and shoes.
+export function saveItem(data: AppData, item: Garment): AppData {
+  const previous = data.items.find(entry => entry.id === item.id);
+  const base = previous && previous.category !== item.category ? { ...removeItem(data, item.id), items: data.items } : data;
+  return { ...base, onboarded: true, items: previous ? base.items.map(entry => entry.id === item.id ? item : entry) : [...base.items, item] };
+}
 export function removeItem(data: AppData, id: string): AppData {
   return { ...data, items: data.items.filter(item => item.id !== id), saved: data.saved.filter(outfit => !outfit.itemIds.includes(id)), rejected: [], plans: data.plans?.map(plan => plan.outfit?.itemIds.includes(id) ? { ...plan, outfit: undefined } : plan), trips: data.trips?.map(trip => ({ ...trip, outfits: trip.outfits.filter(outfit => !outfit.itemIds.includes(id)) })) };
 }
