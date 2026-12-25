@@ -11,8 +11,12 @@ workflows:
       xcode: 26.6
       cocoapods: default
       ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.kombiqo.app
+        # Named profiles, because an older com.kombiqo.app profile without the app group is still stored.
+        provisioning_profiles:
+          - kombiqo-app-store-groups
+          - kombiqo-widget-app-store
+        certificates:
+          - kombiqo-distribution
     scripts:
       - name: Install dependencies
         script: npm ci
