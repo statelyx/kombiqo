@@ -7,6 +7,7 @@ import { localEvidence } from './local-analysis';
 import { fromEvidence } from './analysis-domain';
 import { available } from './wardrobe-tools';
 import { GarmentArt } from './garment-art';
+import { C } from './theme';
 import { SelectList } from './profile';
 import { Action, f } from './feature-ui';
 export function Inspiration({ data, onSelect }: { data: AppData; onSelect: (item: Garment) => void }) {
@@ -34,7 +35,7 @@ export function Inspiration({ data, onSelect }: { data: AppData; onSelect: (item
       <SelectList label="Tarz ipuçları" options={STYLES} multiple values={styles} onChange={v => { setStyles(v as Style[]); setConfirmed(false); }} />
       <Action label="Bu özelliklerle dolabımda ara" onPress={() => setConfirmed(true)} />
       {confirmed && !matches.length && <Text style={f.text}>Bu kategoride kullanılabilir parça yok.</Text>}
-      {matches.map(({ item }) => <View key={item.id} style={{ gap: 6 }}><GarmentArt item={item} size={110} /><Text style={f.text}>{item.name}</Text><Text style={f.muted}>{item.colorName === color ? 'Renk eşleşiyor.' : `Alternatif renk: ${item.colorName}.`} {item.styles.filter(s => styles.includes(s)).join(' · ')}</Text><Action label="Bu parçayla kombin oluştur" onPress={() => onSelect(item)} /></View>)}
+      {matches.map(({ item }) => <View key={item.id} style={{ gap: 6 }}><GarmentArt item={item} size={110} tile={C.tile} /><Text style={f.text}>{item.name}</Text><Text style={f.muted}>{item.colorName === color ? 'Renk eşleşiyor.' : `Alternatif renk: ${item.colorName}.`} {item.styles.filter(s => styles.includes(s)).join(' · ')}</Text><Action label="Bu parçayla kombin oluştur" onPress={() => onSelect(item)} /></View>)}
       <Action label="Fotoğrafı bırak" onPress={() => { setPhoto(undefined); setConfirmed(false); setNotice(''); }} />
     </>}{notice ? <Text style={f.muted} accessibilityLiveRegion="polite">{notice}</Text> : null}
   </View>;

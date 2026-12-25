@@ -1,4 +1,4 @@
-import { AppData, Garment, Occasion, Outfit, recommend } from './domain';
+import { AppData, Garment, Occasion, Outfit, recommend, tastes } from './domain';
 import { DayPlan, dayOutfits, Forecast, turkeyDate, Weather, weatherForPlan } from './day-planner';
 import { Look, lookFor } from './look';
 
@@ -28,7 +28,7 @@ function describe(forecast: Forecast, plan: DayPlan, { rain, wind }: Weather): D
 // take turns through the best matches, so the suggestion changes daily but not within a day.
 function planDays(data: AppData, now: Date, forecast: Forecast | undefined, days: number): Day[] {
   const hidden = new Set([...data.rejected, ...data.saved.map(entry => entry.id)]);
-  const ideas = recommend(data.items, data.preferences, dailyOccasion(data), data.saved, [...hidden], data.feedback, data.profile?.brands, { profile: data.profile });
+  const ideas = recommend(data.items, tastes(data), dailyOccasion(data), data.saved, [...hidden], data.feedback, data.profile?.brands, { profile: data.profile });
   return Array.from({ length: days }, (_, day): Day => {
     // The first entry starts now; the others start at local midnight.
     const date = day ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + day) : now;

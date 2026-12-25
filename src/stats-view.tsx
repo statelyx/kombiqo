@@ -3,10 +3,10 @@ import { Text, View } from 'react-native';
 import { Garment } from './domain';
 import { Action, f } from './feature-ui';
 import { Count, wardrobeStats } from './stats';
-import { C, SERIF } from './theme';
+import { C, T } from './theme';
 
 function Figure({ value, label }: { value: string; label: string }) {
-  return <View accessible accessibilityLabel={`${label}: ${value}`} style={{ flex: 1 }}><Text style={{ fontFamily: SERIF, fontSize: 30, color: C.ink }}>{value}</Text><Text style={f.muted}>{label}</Text></View>;
+  return <View accessible accessibilityLabel={`${label}: ${value}`} style={{ flex: 1 }}><Text style={{ ...T.title(30), color: C.ink }}>{value}</Text><Text style={f.muted}>{label}</Text></View>;
 }
 // One hue for every bar: length carries the amount, the dot only names the garment color.
 function Bars({ title, unit, rows }: { title: string; unit: string; rows: Count[] }) {

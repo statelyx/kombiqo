@@ -1,4 +1,4 @@
-import { AppData, Garment, Occasion, Outfit, outfitId, recommend } from './domain';
+import { AppData, Garment, Occasion, Outfit, outfitId, recommend, tastes } from './domain';
 import { available } from './wardrobe-tools';
 
 export type Weather = { temperature: number; rain: boolean; wind: number; source: 'manual' | 'forecast'; fetchedAt?: string; expiresAt?: string };
@@ -33,7 +33,7 @@ export function dayOutfits(data: AppData, plan: DayPlan): Outfit[] {
     if (plan.outdoors && weather.rain) value += item.rainReady === true ? 4 : item.rainReady === false ? -4 : 0;
     return value;
   };
-  const bases = recommend(items, data.preferences, plan.occasion, data.saved, data.rejected, data.feedback, data.profile?.brands, { profile: data.profile, itemBonus: score });
+  const bases = recommend(items, tastes(data), plan.occasion, data.saved, data.rejected, data.feedback, data.profile?.brands, { profile: data.profile, itemBonus: score });
   return bases.map((outfit, index) => {
     const parts = outfit.itemIds.map(id => items.find(item => item.id === id)!);
     if (weather && (weather.temperature < 17 || (plan.outdoors && (weather.wind >= 8 || weather.rain)))) {

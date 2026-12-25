@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { C, SERIF } from './theme';
+import { C, T, themed } from './theme';
 
 // A render error must never leave the user with a blank screen and unreachable wardrobe data.
 export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
@@ -20,12 +20,12 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
   }
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg, justifyContent: 'center' },
-  card: { padding: 25, margin: 24, backgroundColor: C.warmPanel, borderRadius: 25 },
+  card: { padding: 25, margin: 24, backgroundColor: C.warmPanel, borderRadius: T.r(25) },
   kicker: { fontSize: 11, letterSpacing: 1.5, color: C.coral, fontWeight: '700', marginBottom: 16 },
-  title: { fontFamily: SERIF, fontSize: 30, lineHeight: 38, color: C.ink, marginBottom: 10 },
+  title: { ...T.title(30), color: C.ink, marginBottom: 10 },
   body: { color: C.muted, fontSize: 14, lineHeight: 22 },
-  button: { minHeight: 49, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 15, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', marginTop: 22 },
+  button: { minHeight: 49, paddingHorizontal: 18, paddingVertical: 13, borderRadius: T.r(15), backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', marginTop: 22 },
   buttonText: { color: C.white, fontSize: 14, fontWeight: '600' },
-});
+}));

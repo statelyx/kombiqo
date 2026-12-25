@@ -13,7 +13,7 @@ export type Outfit = { id: string; itemIds: string[]; occasion: Occasion; title:
 export type Preferences = { styles: Style[]; exploration: boolean; fits: Fit[] };
 export type Profile = { name: string; age?: number; gender: string; brands: string[]; collections?: string[]; coverage?: string; occasions?: Occasion[] };
 export type Feedback = { id: string; styles: Style[]; liked: boolean; reason?: string };
-export type AppData = { version: 1; items: Garment[]; preferences: Preferences; saved: Outfit[]; rejected: string[]; onboarded: boolean; profile?: Profile; feedback?: Feedback[]; trips?: { id: string; name: string; outfits: Outfit[]; packed?: string[] }[]; plans?: DayPlan[]; onlineAnalysis?: boolean; reminderHour?: number; wellness?: Wellness; weatherCity?: string };
+export type AppData = { version: 1; items: Garment[]; preferences: Preferences; saved: Outfit[]; rejected: string[]; onboarded: boolean; profile?: Profile; feedback?: Feedback[]; trips?: { id: string; name: string; outfits: Outfit[]; packed?: string[] }[]; plans?: DayPlan[]; onlineAnalysis?: boolean; reminderHour?: number; wellness?: Wellness; weatherCity?: string; design?: Style };
 export const COLORS = [{ name: 'Ekru', hex: '#E7DFD0' }, { name: 'Lacivert', hex: '#19243B' }, { name: 'Gri', hex: '#858585' }, { name: 'Siyah', hex: '#343432' }, { name: 'Mavi', hex: '#819BAD' }, { name: 'Kahve', hex: '#826652' }, { name: 'Yeşil', hex: '#7B8469' }, { name: 'Beyaz', hex: '#F4F2ED' }, { name: 'Pembe', hex: '#CEA5A1' }, { name: 'Bordo', hex: '#824B52' }];
 export const DEFAULT_PREFERENCES: Preferences = { styles: ['Minimal', 'Sokak stili'], fits: ['Düz', 'Bol'], exploration: true };
 export const DEMO_ITEMS: Garment[] = [
@@ -154,6 +154,7 @@ const isStoredData = (data: any, version: number) =>
   (data.plans === undefined || (Array.isArray(data.plans) && data.plans.every((p: any) => p && ['id','title','date','time','endTime','city','venue'].every(k => typeof p[k] === 'string') && OCCASIONS.includes(p.occasion) && typeof p.outdoors === 'boolean' && (!p.outfit || isOutfit(p.outfit)) && (!p.weather || (Number.isFinite(p.weather.temperature) && Number.isFinite(p.weather.wind) && typeof p.weather.rain === 'boolean' && ['manual','forecast'].includes(p.weather.source)))))) &&
   (data.onlineAnalysis === undefined || typeof data.onlineAnalysis === 'boolean') &&
   (data.weatherCity === undefined || (typeof data.weatherCity === 'string' && data.weatherCity.length <= 40)) &&
+  (data.design === undefined || STYLES.includes(data.design)) &&
   (data.reminderHour === undefined || (Number.isInteger(data.reminderHour) && data.reminderHour >= 0 && data.reminderHour <= 23)) &&
   (data.wellness === undefined || isWellness(data.wellness)) &&
   (data.profile?.collections === undefined || (Array.isArray(data.profile.collections) && data.profile.collections.every((value: any) => typeof value === 'string')));
@@ -193,6 +194,12 @@ export function parseBackup(text: string): AppData {
   const read = readStored(JSON.stringify(parsed.data));
   if (read.notice) throw new Error('Yedek daha yeni bir Kombiqo sürümüyle oluşturulmuş. Uygulamayı güncelleyip tekrar dene.');
   return read.data;
+}
+
+// The answer to "how do you usually dress?" designs the app and also counts as a liked style,
+// without changing the list the user keeps.
+export function tastes({ preferences, design }: AppData): Preferences {
+  return design && !preferences.styles.includes(design) ? { ...preferences, styles: [design, ...preferences.styles] } : preferences;
 }
 
 // --- Input validation -------------------------------------------------------
