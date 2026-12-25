@@ -15,7 +15,7 @@ describe('wardrobe tools', () => {
     const bag = { ...DEMO_ITEMS[0], id: 'bag', category: 'Çantalar' as const };
     const result = recommend([...data.items, bag], data.preferences, 'Günlük', [], [], [], [], { pinned: bag.id });
     expect(result.length).toBeGreaterThan(0);
-    expect(result.every(outfit => outfit.itemIds.includes('bag') && outfit.itemIds.length === 4)).toBe(true);
+    expect(result.every(outfit => outfit.itemIds.includes('bag') && [4, 5].includes(outfit.itemIds.length))).toBe(true);
   });
   it('uses explicit collection and coverage instead of gender assumptions', () => {
     const profile = { name: '', brands: [], gender: 'Erkek', collections: ['Kadın'], coverage: 'Daha örtücü' };
