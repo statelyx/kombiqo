@@ -3,7 +3,9 @@ import { dailyOutfits } from '../src/daily';
 import { Category, DEFAULT_PREFERENCES, emptyData, Garment, Profile, recommend } from '../src/domain';
 import { climateOf, PLACES } from '../src/places';
 import { buyingIdeas, DIRECTIONS, StylistOptions } from '../src/stylist';
+import { DIRECTIONS as LIBRARY, MOMENTS, SUBJECTS } from '../src/style-library';
 import { tripOutfits } from '../src/trip';
+import { HERS, HIS } from './fixtures/wardrobes';
 
 const COLOUR: Record<string, string> = { Siyah: '#343432', Beyaz: '#F4F2ED', Kahve: '#826652', Ekru: '#E7DFD0', Gri: '#858585', Lacivert: '#19243B', Mavi: '#819BAD', Pembe: '#CEA5A1', 'Kırmızı': '#B23A3A', 'Yeşil': '#7B8469' };
 const piece = (name: string, category: Category, colorName: string, fit: Garment['fit'] = 'Düz', more: Partial<Garment> = {}): Garment => ({ id: name, name, category, color: COLOUR[colorName], colorName, fit, styles: ['Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], ...more });
@@ -120,5 +122,37 @@ describe('a trip', () => {
   it('says what is missing and refuses dates that run backwards', () => {
     expect(tripOutfits({ ...data, items: exam }, { place: 'Oslo', start: '2027-01-10', end: '2027-01-11' }).missing).toContain('kaban');
     expect(tripOutfits(data, { place: 'Oslo', start: '2027-01-12', end: '2027-01-11' }).days).toEqual([]);
+  });
+});
+
+describe('the style library', () => {
+  const dressed = SUBJECTS.flatMap(subject => (subject.who ? [subject.who] : ['Erkek', 'Kadın'] as const).map(who => {
+    const direction = LIBRARY.find(entry => entry.id === subject.direction), summer = direction?.formulas.every(formula => formula.warm || formula.marks === 'keten');
+    const items = who === 'Erkek' ? HIS : HERS;
+    const looks = recommend(items, { ...DEFAULT_PREFERENCES, styles: direction?.styles ?? ['Minimal'], directions: subject.direction ? [subject.direction] : undefined }, 'Dışarıda', [], [], [], [], { profile: { name: '', gender: who, brands: [], collections: [who] }, ...(subject.moment ? { moment: subject.moment } : { weather: { temperature: summer ? 28 : 12 } }) });
+    return { subject, who, items, looks };
+  }));
+  it('knows all fifty subjects, each tied to a look or a moment that exists', () => {
+    expect(new Set(SUBJECTS.map(subject => subject.ask)).size).toBe(50);
+    for (const { direction, moment } of SUBJECTS) {
+      expect(direction ?? moment).toBeTruthy();
+      if (direction) expect(LIBRARY.some(entry => entry.id === direction)).toBe(true);
+      if (moment) expect(MOMENTS.some(entry => entry.id === moment)).toBe(true);
+    }
+  });
+  it.each(dressed.map(entry => [`${entry.subject.ask} (${entry.who})`, entry] as const))('dresses %s', (_, { subject, looks }) => {
+    expect(looks.length).toBeGreaterThanOrEqual(3);
+    if (subject.direction) expect(looks[0].direction).toBe(subject.direction);
+    else expect(looks[0].direction).toBeTruthy();
+  });
+  it('keeps a moment away from what does not suit it', () => {
+    const kinds = (moment: string, who: string) => { const { looks, items } = dressed.find(entry => entry.subject.moment === moment && entry.who === who)!; return looks[0].itemIds.map(id => items.find(item => item.id === id)!); };
+    expect(kinds('yagmur', 'Kadın').some(item => /babet|loafer|sandalet|UGG|süet/.test(item.name))).toBe(false);
+    expect(kinds('konser', 'Kadın').some(item => /topuklu|babet/.test(item.name))).toBe(false);
+    expect(kinds('aksam', 'Kadın').some(item => /eşofman|kapüşonlu|sneaker/.test(item.name))).toBe(false);
+  });
+  it('gives every look a Turkish name, a line and a stable id', () => {
+    expect(new Set(LIBRARY.map(entry => entry.id)).size).toBe(LIBRARY.length);
+    expect(LIBRARY.every(entry => entry.tr && entry.line && entry.formulas.every(formula => formula.line))).toBe(true);
   });
 });
