@@ -1,6 +1,11 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
+import { withEntitlementsPlist } from 'expo/config-plugins';
 import { version } from './package.json';
-export default ({ config }: ConfigContext): ExpoConfig => ({
+// Reminders are local only. Without this, expo-notifications requests the push capability,
+// which the signing profile does not have.
+const withoutPush = (config: ExpoConfig): ExpoConfig => withEntitlementsPlist(config, next => { delete next.modResults['aps-environment']; return next; });
+
+export default ({ config }: ConfigContext): ExpoConfig => withoutPush({
   ...config,
   name: 'Kombiqo', slug: 'kombiqo', version, scheme: 'kombiqo',
   orientation: 'portrait', userInterfaceStyle: 'light', icon: './assets/icon.png',

@@ -9,6 +9,7 @@ import * as Clipboard from 'expo-clipboard';
 import { ProfileEditor, Welcome, SelectList, BRANDS } from './profile';
 import { Chip } from './feature-ui';
 import { Settings } from './settings';
+import { onReminderOpened, requestReminderPermission, syncReminder } from './reminders';
 import { OutfitComposition } from './outfit-composition';
 import { SwipeCard } from './swipe-card';
 import { rateOutfit, styleAffinity } from './domain';
@@ -74,6 +75,8 @@ function Main() {
     if (ready) saveData(data).then(() => { if (active) setSaveError(false); }).catch(() => { if (active) setSaveError(true); });
     return () => { active = false; };
   }, [data, ready, saveAttempt]);
+  useEffect(() => { if (ready) syncReminder(data.reminderHour).catch(() => setNotice('Hatırlatma ayarlanamadı. Ayarlar’dan yeniden dene.')); }, [ready, data.reminderHour]);
+  useEffect(() => ready ? onReminderOpened(() => changeTab('day')) : undefined, [ready]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
   const ideas = useMemo(() => recommend(data.items, data.preferences, occasion, data.saved, [...data.rejected, ...data.saved.map(entry => entry.id)], data.feedback, data.profile?.brands, { pinned, profile: data.profile }), [data, occasion, pinned]);
@@ -102,6 +105,10 @@ function Main() {
     const exists = data.saved.some(entry => entry.id === outfit.id);
     setData(previous => ({ ...previous, saved: exists ? previous.saved.filter(entry => entry.id !== outfit.id) : [outfit, ...previous.saved], feedback: (previous.feedback ?? []).filter(entry => entry.id !== outfit.id) }));
     setNotice(exists ? 'Kombin kaydedilenlerden çıkarıldı.' : 'Kombin kaydedildi. Tercihlerin sonraki önerilere yansıyacak.');
+  }
+  async function changeReminder(reminderHour?: number) {
+    if (reminderHour !== undefined && !await requestReminderPermission().catch(() => false)) { setNotice('Bildirim izni verilmedi. Telefonunun Ayarlar bölümünden izin verebilirsin.'); return; }
+    setData(previous => ({ ...previous, reminderHour }));
   }
   function saveProfile(profile: NonNullable<AppData['profile']>, styles: Style[]) {
     setData(previous => ({ ...previous, profile, preferences: { ...previous.preferences, styles } }));
@@ -193,7 +200,7 @@ function Main() {
         <View style={[s.panel, s.row]}><View style={{ flex: 1 }}><Text style={s.sectionTitle}>Biraz şaşırt beni</Text><Text style={s.body}>Tarzına yakın önerilerin yanına farklı eşleşmeler de ekle.</Text></View><Switch accessibilityLabel="Yeni tarzlar keşfet" value={data.preferences.exploration} onValueChange={exploration => setData(previous => ({ ...previous, preferences: { ...previous.preferences, exploration } }))} trackColor={{ true: C.green, false: C.line }} thumbColor={C.white} /></View>
         <WardrobeHub data={data} onChange={setData} onSelect={item => { setPinned(item.id); changeTab('ideas'); }} />
       </>}
-      {tab === 'settings' && <Settings filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => changeTab(settingsFrom)} onProfile={() => setEditProfile(true)} onNotice={setNotice}
+      {tab === 'settings' && <Settings online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => changeTab(settingsFrom)} onProfile={() => setEditProfile(true)} onNotice={setNotice}
         onExport={exportBackup} onRestoreFile={restoreFromFile} onCopy={copyBackup} onRestoreClipboard={restoreFromClipboard}
         onRestoreHidden={() => { setData(previous => ({ ...previous, rejected: [] })); setNotice('Gizlenen öneriler geri getirildi.'); }}
         onRemoveDemo={() => setConfirm({ title: 'Örnek gardırop kaldırılsın mı?', label: 'Kaldır', body: 'Kendi eklediğin parçalar kalacak. Örnek parçaları içeren kayıtlı kombinler de kaldırılacak.', action: () => setData(previous => previous.items.filter(item => item.demo).reduce((next, item) => removeItem(next, item.id), previous)) })}
@@ -205,7 +212,7 @@ function Main() {
   {!data.profile && <Welcome preferences={data.preferences} onSave={saveProfile} />}
   {data.profile && editProfile && <ProfileEditor profile={data.profile} preferences={data.preferences} onSave={saveProfile} onClose={() => setEditProfile(false)} />}
   {workshop && <OutfitWorkshop outfit={workshop} data={data} onClose={() => { setWorkshop(null); setWorkshopPlan(undefined); }} onSave={outfit => { setData(previous => ({ ...previous, saved: [outfit, ...previous.saved.filter(entry => entry.id !== outfit.id)], plans: workshopPlan ? [...(previous.plans ?? []).filter(p => p.id !== workshopPlan.id), { ...workshopPlan, title: workshopPlan.title.trim() || 'Günün planı', outfit }].slice(-100) : previous.plans, rejected: previous.rejected.filter(id => id !== outfit.id) })); setNotice(workshopPlan ? 'Kombin gün planına ve kayıtlara eklendi.' : 'Kombin kaydedildi.'); setWorkshop(null); setWorkshopPlan(undefined); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Bugün giydiklerin kaydedildi.'); }} />}
-  {editor && <GarmentEditor item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={item => { const known = data.items.find(entry => entry.id === item.id); setData(previous => saveItem(previous, item)); setEditor(null); setNotice(!known ? 'Parçan gardıroba eklendi.' : known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
+  {editor && <GarmentEditor online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={item => { const known = data.items.find(entry => entry.id === item.id); setData(previous => saveItem(previous, item)); setEditor(null); setNotice(!known ? 'Parçan gardıroba eklendi.' : known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
   <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => setConfirm(null)}><View style={s.backdrop}><View style={s.confirm}><Text style={s.sectionTitle}>{confirm?.title}</Text><Text style={s.body}>{confirm?.body}</Text><Button label={confirm?.label ?? ''} onPress={() => { confirm?.action(); setConfirm(null); }} /><Button secondary label="Vazgeç" onPress={() => setConfirm(null)} /></View></View></Modal>
   {working ? <View style={[StyleSheet.absoluteFill, s.backdrop]}><View accessibilityViewIsModal accessibilityLiveRegion="polite" style={s.confirm}><ActivityIndicator color={C.coral} /><Text style={[s.body, { textAlign: 'center' }]}>{working} Uygulamayı kapatma.</Text></View></View> : null}
   </SafeAreaView>;
@@ -216,7 +223,7 @@ function OutfitCard({ outfit, items, index, saved, onSave, onReject, onOpen }: {
   return <View style={s.outfitCard}><View style={s.sectionRow}><Text style={s.eyebrow}>EŞLEŞME {String(index + 1).padStart(2, '0')} · {outfit.occasion.toLocaleUpperCase('tr')}</Text><Pressable accessibilityRole="button" accessibilityLabel={saved ? 'Kombini kayıtlardan çıkar' : 'Kombini kaydet'} onPress={onSave} style={s.iconButton}><Icon name={saved ? 'bookmark' : 'bookmark-outline'} color={C.coral} /></Pressable></View><OutfitComposition parts={parts} />{onOpen && <Button secondary label="Kombin panosunu aç" onPress={onOpen} />}<View style={s.palette}>{parts.map(item => <View key={item.id} style={[s.paletteDot, { backgroundColor: item.color }]} />)}</View><Text style={s.outfitTitle}>{outfit.title}</Text><Text style={s.body}>{outfit.reason}</Text><Text style={s.outfitParts}>{parts.map(item => item.name).join(' + ')}</Text>{onReject && <Pressable accessibilityRole="button" onPress={onReject} style={s.reject}><Text style={s.meta}>Bu eşleşme bana göre değil</Text><Icon name="close-outline" size={17} color={C.muted} /></Pressable>}</View>;
 }
 
-function GarmentEditor({ item, onClose, onSave, onDelete }: { item?: Garment; onClose: () => void; onSave: (item: Garment) => void; onDelete?: () => void }) {
+function GarmentEditor({ item, online, onOnline, onClose, onSave, onDelete }: { item?: Garment; online: boolean; onOnline: (allowed: boolean) => void; onClose: () => void; onSave: (item: Garment) => void; onDelete?: () => void }) {
   const [name, setName] = useState(item?.name ?? '');
   const [category, setCategory] = useState<Category>(item?.category ?? 'Üstler');
   const [color, setColor] = useState(item ? { name: item.colorName, hex: item.color } : COLORS[0]);
@@ -309,7 +316,7 @@ function GarmentEditor({ item, onClose, onSave, onDelete }: { item?: Garment; on
   return <Modal visible animationType="slide" onRequestClose={onClose}><SafeAreaView style={s.safe}><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><View style={[s.app, { flex: 1 }]}><View style={s.editorHeader}><Text style={s.sectionTitle}>{item ? 'Parçanı düzenle' : 'Gardırobuna ekle'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Kıyafet düzenleyiciyi kapat" onPress={onClose} style={s.iconButton}><Icon name="close" /></Pressable></View><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
     <SelectList label="Fotoğraf türü" options={['Düz zeminde', 'Askıda', 'Mağaza görseli', 'Kişi üzerinde']} values={[photoType]} onChange={v => setPhotoType(v[0])} />
     {photoType === 'Kişi üzerinde' && <Text style={s.fine}>Kişi üzerindeki fotoğraftan düz ve ütülü ürün üretilmez. Orijinali kullanabilir veya ürün fotoğrafı seçebilirsin.</Text>}
-    <SmartAdd photo={photo} disabled={busy} onApply={fields => {
+    <SmartAdd photo={photo} disabled={busy} online={online} onOnline={onOnline} onApply={fields => {
       if (fields.category) setCategory(fields.category);
       const detectedColor = COLORS.find(c => c.name === fields.colorName);
       if (detectedColor) setColor(detectedColor);

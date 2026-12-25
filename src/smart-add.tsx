@@ -2,12 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Analysis, hasAnalysis } from './analysis-domain';
-import { analyzePhoto, AnalysisResult, analysisRecipients, onlineAnalysisAvailable } from './analysis';
+import { analyzePhoto, AnalysisResult, onlineAnalysisAvailable, onlineDisclosure } from './analysis';
 import { photoUri } from './photos';
 import { C, SERIF } from './theme';
 
-export function SmartAdd({ photo, disabled, onApply }: { photo?: string; disabled: boolean; onApply: (fields: Analysis) => void }) {
-  const [smart, setSmart] = useState(false), [online, setOnline] = useState(false);
+export function SmartAdd({ photo, disabled, online, onOnline, onApply }: { photo?: string; disabled: boolean; online: boolean; onOnline: (allowed: boolean) => void; onApply: (fields: Analysis) => void }) {
+  const [smart, setSmart] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'review'>('idle');
   const [result, setResult] = useState<AnalysisResult>();
   const motion = useRef(new Animated.Value(0)).current;
@@ -47,7 +47,7 @@ export function SmartAdd({ photo, disabled, onApply }: { photo?: string; disable
     <Text style={s.body}>{smart ? 'Akıllı ekle · Fotoğrafı incele, bilgileri kontrol et.' : 'Elle ekle · Bilgileri aşağıdan kendin seç.'}</Text>
     {smart && <>
       <Text style={s.body}>Önce tek bir kıyafetin göründüğü fotoğraf seç. Renk için kıyafeti ortala; marka için okunaklı etiket kullan.</Text>
-      {onlineAnalysisAvailable ? <View><View style={s.row}><Text style={s.body}>Çevrimiçi incelemeye izin ver</Text><Switch accessibilityLabel="Çevrimiçi fotoğraf incelemesine izin ver" value={online} onValueChange={setOnline} /></View><Text style={s.small}>Açarsan yalnızca seçtiğin fotoğraf Kombiqo analiz servisine ve {analysisRecipients} sağlayıcılarına gönderilir. Gardırobun ve profilin gönderilmez. İzin bu ekran kapandığında sıfırlanır.</Text></View> : <Text style={s.small}>Cihazında incelenir. iPhone sürümünde renk, okunabilir marka etiketi ve desteklenen kıyafet türleri önerilebilir. Bulunamayan bilgileri sen tamamlarsın.</Text>}
+      {onlineAnalysisAvailable ? <View><View style={s.row}><Text style={s.body}>Çevrimiçi incelemeye izin ver</Text><Switch accessibilityLabel="Çevrimiçi fotoğraf incelemesine izin ver" value={online} onValueChange={onOnline} trackColor={{ true: C.green }} /></View><Text style={s.small}>{onlineDisclosure} Seçimini Ayarlar’dan değiştirebilirsin.</Text></View> : <Text style={s.small}>Cihazında incelenir. iPhone sürümünde renk, okunabilir marka etiketi ve desteklenen kıyafet türleri önerilebilir. Bulunamayan bilgileri sen tamamlarsın.</Text>}
       <Pressable accessibilityRole="button" disabled={!photo || disabled} onPress={() => { void scan(); }} style={[s.button, (!photo || disabled) && { opacity: .4 }]}><Text style={s.white}>Fotoğrafı incele</Text></Pressable>
     </>}
     <Modal visible={phase !== 'idle'} animationType="fade" onRequestClose={close}>

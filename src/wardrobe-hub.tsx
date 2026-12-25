@@ -9,10 +9,12 @@ import { SelectList } from './profile';
 import { GarmentArt } from './garment-art';
 import { Action, f } from './feature-ui';
 import { C } from './theme';
+import { StatsView } from './stats-view';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 const TOOLS = [
   { id: 'inspiration', title: 'İlhamdan dolabına', body: 'Beğendiğin görünümü kendi parçalarınla kur' },
+  { id: 'stats', title: 'Gardırop istatistikleri', body: 'En çok giydiklerin, renkler ve kategoriler' },
   { id: 'forgotten', title: 'Dolabını yeniden keşfet', body: 'Uzun süredir giymediklerin ve çamaşırdakiler' },
   { id: 'trips', title: 'Valiz ve özel gün planı', body: '1–7 günlük kombin ve hazırlık listesi' },
   { id: 'shopping', title: 'Almadan önce eşleştir', body: 'Yeni parça dolabına uyuyor mu?' },
@@ -37,6 +39,7 @@ export function WardrobeHub({ data, onChange, onSelect }: { data: AppData; onCha
   // Each tool renders under its own row, so the page stays short until one is needed.
   const panels: Record<Tool, React.ReactNode> = {
     inspiration: <Inspiration data={data} onSelect={onSelect} />,
+    stats: <StatsView items={data.items} onSelect={onSelect} />,
     forgotten: <View style={f.panel}><Text style={f.title}>Dolabını yeniden keşfet</Text><Text style={f.muted}>Önce hiç giyildi olarak işaretlenmeyen, sonra en uzun süredir seçilmeyen parçalar.</Text>
       {forgotten(data.items).map(item => <Action key={item.id} label={`${item.name} · ${item.wearCount ?? 0} kez`} onPress={() => onSelect(item)} />)}
       <Text style={f.text}>Çamaşırda: {data.items.filter(item => item.laundry).length}</Text>

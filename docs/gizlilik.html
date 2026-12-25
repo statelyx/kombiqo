@@ -20,12 +20,13 @@
 <li>Kombinlerin, gün planların, valiz listelerin ve değerlendirmelerin</li>
 <li>Profilin: ad veya takma ad, tarz ve marka tercihlerin, eklersen yaşın ve cinsiyetin</li>
 </ul>
-<p>Bu bilgiler yalnızca uygulamanın çalışması ve sana kombin önermesi için kullanılır. Kombiqo'nun sunucusuna kopyalanmaz. Telefonunun kendi yedeklemesi (örneğin iCloud) açıksa uygulama verileri o yedeğe dahil olabilir.</p>
+<p>Bu bilgiler yalnızca uygulamanın çalışması ve sana kombin önermesi için kullanılır. Kombiqo'nun sunucusuna kopyalanmaz; tek istisna, aşağıda anlatılan isteğe bağlı fotoğraf incelemesidir. Telefonunun kendi yedeklemesi (örneğin iCloud) açıksa uygulama verileri o yedeğe dahil olabilir.</p>
 
 <h2>İzinler</h2>
 <ul>
 <li><strong>Kamera:</strong> Yalnızca kıyafet fotoğrafı çekmek istediğinde.</li>
 <li><strong>Fotoğraflar:</strong> Yalnızca seçtiğin fotoğraflar kullanılır.</li>
+<li><strong>Bildirimler:</strong> Yalnızca akşam hatırlatmasını açarsan. Hatırlatma telefonunda hazırlanır, bir sunucudan gönderilmez.</li>
 <li><strong>Takvim:</strong> Yalnızca telefon takviminden etkinlik seçmek istediğinde. Etkinlik bilgileri telefonunda kalır.</li>
 </ul>
 <p>İzin vermeden de uygulamayı kullanabilirsin. İzinleri telefonunun Ayarlar bölümünden kapatabilirsin.</p>
@@ -34,7 +35,16 @@
 <p>Hava tahmini istediğinde seçtiğin şehrin adı, Cloudflare üzerinde çalışan Kombiqo servisine gönderilir. Servis tahmini Norveç Meteoroloji Enstitüsü'nden (MET Norway) alır; enstitüye yalnızca şehir merkezinin koordinatı iletilir. Konumun istenmez. Her internet bağlantısında olduğu gibi Cloudflare, isteği iletmek için IP adresini işler.</p>
 
 <h2>Çevrimiçi fotoğraf incelemesi</h2>
-<p class="draft"><strong>Taslak:</strong> Bu bölüm, özelliğin ilk sürümde yer alıp almayacağı kesinleşince tamamlanacak. Politika bu bölüm bitmeden yayımlanmamalıdır.</p>
+<p>Bu özellik kapalı gelir ve isteğe bağlıdır. Kapalıyken kıyafet incelemesi yalnızca telefonunda yapılır ve uygulama çalışmaya devam eder.</p>
+<p>Açarsan:</p>
+<ul>
+<li><strong>Ne gönderilir:</strong> Yalnızca <em>Fotoğrafı incele</em> düğmesine bastığın kıyafet fotoğrafının küçültülmüş kopyası. Gardırobun ve profilin gönderilmez.</li>
+<li><strong>Kime gönderilir:</strong> Cloudflare üzerinde çalışan Kombiqo servisine. Fotoğraf, Cloudflare Workers AI üzerinde çalışan Meta Llama görsel modeliyle incelenir.</li>
+<li><strong>Neden:</strong> Kıyafetin türünü, rengini ve tarzını önermek için.</li>
+<li><strong>Ne kadar saklanır:</strong> Kombiqo servisi fotoğrafı kaydetmez. İnceleme sonucu en fazla bir saat bellekte tutulur. Günlük kullanım sınırı için IP adresinin o güne özel özeti tutulur ve ertesi günün ilk kullanımında silinir.</li>
+</ul>
+<p>Cloudflare'in veri işlemesi <a href="https://www.cloudflare.com/privacypolicy/">kendi politikasına</a> tabidir. Fotoğrafta kişi veya özel bilgi bulunmamasına dikkat et.</p>
+<p>İzni <strong>Ayarlar → Çevrimiçi inceleme</strong> bölümünden istediğin zaman kapatabilirsin. Kapattığında yeni fotoğraf gönderilmez.</p>
 
 <h2>Paylaşım ve yedekler</h2>
 <p>Bir kombin görselini veya yedek dosyasını, yalnızca sen paylaşım ekranından seçtiğin yere gönderirsin. Yedek dosyası fotoğraflarını ve profilini içerir ve şifreli değildir; güvendiğin bir yerde sakla.</p>
