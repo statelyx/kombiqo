@@ -1,6 +1,8 @@
 // Runs on the Mac that builds the app: do the shipped networks give the numbers they gave when they were made?
 import Foundation
 
+setvbuf(stdout, nil, _IONBF, 0) // Keep finished checks in the log when a later one stops the run.
+
 let here = URL(fileURLWithPath: CommandLine.arguments[1])
 let expected = try JSONDecoder().decode([String: [Float]].self, from: Data(contentsOf: here.appendingPathComponent("check/expected.json")))
 guard let folder = Bundle(url: here.appendingPathComponent("ios/Models")) else { fatalError("Models folder not found") }
