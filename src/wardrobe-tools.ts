@@ -2,7 +2,7 @@ import { AppData, Category, Garment, Outfit, Profile, outfitId } from './domain'
 import { turkeyDate } from './turkey-date';
 
 export const SUBTYPES: Record<Category, string[]> = {
-  Üstler: ['Tişört', 'Bluz', 'Gömlek', 'Triko', 'Hırka', 'Sweatshirt', 'Tunik'],
+  Üstler: ['Tişört', 'Polo', 'Bluz', 'Gömlek', 'Triko', 'Hırka', 'Sweatshirt', 'Tunik'],
   Altlar: ['Pantolon', 'Jean', 'Etek', 'Şort', 'Tayt', 'Eşofman altı'],
   'Dış giyim': ['Ceket', 'Blazer', 'Mont', 'Kaban', 'Trençkot'],
   Ayakkabılar: ['Sneaker', 'Topuklu', 'Babet', 'Loafer', 'Bot', 'Sandalet'],

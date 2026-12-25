@@ -51,7 +51,7 @@ export function dominantColor(pixels: number[]): string | undefined {
 
 // What the garment network can tell apart: category, the noun used in a name, and the matching product type.
 const KINDS: Record<string, [Category, string, string?]> = {
-  tisort: ['Üstler', 'tişört', 'Tişört'], polo: ['Üstler', 'polo tişört', 'Tişört'], gomlek: ['Üstler', 'gömlek', 'Gömlek'], bluz: ['Üstler', 'bluz', 'Bluz'], triko: ['Üstler', 'triko', 'Triko'], hirka: ['Üstler', 'hırka', 'Hırka'], sweat: ['Üstler', 'sweatshirt', 'Sweatshirt'],
+  tisort: ['Üstler', 'tişört', 'Tişört'], polo: ['Üstler', 'polo tişört', 'Polo'], gomlek: ['Üstler', 'gömlek', 'Gömlek'], bluz: ['Üstler', 'bluz', 'Bluz'], triko: ['Üstler', 'triko', 'Triko'], hirka: ['Üstler', 'hırka', 'Hırka'], sweat: ['Üstler', 'sweatshirt', 'Sweatshirt'],
   ceket: ['Dış giyim', 'ceket', 'Ceket'], blazer: ['Dış giyim', 'blazer', 'Blazer'], mont: ['Dış giyim', 'mont', 'Mont'],
   jean: ['Altlar', 'jean', 'Jean'], pantolon: ['Altlar', 'pantolon', 'Pantolon'], sort: ['Altlar', 'şort', 'Şort'], etek: ['Altlar', 'etek', 'Etek'], esofman: ['Altlar', 'eşofman altı', 'Eşofman altı'], tayt: ['Altlar', 'tayt', 'Tayt'],
   elbise: ['Elbiseler', 'elbise', 'Elbise'], sneaker: ['Ayakkabılar', 'sneaker', 'Sneaker'], klasik: ['Ayakkabılar', 'klasik ayakkabı'], bot: ['Ayakkabılar', 'bot', 'Bot'], topuklu: ['Ayakkabılar', 'topuklu ayakkabı', 'Topuklu'], sandalet: ['Ayakkabılar', 'sandalet', 'Sandalet'],

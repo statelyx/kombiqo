@@ -104,6 +104,7 @@ public class KombiqoCutoutModule: Module {
       photo.solidify()
       let picture = try loadImage(pressed, longestSide: 1024)
       var result = try view == .shoes ? cutGarment(picture, person: false, pair: true, part: .all) : pixels(of: picture)
+      if view == .shoes { result.fillInside(from: try pixels(of: picture)) }
       guard view == .shoes || result.removeBackdrop(),
             result.lockColour(to: photo, hung: view == .hung) < GarmentPixels.maximumDrift,
             let product = result.productPicture(view), let image = cgImage(from: product),
