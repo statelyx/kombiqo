@@ -5,11 +5,15 @@ import { version } from '../package.json';
 import { onlineAnalysisAvailable, onlineDisclosure } from './analysis';
 import { Action, Chip, f } from './feature-ui';
 import { REMINDER_HOURS, remindersAvailable } from './reminders';
+import { CITIES } from './day-planner';
+import { SelectList } from './profile';
+import { widgetsAvailable } from './widget';
 import { PRIVACY_URL, SUPPORT_URL } from './links';
 import { C, SERIF } from './theme';
 
+const NO_WEATHER = 'Havayı kullanma';
 type Props = {
-  online: boolean; onOnline: (allowed: boolean) => void; reminderHour?: number; onReminder: (hour?: number) => void;
+  city?: string; onCity: (city: string) => void; online: boolean; onOnline: (allowed: boolean) => void; reminderHour?: number; onReminder: (hour?: number) => void;
   filesAvailable: boolean; hasDemo: boolean; hiddenCount: number;
   onBack: () => void; onProfile: () => void; onNotice: (text: string) => void;
   onExport: () => void; onRestoreFile: () => void; onCopy: () => void; onRestoreClipboard: () => void;
@@ -21,6 +25,9 @@ export function Settings(props: Props) {
     <Pressable accessibilityRole="button" accessibilityLabel="Geri dön" onPress={props.onBack} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' }}><Ionicons name="chevron-back" size={20} color={C.green} /><Text style={[f.text, { color: C.green }]}>Geri</Text></Pressable>
     <Text accessibilityRole="header" style={[f.title, { fontFamily: SERIF, fontSize: 32 }]}>Ayarlar</Text>
     <View style={f.panel}><Text style={f.title}>Profil</Text><Text style={f.muted}>Adın, markaların ve öneri tercihlerin.</Text><Action label="Profilimi düzenle" onPress={props.onProfile} /></View>
+    <View style={f.panel}><Text style={f.title}>Günün kombini</Text><Text style={f.muted}>Şehrini seçersen günün kombini hava tahminine göre hazırlanır. Tahmin için yalnızca şehrin adı gönderilir.</Text>
+      <SelectList label="Hangi şehirdesin?" options={[NO_WEATHER, ...CITIES.map(city => city.name)]} values={props.city === undefined ? [] : [props.city || NO_WEATHER]} onChange={values => props.onCity(values[0] === NO_WEATHER ? '' : values[0])} />
+      {widgetsAvailable && <Text style={f.muted}>iPhone’unun ana ekranına veya kilit ekranına Kombiqo araç takımını eklersen kombinini uygulamayı açmadan görürsün. Tahmin, uygulamayı her açtığında yenilenir.</Text>}</View>
     {remindersAvailable && <View style={f.panel}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Text style={[f.title, { flex: 1 }]}>Yarın ne giysem?</Text><Switch accessibilityLabel="Akşam hatırlatması" value={props.reminderHour !== undefined} onValueChange={on => props.onReminder(on ? 21 : undefined)} trackColor={{ true: C.green }} /></View>
       <Text style={f.muted}>Her akşam, yarının kombinini seçmen için kısa bir hatırlatma al.</Text>
       {props.reminderHour !== undefined && <View style={f.row}>{REMINDER_HOURS.map(hour => <Chip key={hour} label={`${hour}:00`} selected={props.reminderHour === hour} onPress={() => props.onReminder(hour)} />)}</View>}</View>}

@@ -1,7 +1,7 @@
-import type { DayPlan } from './day-planner';
+import type { DayPlan, Forecast } from './day-planner';
 import { DayPage } from './day-page';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -9,7 +9,8 @@ import * as Clipboard from 'expo-clipboard';
 import { ProfileEditor, Welcome, SelectList, BRANDS } from './profile';
 import { Chip } from './feature-ui';
 import { Settings } from './settings';
-import { dailyOffset } from './daily';
+import { dailyOccasion, dailyOutfits } from './daily';
+import { fetchWeather } from './weather-client';
 import { syncWidget } from './widget';
 import { onReminderOpened, requestReminderPermission, syncReminder } from './reminders';
 import { OutfitComposition } from './outfit-composition';
@@ -68,7 +69,8 @@ function Main() {
   const [workshopPlan, setWorkshopPlan] = useState<DayPlan>();
   const [workshop, setWorkshop] = useState<Outfit | null>(null);
   const [pinned, setPinned] = useState<string>();
-  const [offset, setOffset] = useState(() => dailyOffset(new Date()));
+  const [forecast, setForecast] = useState<Forecast>();
+  const [offset, setOffset] = useState(0);
   const scroll = useRef<ScrollView>(null);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; loadData().then(value => { if (!mounted.current) return; setData(value); if (value.profile?.occasions?.[0]) setOccasion(value.profile.occasions[0]); setReady(true); const message = takeLoadNotice(); if (message) setLoadWarning(message); }).catch(() => { if (mounted.current) setLoadError(true); }); return () => { mounted.current = false; }; }, []);
@@ -79,11 +81,26 @@ function Main() {
   }, [data, ready, saveAttempt]);
   useEffect(() => { if (ready) syncReminder(data.reminderHour).catch(() => setNotice('Hatırlatma ayarlanamadı. Ayarlar’dan yeniden dene.')); }, [ready, data.reminderHour]);
   // The widget is a convenience: a failed refresh must not interrupt the app.
-  useEffect(() => { if (!ready) return; const timer = setTimeout(() => { syncWidget(data).catch(() => {}); }, 800); return () => clearTimeout(timer); }, [ready, data]);
+  useEffect(() => { if (!ready) return; const timer = setTimeout(() => { syncWidget(data, forecast).catch(() => {}); }, 800); return () => clearTimeout(timer); }, [ready, data, forecast]);
+  // Refresh the forecast when the city changes and whenever the app comes back to the front.
+  useEffect(() => {
+    let active = true;
+    setForecast(undefined);
+    if (!ready || !data.weatherCity) return;
+    const city = data.weatherCity;
+    // Without a forecast the daily outfit still works from style and occasion.
+    const refresh = () => { fetchWeather(city).then(result => { if (active) setForecast(result); }).catch(() => {}); };
+    refresh();
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
+    return () => { active = false; listener.remove(); };
+  }, [ready, data.weatherCity]);
   useEffect(() => ready ? onReminderOpened(() => changeTab('day')) : undefined, [ready]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
-  const ideas = useMemo(() => recommend(data.items, data.preferences, occasion, data.saved, [...data.rejected, ...data.saved.map(entry => entry.id)], data.feedback, data.profile?.brands, { pinned, profile: data.profile }), [data, occasion, pinned]);
+  const today = useMemo(() => dailyOutfits(data, new Date(), forecast, 1)[0], [data, forecast]);
+  const matches = useMemo(() => recommend(data.items, data.preferences, occasion, data.saved, [...data.rejected, ...data.saved.map(entry => entry.id)], data.feedback, data.profile?.brands, { pinned, profile: data.profile }), [data, occasion, pinned]);
+  // The outfit shown by the widget comes first, so tapping the widget leads to it.
+  const ideas = useMemo(() => today && !pinned && occasion === dailyOccasion(data) ? [today.outfit, ...matches.filter(entry => entry.id !== today.outfit.id)] : matches, [today, matches, pinned, occasion, data]);
   const visibleIdeas = ideas.length ? [...ideas.slice(offset % ideas.length), ...ideas.slice(0, offset % ideas.length)].slice(0, 3) : [];
   // A single pass over the wardrobe, grouped by category, replaces per-rail rescans.
   const rails = useMemo(() => {
@@ -99,11 +116,11 @@ function Main() {
   const demo = data.items.some(item => item.demo);
   const openEditor = useCallback((item: Garment) => setEditor(item), []);
   function openSettings() { if (tab !== 'settings') setSettingsFrom(tab); changeTab('settings'); }
-  function changeTab(next: Tab) { setTab(next); setOffset(dailyOffset(new Date())); setUndo(null); }
+  function changeTab(next: Tab) { setTab(next); setOffset(0); setUndo(null); }
   function vote(outfit: Outfit, liked: boolean) {
     setUndo({ saved: data.saved, rejected: data.rejected, feedback: data.feedback });
     setData(previous => rateOutfit(previous, outfit, liked));
-    setOffset(dailyOffset(new Date()));
+    setOffset(0);
   }
   function saveOutfit(outfit: Outfit) {
     const exists = data.saved.some(entry => entry.id === outfit.id);
@@ -144,7 +161,7 @@ function Main() {
     setConfirm({ title: 'Yedekten geri yüklensin mi?', label: 'Geri yükle', body: `${found.items.length} parça ve ${found.saved.length} kayıtlı kombin yüklenecek. Şu anki gardırobun bu yedekle değiştirilecek.`, action: () => {
       setWorking('Gardırobun geri yükleniyor…');
       restore().then(({ data: restored, missing }) => {
-        setData(restored); setUndo(null); setOffset(dailyOffset(new Date())); setPinned(undefined);
+        setData(restored); setUndo(null); setOffset(0); setPinned(undefined);
         setNotice(missing ? `Yedekten geri yüklendi. ${missing} fotoğraf yedekte bulunamadı.` : 'Yedekten geri yüklendi.');
       }).catch(error => setNotice(error instanceof Error ? error.message : 'Yedek geri yüklenemedi. Gardırobun değiştirilmedi.')).finally(() => setWorking(''));
     } });
@@ -171,7 +188,8 @@ function Main() {
         <View style={s.headingRow}><View style={{ flex: 1 }}><Text style={s.eyebrow}>AZ PARÇA. DAHA ÇOK OLASILIK.</Text><Text style={s.title}>Senin gardırobun.</Text><Text style={s.body}>{data.items.length ? `${data.items.length} parça, keşfedilecek yeni eşleşmeler.` : 'İyi kombinler, elindekilerle başlar.'}</Text></View><Pressable onPress={() => setEditor('new')} accessibilityRole="button" accessibilityLabel="Yeni kıyafet ekle" style={s.addButton}><Icon name="add" color={C.white} size={26} /></Pressable></View>
         {!data.onboarded && <View style={s.welcome}><View style={s.row}><Icon name="sunny-outline" color={C.coral} /><Text style={s.cardLabel}>TANIŞALIM MI?</Text></View><Text style={s.welcomeTitle}>{'Yeni kıyafet değil,\nyeni bir bakış.'}</Text><Text style={s.body}>Dolabındaki parçaları bir araya getir. Tarzını keşfet, sana uyan kombinleri sakla.</Text><View style={s.welcomeArt}>{[DEMO_ITEMS[0], DEMO_ITEMS[3], DEMO_ITEMS[6]].map(item => <GarmentArt key={item.id} item={item} size={92} />)}</View><Button label="İlk kıyafetimi ekle" icon="add" onPress={() => setEditor('new')} /><Button secondary label="Örnek gardıropla keşfet" onPress={() => setData(previous => ({ ...previous, items: [...DEMO_ITEMS], onboarded: true }))} /><Text style={s.fine}>Fotoğrafların ve tercihlerin bu cihazda saklanır.</Text></View>}
         {data.onboarded && <>
-          <Pressable accessibilityRole="button" onPress={() => changeTab('ideas')} style={s.inspiration}><View style={{ flex: 1 }}><Text style={[s.eyebrow, { color: C.coral }]}>BUGÜN NE GİYSEM?</Text><Text style={s.inspirationTitle}>Dolabında yeni bir fikir var.</Text><Text style={s.meta}>Kendi parçalarınla kombinlerini keşfet</Text></View><View style={s.roundArrow}><Icon name="arrow-forward" color={C.coral} /></View></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => changeTab('ideas')} style={s.inspiration}><View style={{ flex: 1 }}><Text style={[s.eyebrow, { color: C.coral }]}>BUGÜN NE GİYSEM?</Text><Text style={s.inspirationTitle}>{today?.weather ? today.weather.label : 'Dolabında yeni bir fikir var.'}</Text><Text style={s.meta}>{today ? today.items.map(item => item.name).join(' + ') : 'Kendi parçalarınla kombinlerini keşfet'}</Text></View><View style={s.roundArrow}><Icon name="arrow-forward" color={C.coral} /></View></Pressable>
+          {data.weatherCity === undefined && <View style={{ marginTop: -11, marginBottom: 23 }}><Button secondary label="Havaya göre önermek için şehrini seç" icon="partly-sunny-outline" onPress={openSettings} /></View>}
           <View style={s.search}><Icon name="search-outline" size={18} color={C.muted} /><TextInput value={query} onChangeText={setQuery} placeholder="Gardırobunda ara" placeholderTextColor={C.muted} style={s.searchInput} accessibilityLabel="Gardırobunda ara" />{query.length > 0 && <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Aramayı temizle"><Icon name="close-circle" size={18} color={C.muted} /></Pressable>}</View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>{(['Tümü', ...CATEGORIES] as const).map(category => <Chip key={category} label={category} selected={filter === category} onPress={() => setFilter(category)} />)}</ScrollView>
           {demo && <View style={s.demoBanner}><Icon name="information-circle-outline" size={16} color={C.green} /><Text style={s.demoText}>Örnek parçalar gösteriliyor. Kendi kıyafetlerini ekleyebilirsin.</Text></View>}
@@ -181,13 +199,13 @@ function Main() {
         </>}
       </>}
       {tab === 'ideas' && <>
-        <SelectList label="Bu parçayla kombin yap" options={['Serbest', ...data.items.filter(item => !item.laundry).map(item => `${item.name} · ${item.id}`)]} values={[pinned ? `${data.items.find(item => item.id === pinned)?.name} · ${pinned}` : 'Serbest']} onChange={v => { setPinned(v[0] === 'Serbest' ? undefined : v[0].split(' · ').pop()); setOffset(dailyOffset(new Date())); }} />
+        <SelectList label="Bu parçayla kombin yap" options={['Serbest', ...data.items.filter(item => !item.laundry).map(item => `${item.name} · ${item.id}`)]} values={[pinned ? `${data.items.find(item => item.id === pinned)?.name} · ${pinned}` : 'Serbest']} onChange={v => { setPinned(v[0] === 'Serbest' ? undefined : v[0].split(' · ').pop()); setOffset(0); }} />
         <Text style={[s.eyebrow, { marginTop: 28 }]}>BİRAZ İLHAM, TAMAMEN SEN.</Text><Text style={s.title}>Bugünün olasılıkları.</Text><Text style={s.body}>Sağa kaydır, kaydet. Sola kaydır, geç. Beğenilerin sonraki eşleşmeleri şekillendirsin.</Text>
-        <View style={[s.wrap, { marginTop: 24 }]}>{OCCASIONS.map(value => <Chip key={value} label={value} selected={occasion === value} onPress={() => { setOccasion(value); setOffset(dailyOffset(new Date())); }} />)}</View>
+        <View style={[s.wrap, { marginTop: 24 }]}>{OCCASIONS.map(value => <Chip key={value} label={value} selected={occasion === value} onPress={() => { setOccasion(value); setOffset(0); }} />)}</View>
         <View style={s.sectionRow}><Text style={s.meta}>{ideas.length} eşleşme · {data.preferences.styles.join(' / ')}</Text><Pressable accessibilityRole="button" accessibilityLabel="Farklı kombinler göster" onPress={() => setOffset(value => value + 1)}><Icon name="shuffle-outline" color={C.coral} /></Pressable></View>
         {!visibleIdeas.length && <Empty title={data.rejected.length ? 'Yeni bir başlangıç yapalım' : data.saved.length ? 'Bu tur tamamlandı' : 'Birkaç parça daha lazım'} body={`${occasion} için işaretlenmiş bir üst, bir alt (veya elbise) ve ayakkabı ekle. Kıyafetlerin kullanım alanlarını da düzenleyebilirsin.`} action={data.rejected.length ? 'Gizlenen önerileri geri getir' : 'Gardırobuma git'} onPress={() => data.rejected.length ? setData(previous => ({ ...previous, rejected: [] })) : changeTab('wardrobe')} icon="sparkles-outline" />}
         {visibleIdeas[0] && <SwipeCard key={visibleIdeas[0].id} onRate={liked => vote(visibleIdeas[0], liked)}><OutfitCard outfit={visibleIdeas[0]} items={data.items} index={0} saved={false} onOpen={() => setWorkshop(visibleIdeas[0])} onSave={() => vote(visibleIdeas[0], true)} /></SwipeCard>}
-        {undo && <Button secondary label="Son kaydırmayı geri al" icon="arrow-undo-outline" onPress={() => { setData(previous => ({ ...previous, ...undo })); setUndo(null); setOffset(dailyOffset(new Date())); }} />}
+        {undo && <Button secondary label="Son kaydırmayı geri al" icon="arrow-undo-outline" onPress={() => { setData(previous => ({ ...previous, ...undo })); setUndo(null); setOffset(0); }} />}
         {data.feedback?.length && data.feedback[data.feedback.length - 1].liked === false ? <SelectList label="Son öneriyi neden geçtin? · isteğe bağlı" options={['Tarz', 'Renk', 'Kesim', 'Fazla açık', 'Fazla kapalı', 'Fazla resmi']} values={data.feedback[data.feedback.length - 1].reason ? [data.feedback[data.feedback.length - 1].reason!] : []} onChange={values => setData(previous => ({ ...previous, feedback: previous.feedback?.map((vote, index, all) => index === all.length - 1 ? { ...vote, reason: values[0] } : vote) }))} /> : null}
         <Text style={[s.fine, { marginTop: 22 }]}>Kombinler renk, kesim ve tercihlerine göre cihazında hazırlanır.</Text>
       </>}
@@ -204,7 +222,7 @@ function Main() {
         <View style={[s.panel, s.row]}><View style={{ flex: 1 }}><Text style={s.sectionTitle}>Biraz şaşırt beni</Text><Text style={s.body}>Tarzına yakın önerilerin yanına farklı eşleşmeler de ekle.</Text></View><Switch accessibilityLabel="Yeni tarzlar keşfet" value={data.preferences.exploration} onValueChange={exploration => setData(previous => ({ ...previous, preferences: { ...previous.preferences, exploration } }))} trackColor={{ true: C.green, false: C.line }} thumbColor={C.white} /></View>
         <WardrobeHub data={data} onChange={setData} onSelect={item => { setPinned(item.id); changeTab('ideas'); }} />
       </>}
-      {tab === 'settings' && <Settings online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => changeTab(settingsFrom)} onProfile={() => setEditProfile(true)} onNotice={setNotice}
+      {tab === 'settings' && <Settings city={data.weatherCity} onCity={weatherCity => setData(previous => ({ ...previous, weatherCity }))} online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => changeTab(settingsFrom)} onProfile={() => setEditProfile(true)} onNotice={setNotice}
         onExport={exportBackup} onRestoreFile={restoreFromFile} onCopy={copyBackup} onRestoreClipboard={restoreFromClipboard}
         onRestoreHidden={() => { setData(previous => ({ ...previous, rejected: [] })); setNotice('Gizlenen öneriler geri getirildi.'); }}
         onRemoveDemo={() => setConfirm({ title: 'Örnek gardırop kaldırılsın mı?', label: 'Kaldır', body: 'Kendi eklediğin parçalar kalacak. Örnek parçaları içeren kayıtlı kombinler de kaldırılacak.', action: () => setData(previous => previous.items.filter(item => item.demo).reduce((next, item) => removeItem(next, item.id), previous)) })}
