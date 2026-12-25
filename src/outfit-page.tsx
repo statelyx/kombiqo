@@ -8,18 +8,21 @@ import { OutfitRack, partsOf } from './outfit-rack';
 import { Big, FullPage, Line, RoundButton, s } from './page-ui';
 import { SwipeDeck } from './swipe-card';
 import { available, isRaw } from './wardrobe-tools';
+import { MOMENTS } from './style-library';
 import { C, T } from './theme';
 
 const REASONS = ['Tarz', 'Renk', 'Kesim', 'Fazla açık', 'Fazla kapalı', 'Fazla resmi'];
 type Change = React.Dispatch<React.SetStateAction<AppData>>;
+// Where someone is going comes before the seasons.
+const PLACES_FIRST = ['kahve', 'aksam', 'konser', 'yagmur', 'havaalani'], SITUATIONS = [...PLACES_FIRST.flatMap(id => MOMENTS.find(entry => entry.id === id) ?? []), ...MOMENTS.filter(entry => !PLACES_FIRST.includes(entry.id))];
 type DiscoverProps = { data: AppData; daily?: DailyOutfit; occasion: Occasion; pinned?: string; onOccasion: (occasion: Occasion) => void; onPin: (id?: string) => void; onChange: Change; onPlace: (outfit: Outfit) => void; onOpen: (outfit: Outfit) => void; onGarment: (item: Garment) => void; onWardrobe: () => void };
 
 /** One suggestion at a time: pass, keep it, or put it on a day. */
 export function Discover({ data, daily, occasion, pinned, onOccasion, onPin, onChange, onPlace, onOpen, onGarment, onWardrobe }: DiscoverProps) {
-  const [offset, setOffset] = useState(0), [lead, setLead] = useState<Outfit>(), [undo, setUndo] = useState<{ outfit: Outfit; answers: Pick<AppData, 'saved' | 'rejected' | 'feedback'> }>(), [inspiration, setInspiration] = useState(false);
-  const matches = useMemo(() => recommend(data.items, tastes(data), occasion, data.saved, [...data.rejected, ...data.saved.map(entry => entry.id)], data.feedback, data.profile?.brands, { pinned, profile: data.profile }), [data, occasion, pinned]);
+  const [offset, setOffset] = useState(0), [lead, setLead] = useState<Outfit>(), [undo, setUndo] = useState<{ outfit: Outfit; answers: Pick<AppData, 'saved' | 'rejected' | 'feedback'> }>(), [inspiration, setInspiration] = useState(false), [moment, setMoment] = useState<string>();
+  const matches = useMemo(() => recommend(data.items, tastes(data), occasion, data.saved, [...data.rejected, ...data.saved.map(entry => entry.id)], data.feedback, data.profile?.brands, { pinned, profile: data.profile, moment }), [data, occasion, pinned, moment]);
   // The outfit of the day comes first, so the widget and this page agree.
-  const ranked = daily && !pinned && occasion === dailyOccasion(data) && matches.length ? [daily.outfit, ...matches.filter(entry => entry.id !== daily.outfit.id)] : matches;
+  const ranked = daily && !pinned && !moment && occasion === dailyOccasion(data) && matches.length ? [daily.outfit, ...matches.filter(entry => entry.id !== daily.outfit.id)] : matches;
   // The card seen underneath is the one that comes next, also when the new answer changes the ranking or drops it from the list.
   const kept = lead && !data.rejected.includes(lead.id) && !data.saved.some(entry => entry.id === lead.id) && partsOf(lead, data.items.filter(item => available(item, data.profile))).length === lead.itemIds.length ? lead : undefined;
   const ideas = kept && !ranked.some(entry => entry.id === kept.id) ? [kept, ...ranked] : ranked;
@@ -33,7 +36,7 @@ export function Discover({ data, daily, occasion, pinned, onOccasion, onPin, onC
   const card = (entry: Outfit) => ({ key: entry.id, view: <View style={{ backgroundColor: C.bg }}><OutfitRack parts={partsOf(entry, data.items)} height={360} onSelect={onGarment} />
     <Text numberOfLines={1} style={[T.title(22), { color: C.ink, marginTop: 14 }]}>{entry.title}</Text><Text numberOfLines={2} style={[s.muted, { minHeight: 38 }]}>{entry.reason}</Text></View> });
   return <>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{OCCASIONS.map(value => <Chip key={value} label={value} selected={occasion === value} onPress={() => { onOccasion(value); setLead(undefined); setOffset(0); }} />)}</ScrollView>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{OCCASIONS.map(value => <Chip key={value} label={value} selected={!moment && occasion === value} onPress={() => { setMoment(undefined); onOccasion(value); setLead(undefined); setOffset(0); }} />)}{SITUATIONS.map(entry => <Chip key={entry.id} label={entry.name} selected={moment === entry.id} onPress={() => { setMoment(entry.id); if (entry.occasion) onOccasion(entry.occasion); setLead(undefined); setOffset(0); }} />)}</ScrollView>
     {pin && <Line icon="pin-outline" title={`${pin.name} ile`} detail="Bütün öneriler bu parçayı içeriyor" action="Kaldır" onAction={() => { onPin(undefined); setLead(undefined); setOffset(0); }} last />}
     {!outfit ? <View style={[s.panel, { marginTop: 14, padding: 20, gap: 12 }]}><Text style={[T.title(23), { color: C.ink }]}>{data.rejected.length ? 'Önerileri bitirdin' : data.saved.length ? 'Bu tur tamamlandı' : 'Birkaç parça daha lazım'}</Text><Text style={s.muted}>{occasion} için bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor. Parçaların kullanım alanlarını sayfalarından düzenleyebilirsin.</Text>
       <Big label={data.rejected.length ? 'Geçtiklerimi geri getir' : 'Gardıroba git'} onPress={() => data.rejected.length ? onChange(previous => ({ ...previous, rejected: [] })) : onWardrobe()} /></View>
