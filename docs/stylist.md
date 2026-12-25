@@ -6,14 +6,16 @@
 1. `traits()` reads each piece: kind (from name and product type), fabric, volume, how dressy it is, how warm it is.
 2. `clash()` throws out pairs that do not work: leggings with nothing over them, joggers with dress shoes, two denims of the same shade.
 3. `unwearable()` throws out pieces for the weather. Without a forecast the usual temperature of the month is used.
-4. `src/style-library.ts` holds the knowledge: `DIRECTIONS` (named looks), `MOMENTS` (rain, airport, date night, seasons: situations any look can meet), `STRONG` (pieces with a loud voice, such as check shirts or cowboy boots, and the looks they belong to) and `SUBJECTS` (the fifty subjects the owner asked for, each tied to a look or a moment). Each has formulas: kinds, coat, palette, volume, number of fabrics. An outfit that fits a formula takes its name and sentence.
+4. `src/style-library.ts` holds the knowledge: `DIRECTIONS` (named looks), `MOMENTS` (rain, airport, date night, seasons: situations any look can meet), `STRONG` (pieces with a loud voice, such as check shirts or cowboy boots, and the looks they belong to) and `SUBJECTS` (the fifty subjects the owner asked for, each tied to a look or a moment). Each look has formulas (kinds, shoes, coat, cut, volume, fabrics, sometimes palette: colour is only one of the conditions and many looks have none) and `core`/`prize`: the pieces people know the look by, which come first among outfits that fit. An outfit that fits a formula takes its name and sentence. A look the person chose but cannot make is never named; `missingFor()` says which piece would open it.
+   A shirt under a vest or knit, or a tee under a cardigan or open check shirt, is `Slots.under`; such an outfit has two pieces from Üstler, the visible one first.
+   A moment's sentence is shown only when the outfit keeps its promise (`sign`, `under`).
 5. Colour, shape, comfort and the person's own taste add to the score.
 6. `everyday()` pushes down the outfit nobody needs an app for (plain tee, blue jeans, short jacket, white sneakers). If the wardrobe has nothing else it is shown as "Güvenli seçim" with advice on what would lift it.
 
 `Outfit.reason` is shown as it is: one sentence why it works, one on how to wear it.
 
 ## Adding a look
-Add an entry to `DIRECTIONS` in `src/style-library.ts` with a stable `id` (people's choices are stored by id in `preferences.directions`). `for` limits a look to a women's or men's wardrobe. `marks` names what makes a look recognisable: without such a piece it is not called western or grunge. `tests/stylist.test.ts` dresses all fifty subjects; read real results before shipping.
+Add an entry to `DIRECTIONS` in `src/style-library.ts` with a stable `id` (people's choices are stored by id in `preferences.directions`). `for` limits a look to a women's or men's wardrobe. `marks` names what makes a look recognisable: without such a piece it is not called western or grunge. `tests/stylist.test.ts` dresses all fifty subjects and checks each against `RULES`, written apart from the library: add a line there too. No three subjects may get the same clothes. Read real results before shipping.
 
 `recommend(..., { moment: 'yagmur' })` dresses for a moment.
 

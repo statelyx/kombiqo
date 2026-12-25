@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dailyOutfits } from '../src/daily';
 import { Category, DEFAULT_PREFERENCES, emptyData, Garment, Profile, recommend } from '../src/domain';
 import { climateOf, PLACES } from '../src/places';
-import { buyingIdeas, DIRECTIONS, StylistOptions } from '../src/stylist';
+import { buyingIdeas, DIRECTIONS, missingFor, StylistOptions } from '../src/stylist';
 import { DIRECTIONS as LIBRARY, MOMENTS, SUBJECTS } from '../src/style-library';
 import { tripOutfits } from '../src/trip';
 import { HERS, HIS } from './fixtures/wardrobes';
@@ -129,7 +129,7 @@ describe('the style library', () => {
   const dressed = SUBJECTS.flatMap(subject => (subject.who ? [subject.who] : ['Erkek', 'Kadın'] as const).map(who => {
     const direction = LIBRARY.find(entry => entry.id === subject.direction), summer = direction?.formulas.every(formula => formula.warm || formula.marks === 'keten');
     const items = who === 'Erkek' ? HIS : HERS;
-    const looks = recommend(items, { ...DEFAULT_PREFERENCES, styles: direction?.styles ?? ['Minimal'], directions: subject.direction ? [subject.direction] : undefined }, 'Dışarıda', [], [], [], [], { profile: { name: '', gender: who, brands: [], collections: [who] }, ...(subject.moment ? { moment: subject.moment } : { weather: { temperature: summer ? 28 : 12 } }) });
+    const looks = recommend(items, { ...DEFAULT_PREFERENCES, styles: direction?.styles ?? ['Minimal'], directions: subject.direction ? [subject.direction] : undefined }, 'Dışarıda', [], [], [], [], { profile: { name: '', gender: who, brands: [], collections: [who] }, ...(subject.moment ? { moment: subject.moment } : { weather: { temperature: subject.at ?? (summer ? 28 : 12) } }) });
     return { subject, who, items, looks };
   }));
   it('knows all fifty subjects, each tied to a look or a moment that exists', () => {
@@ -144,6 +144,43 @@ describe('the style library', () => {
     expect(looks.length).toBeGreaterThanOrEqual(3);
     if (subject.direction) expect(looks[0].direction).toBe(subject.direction);
     else expect(looks[0].direction).toBeTruthy();
+  });
+  // Written apart from the library on purpose: what each look promises in words, checked on the pieces that come out.
+  const RULES: Record<string, RegExp[]> = {
+    linen: [/keten/], 'old-money': [/loafer/, /kumaş pantolon|fitilli|keten|düz jean/, /triko|polo|gömlek|yelek|hırka|balıkçı/], 'quiet-luxury': [/kaban|palto|blazer|trençkot/, /loafer|çizme|topuklu|babet/], parisienne: [/jean/, /trençkot|blazer|kaban|deri ceket/, /babet|loafer|çizme|topuklu/],
+    'smart-casual': [/blazer|triko|polo|balıkçı/, /pantolon|jean/], 'business-casual': [/kumaş pantolon|etek/, /loafer|topuklu|babet/], minimal: [/trençkot|kaban|palto|blazer/], 'dark-academia': [/palto|kaban|blazer/, /loafer/, /balıkçı|yelek|hırka|gömlek/],
+    'all-black': [/siyah.*ceket|siyah.*kaban/], street: [/kapüşonlu|sweatshirt|bol tişört/, /bol jean|kargo|pantolon/, /sneaker|bot|postal|koşu/, /kolej|şişme|ceket/], athleisure: [/tayt|eşofman/, /trençkot|blazer|deri ceket/, /sneaker/], baggy: [/bol jean/],
+    gorpcore: [/yağmurluk|şişme/, /kargo/, /koşu/], 'clean-girl': [/trençkot|blazer/], 'oversized-blazer': [/bol blazer/], skater: [/bol jean|kargo/, /sneaker/, /kapüşonlu|gömlek|tişört/], nineties: [/düz jean|siyah jean|pantolon/, /loafer|babet|topuklu/], y2k: [/body|atlet|dar tişört|pembe hırka/, /bol jean|kargo/],
+    'vintage-street': [/kolej|denim ceket/, /bol jean|kargo/], boho: [/süet|ispanyol/, /çizme|bot/], grunge: [/ekose/, /deri ceket|denim ceket/, /postal|bot/], grandpa: [/yelek|hırka|fitilli/, /loafer/], eighties: [/bol blazer/, /jean/], scandi: [/örgü|hırka/, /kaban|trençkot/], coastal: [/keten/, /sandalet|loafer|babet/],
+    coquette: [/saten|dantel/, /babet|topuklu/], cottagecore: [/çiçekli|fırfırlı|keten/], biker: [/deri ceket/, /tişört|body|atlet/, /bot|postal/], techwear: [/yağmurluk|şişme|kolej/, /kargo/, /sneaker|koşu|postal/], 'soft-boy': [/hırka|triko|sweatshirt/, /sneaker/], western: [/kovboy|süet ceket/], resort: [/elbise|şort/, /sandalet|babet/],
+    workwear: [/işçi|süet ceket|denim ceket/, /jean|kargo/, /bot|postal/], balletcore: [/hırka|body/, /etek/, /babet/], monochrome: [], 'clean-sneaker': [/sneaker/, /pantolon/],
+  };
+  const PROMISES: Record<string, RegExp[]> = { kis: [/palto|kaban/], sonbahar: [/trençkot|ceket/], ilkbahar: [/trençkot/], 'rahat-kis': [/örgü|triko|hırka|balıkçı/, /çizme|ugg|bot/], gecis: [/gömlek|blazer|denim ceket|trençkot/], 'avrupa-yazi': [/keten|elbise|gömlek/], yagmur: [/trençkot|yağmurluk/, /bot|çizme|postal/], 'soguk-sokak': [/şişme mont/, /kapüşonlu/], 'kat-kat': [/palto|kaban|trençkot/, /yelek|hırka|triko/], aksam: [/etek|elbise|pantolon/, /loafer|topuklu|çizme|babet/], havaalani: [/pantolon|eşofman|tayt/, /triko|hırka|sweat|kapüşonlu/], kahve: [/jean|tayt/], konser: [/bot|postal|sneaker/] };
+  const wearing = ({ looks, items }: (typeof dressed)[number]) => looks[0].itemIds.map(id => items.find(item => item.id === id)!);
+  it('keeps the promise of every subject it names', () => {
+    const broken = dressed.flatMap(entry => {
+      const names = wearing(entry).map(item => item.name.toLocaleLowerCase('tr')), wants = [...(entry.subject.direction ? RULES[entry.subject.direction] : []), ...(entry.subject.moment && !entry.subject.direction ? PROMISES[entry.subject.moment] : [])];
+      return wants.filter(rule => !names.some(name => rule.test(name))).map(rule => `${entry.subject.ask} (${entry.who}): ${names.join(' + ')} misses ${rule}`);
+    });
+    expect(broken).toEqual([]);
+  });
+  it('names the pieces in the title, not the colours', () => {
+    const colours = /siyah|beyaz|gri|ekru|kahve|mavi|lacivert|bordo|yeşil|kırmızı|pembe/;
+    for (const { looks } of dressed) for (const look of looks) if (!['monochrome', 'all-black'].includes(look.direction ?? '')) expect(look.title.split(': ')[1] ?? '').not.toMatch(colours);
+  });
+  it('puts a middle layer in a layered outfit', () => {
+    for (const entry of dressed.filter(({ subject }) => subject.moment === 'kat-kat')) expect(wearing(entry).filter(item => item.category === 'Üstler')).toHaveLength(2);
+  });
+  it('does not answer three different subjects with the same clothes', () => {
+    const count = new Map<string, string[]>();
+    for (const entry of dressed) { const key = [entry.who, ...wearing(entry).filter(item => item.category !== 'Ayakkabılar').map(item => item.name).sort()].join('|'); count.set(key, [...(count.get(key) ?? []), entry.subject.ask]); }
+    expect([...count].filter(([, subjects]) => subjects.length > 2)).toEqual([]);
+  });
+  it('does not lend out a name: without its pieces a look is not named, and the gap is told', () => {
+    const plainShoes = HIS.filter(item => !/loafer/.test(item.name)), looks = recommend(plainShoes, { ...DEFAULT_PREFERENCES, directions: ['old-money'] }, 'Günlük', [], [], [], [], { weather: { temperature: 12 }, profile: { name: '', gender: 'Erkek', brands: [], collections: ['Erkek'] } });
+    expect(looks.some(outfit => outfit.direction === 'old-money')).toBe(false);
+    expect(looks[0].reason).toContain('Old money için dolabına loafer eklenirse tamamlanır.');
+    expect(missingFor(HIS, 'old-money')).toBeUndefined();
   });
   it('keeps a moment away from what does not suit it', () => {
     const kinds = (moment: string, who: string) => { const { looks, items } = dressed.find(entry => entry.subject.moment === moment && entry.who === who)!; return looks[0].itemIds.map(id => items.find(item => item.id === id)!); };
