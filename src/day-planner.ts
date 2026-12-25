@@ -1,5 +1,4 @@
-import { AppData, Garment, Occasion, Outfit, outfitId, recommend, tastes } from './domain';
-import { available } from './wardrobe-tools';
+import { AppData, Garment, Occasion, Outfit, recommend, tastes } from './domain';
 import { turkeyDate } from './turkey-date';
 
 export type Weather = { temperature: number; rain: boolean; wind: number; source: 'manual' | 'forecast'; fetchedAt?: string; expiresAt?: string };
@@ -21,30 +20,20 @@ export function planRange(plan: Pick<DayPlan, 'date' | 'time' | 'endTime'>) {
   if (+end <= +start) end = new Date(+end + 86400000);
   return { start, end };
 }
+/** The forecast or typed weather of a plan, if it still counts. */
+const current = (weather?: Weather) => weather?.source === 'forecast' && (!weather.expiresAt || Date.parse(weather.expiresAt) <= Date.now()) ? undefined : weather;
+/** What the person filled in about season and warmth, on top of what the stylist reads from the piece itself. */
+export function seasonBonus(date: string, temperature?: number) {
+  const month = Number(date.slice(5, 7)), season = month <= 2 || month === 12 ? 'Kış' : month <= 5 ? 'İlkbahar' : month <= 8 ? 'Yaz' : 'Sonbahar';
+  const desired = temperature === undefined ? undefined : temperature < 12 ? 'Sıcak' : temperature > 24 ? 'Hafif' : 'Orta';
+  return (item: Garment) => (item.seasons?.length ? item.seasons.includes(season) ? 1 : -2 : 0) + (desired && item.warmth === desired ? 1 : 0);
+}
 export function dayOutfits(data: AppData, plan: DayPlan): Outfit[] {
-  const weather = plan.weather?.source === 'forecast' && (!plan.weather.expiresAt || Date.parse(plan.weather.expiresAt) <= Date.now()) ? undefined : plan.weather;
-  const items = data.items.filter(item => available(item, data.profile));
-  const score = (item: Garment) => {
-    if (!weather) return 0;
-    const desired = weather.temperature < 12 ? 'Sıcak' : weather.temperature > 24 ? 'Hafif' : 'Orta';
-    let value = item.warmth ? (item.warmth === desired ? 3 : -2) : 0;
-    const month = Number(plan.date.slice(5, 7));
-    const season = month <= 2 || month === 12 ? 'Kış' : month <= 5 ? 'İlkbahar' : month <= 8 ? 'Yaz' : 'Sonbahar';
-    if (item.seasons?.length) value += item.seasons.includes(season) ? 1 : -1;
-    if (plan.outdoors && weather.rain) value += item.rainReady === true ? 4 : item.rainReady === false ? -4 : 0;
-    return value;
-  };
-  const bases = recommend(items, tastes(data), plan.occasion, data.saved, data.rejected, data.feedback, data.profile?.brands, { profile: data.profile, itemBonus: score });
-  return bases.map((outfit, index) => {
-    const parts = outfit.itemIds.map(id => items.find(item => item.id === id)!);
-    if (weather && (weather.temperature < 17 || (plan.outdoors && (weather.wind >= 8 || weather.rain)))) {
-      const layer = items.filter(item => item.category === 'Dış giyim' && item.occasions.includes(plan.occasion)).sort((a, b) => score(b) - score(a))[0];
-      if (layer) parts.push(layer);
-    }
-    const itemIds = parts.map(item => item.id);
-    const reason = weather ? `${weather.temperature}°C${weather.rain ? ', yağışlı' : ''} koşullar ve ${plan.outdoors ? 'açık' : 'kapalı'} mekân için sıralandı. ${parts.some(item => !item.warmth) ? 'Bazı parçaların sıcaklık bilgisi eksik; seçimini kontrol et.' : 'Kıyafetlere eklediğin sıcaklık bilgileri kullanıldı.'}` : 'Hava bilgisi olmadan, etkinlik ve tarz tercihlerine göre seçildi.';
-    return { outfit: { ...outfit, id: outfitId(itemIds, plan.occasion), itemIds, reason }, score: parts.reduce((sum, item) => sum + score(item), 0) - index * .1 };
-  }).sort((a, b) => b.score - a.score).slice(0, 3).map(entry => entry.outfit);
+  const weather = current(plan.weather);
+  return recommend(data.items, tastes(data), plan.occasion, data.saved, data.rejected, data.feedback, data.profile?.brands, {
+    profile: data.profile, date: new Date(`${plan.date}T12:00:00`), itemBonus: seasonBonus(plan.date, weather?.temperature),
+    weather: weather && { temperature: weather.temperature, rain: plan.outdoors && weather.rain, wind: plan.outdoors ? weather.wind : 0 },
+  }).slice(0, 3);
 }
 export type Forecast = { fetchedAt: string; expiresAt: string; hours: { time: string; temperature: number; wind: number; rain: boolean }[] };
 export function weatherForPlan(forecast: Forecast, plan: DayPlan, now = Date.now()): Weather | undefined {

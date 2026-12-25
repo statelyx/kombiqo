@@ -3,9 +3,9 @@ import { CATEGORIES, COLORS, Garment } from './domain';
 export type Count = { label: string; count: number; color?: string };
 export type Stats = { total: number; worn: number; unworn: Garment[]; mostWorn: Garment[]; colors: Count[]; categories: Count[] };
 
-// Sample pieces are not the person's wardrobe, so they never count.
+// Sample pieces and pieces the person only wants to buy are not the person's wardrobe, so they never count.
 export function wardrobeStats(items: Garment[]): Stats {
-  const own = items.filter(item => !item.demo);
+  const own = items.filter(item => !item.demo && !item.wanted);
   const wears = (item: Garment) => item.wearCount ?? 0;
   const tally = (labels: readonly string[], of: (item: Garment) => string) => labels.map(label => ({ label, count: own.filter(item => of(item) === label).length })).filter(entry => entry.count).sort((a, b) => b.count - a.count);
   const worn = own.filter(item => wears(item) > 0);

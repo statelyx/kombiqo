@@ -1,5 +1,5 @@
 import { AppData, Garment, Occasion, Outfit, recommend, tastes } from './domain';
-import { DayPlan, dayOutfits, Forecast, settledOutfit, turkeyDate, Weather, weatherForPlan } from './day-planner';
+import { DayPlan, Forecast, seasonBonus, settledOutfit, turkeyDate, Weather, weatherForPlan } from './day-planner';
 import { Look, lookFor } from './look';
 
 export type DayWeather = { label: string; temperature: string; rain: boolean; low: number; wind: number };
@@ -24,26 +24,48 @@ function describe(forecast: Forecast, plan: DayPlan, { rain, wind }: Weather): D
   return { temperature, rain, low, wind, label: `${plan.city} ${temperature}${rain ? ', yağışlı' : ''}` };
 }
 
-// One outfit per day. What the person planned or wore comes first. Days covered by the forecast are matched to the weather; the others
-// take turns through the best matches, so the suggestion changes daily but not within a day.
-function planDays(data: AppData, now: Date, forecast: Forecast | undefined, days: number): Day[] {
-  const hidden = new Set([...data.rejected, ...data.saved.map(entry => entry.id)]);
-  const ideas = recommend(data.items, tastes(data), dailyOccasion(data), data.saved, [...hidden], data.feedback, data.profile?.brands, { profile: data.profile });
+export type WeekOptions = { /** Also dress the days with pieces the person is thinking of buying. */ wanted?: boolean };
+// One outfit per day. What the person planned or wore comes first. The others take turns through the best matches for that day's weather
+// (without a forecast: the usual weather of the month), so the suggestion changes daily but not within a day. No outfit comes back in
+// the same week and no top is worn two days in a row, as long as the wardrobe allows it.
+function planDays(data: AppData, now: Date, forecast: Forecast | undefined, days: number, { wanted }: WeekOptions = {}): Day[] {
+  const hidden = [...data.rejected, ...data.saved.map(entry => entry.id)], occasion = dailyOccasion(data), lists = new Map<string, Outfit[]>();
+  const ideasFor = (date: string, weather?: Weather) => {
+    const key = weather ? `${weather.temperature}|${weather.rain}|${weather.wind >= 8}|${date.slice(0, 7)}` : date.slice(0, 7);
+    if (!lists.has(key)) {
+      const season = seasonBonus(date, weather?.temperature);
+      const ideas = recommend(data.items, tastes(data), occasion, data.saved, hidden, data.feedback, data.profile?.brands, { profile: data.profile, wanted, weather, date: new Date(`${date}T12:00:00`), itemBonus: item => season(item) + (item.wanted ? 5 : 0) });
+      const styled = ideas.filter(outfit => outfit.direction);
+      lists.set(key, styled.length >= 3 ? styled : ideas);
+    }
+    return lists.get(key)!;
+  };
+  const upper = (outfit?: Outfit) => outfit?.itemIds.find(id => ['Üstler', 'Elbiseler'].includes(data.items.find(item => item.id === id)?.category ?? ''));
+  const yesterday = turkeyDate(new Date(now.getTime() - DAY));
+  const used = new Set<string>();
+  let before = data.worn?.date === yesterday ? data.worn.outfit : undefined;
   return Array.from({ length: days }, (_, day): Day => {
     // The first entry starts now; the others start at local midnight.
     const date = day ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + day) : now;
     const turn = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY);
     const plan = planFor(data, date, now);
     const weather = forecast && data.weatherCity ? weatherForPlan(forecast, plan, now.getTime()) : undefined;
-    const matched = weather ? dayOutfits(data, { ...plan, weather }).filter(outfit => !hidden.has(outfit.id)) : [];
-    const outfit = settledOutfit(data, plan.date, now) ?? (matched.length ? matched[turn % matched.length] : ideas[turn % 7 % (ideas.length || 1)]);
+    let outfit = settledOutfit(data, plan.date, now);
+    if (!outfit) {
+      const ideas = ideasFor(plan.date, weather), start = ideas.length ? turn % Math.min(7, ideas.length) : 0;
+      const order = [...ideas.slice(start), ...ideas.slice(0, start)], top = upper(before);
+      outfit = order.find(idea => !used.has(idea.id) && upper(idea) !== top && idea.direction !== before?.direction) ?? order.find(idea => !used.has(idea.id) && upper(idea) !== top)
+        ?? order.find(idea => !used.has(idea.id)) ?? order.find(idea => idea.id !== before?.id) ?? order[0];
+    }
+    if (outfit) used.add(outfit.id);
+    before = outfit;
     return { date, turn, outfit, weather: weather && forecast && describe(forecast, plan, weather) };
   });
 }
 const itemsOf = (data: AppData, outfit?: Outfit) => outfit?.itemIds.flatMap(id => data.items.find(item => item.id === id) ?? []) ?? [];
 
-export function dailyOutfits(data: AppData, now: Date, forecast?: Forecast, days = 7): DailyOutfit[] {
-  return planDays(data, now, forecast, days).flatMap(({ date, outfit, weather }) => outfit ? [{ date, outfit, items: itemsOf(data, outfit), weather }] : []);
+export function dailyOutfits(data: AppData, now: Date, forecast?: Forecast, days = 7, options?: WeekOptions): DailyOutfit[] {
+  return planDays(data, now, forecast, days, options).flatMap(({ date, outfit, weather }) => outfit ? [{ date, outfit, items: itemsOf(data, outfit), weather }] : []);
 }
 
 // What the widget shows: the tones of the day's outfit and what the weather asks for.

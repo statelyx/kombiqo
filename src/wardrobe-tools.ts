@@ -2,10 +2,10 @@ import { AppData, Category, Garment, Outfit, Profile, outfitId } from './domain'
 import { turkeyDate } from './turkey-date';
 
 export const SUBTYPES: Record<Category, string[]> = {
-  Üstler: ['Tişört', 'Polo', 'Bluz', 'Gömlek', 'Triko', 'Hırka', 'Sweatshirt', 'Tunik'],
-  Altlar: ['Pantolon', 'Jean', 'Etek', 'Şort', 'Tayt', 'Eşofman altı'],
-  'Dış giyim': ['Ceket', 'Blazer', 'Mont', 'Kaban', 'Trençkot'],
-  Ayakkabılar: ['Sneaker', 'Topuklu', 'Babet', 'Loafer', 'Bot', 'Sandalet'],
+  Üstler: ['Tişört', 'Polo', 'Bluz', 'Gömlek', 'Triko', 'Hırka', 'Sweatshirt', 'Kapüşonlu', 'Balıkçı yaka', 'Body', 'Atlet', 'Yelek', 'Tunik'],
+  Altlar: ['Pantolon', 'Jean', 'Kargo pantolon', 'Etek', 'Şort', 'Tayt', 'Eşofman altı'],
+  'Dış giyim': ['Ceket', 'Blazer', 'Deri ceket', 'Mont', 'Şişme mont', 'Kaban', 'Trençkot', 'Bomber', 'Yağmurluk'],
+  Ayakkabılar: ['Sneaker', 'Topuklu', 'Babet', 'Loafer', 'Klasik ayakkabı', 'Bot', 'Postal', 'Çizme', 'Sandalet'],
   Elbiseler: ['Elbise', 'Tulum'], Çantalar: ['Omuz çantası', 'Sırt çantası', 'El çantası'],
   Aksesuarlar: ['Kemer', 'Takı', 'Şal', 'Eşarp', 'Şapka', 'Gözlük'],
 };
@@ -22,7 +22,7 @@ export function replacePiece(outfit: Outfit, oldId: string, replacement: Garment
   return { ...outfit, layout: outfit.layout?.[oldId] ? { ...outfit.layout, [replacement.id]: outfit.layout[oldId] } : outfit.layout, id: outfitId(itemIds, outfit.occasion), itemIds, title: 'Senin dokunuşun', reason: 'Seçtiğin parçalarla düzenlendi.' };
 }
 export function markWorn(data: AppData, outfit: Outfit, stamp = turkeyDate()): AppData {
-  return { ...data, worn: { date: stamp, outfit }, items: data.items.map(item => outfit.itemIds.includes(item.id) && item.lastWorn !== stamp ? { ...item, lastWorn: stamp, wearCount: (item.wearCount ?? 0) + 1 } : item) };
+  return { ...data, worn: { date: stamp, outfit }, items: data.items.map(item => outfit.itemIds.includes(item.id) && item.lastWorn !== stamp ? { ...item, ...(item.wanted ? { wanted: undefined } : {}), lastWorn: stamp, wearCount: (item.wearCount ?? 0) + 1 } : item) };
 }
 export function forgotten(items: Garment[]) {
   return items.filter(item => !item.laundry).slice().sort((a, b) => (a.lastWorn ?? '').localeCompare(b.lastWorn ?? '') || (a.wearCount ?? 0) - (b.wearCount ?? 0)).slice(0, 4);
