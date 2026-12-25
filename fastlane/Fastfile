@@ -3,8 +3,13 @@ default_platform(:ios)
 platform :ios do
   # Replaces the screenshots of the version being prepared. Touches no text, build or review state.
   lane :screenshots do
-    # Codemagic hands the key over on one line; OpenSSL needs the PEM line breaks back.
-    body = ENV.fetch("APP_STORE_CONNECT_PRIVATE_KEY").gsub(/-----(BEGIN|END) PRIVATE KEY-----/, "").gsub(/\\n|\s/, "")
+    # Codemagic may hand the key over as "@file:path" or "@env:NAME", or without its line breaks.
+    value = ENV.fetch("APP_STORE_CONNECT_PRIVATE_KEY").strip
+    value = File.read(value.delete_prefix("@file:")) if value.start_with?("@file:")
+    value = ENV.fetch(value.delete_prefix("@env:")) if value.start_with?("@env:")
+    body = value.gsub(/-----[A-Z ]+-----/, "").gsub(/\\n|[\s"']/, "")
+    # Shape only, never the key itself.
+    UI.user_error!("Unexpected App Store key: #{value.length} characters, PEM header #{value.include?('BEGIN')}") unless body.match?(%r{\A[A-Za-z0-9+/]{150,}={0,2}\z})
     key = ["-----BEGIN PRIVATE KEY-----", *body.scan(/.{1,64}/), "-----END PRIVATE KEY-----", ""].join("\n")
     app_store_connect_api_key(
       key_id: ENV.fetch("APP_STORE_CONNECT_KEY_IDENTIFIER"),
