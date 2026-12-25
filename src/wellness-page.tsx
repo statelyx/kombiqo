@@ -9,16 +9,18 @@ import { turkeyDate } from './day-planner';
 import { toggleValue } from './domain';
 import { Action, Chip, f as base } from './feature-ui';
 import { Item, itemOf } from './dishes';
+import { PageHead, Segments } from './page-ui';
 import { CATEGORIES, FoodIcon, MEAL_ICON, iconOf } from './food-catalog';
 import { FOODS } from './foods';
 import { estimate, fold, readMeal } from './meal-text';
 import { SafePage } from './safe-page';
 import { C, T, themed } from './theme';
-import { ACTIVITIES, DIETS, Entry, GOALS, Goal, PlannedMeal, SEXES, WATER_GLASSES, WORKOUTS, Wellness, amount, bmi, canSwap, currentWeight, dayLog, dayMenu, editDay, emptySlots, guided, habits, logWeight, milestones, parseNumber, swapMeal, targets, total, tr, validateWellness, weekFrom, weekProgress, weekday } from './wellness';
+import { ACTIVITIES, DIETS, Entry, GOALS, Goal, PlannedMeal, SEXES, WATER_GLASSES, WORKOUTS, Wellness, amount, bmi, canSwap, currentWeight, dayLog, dayMenu, editDay, emptySlots, guided, habits, logWeight, milestones, parseNumber, swapMeal, targets, total, tr, validateWellness, weekFrom, weekProgress, weekday, isEaten, toggleMeal } from './wellness';
 
 const f = themed(() => ({ ...base, title: { ...base.title, ...T.title(25) }, panel: { ...base.panel, padding: 20, gap: 12 }, input: { ...base.input, backgroundColor: C.bg, fontSize: 16, minHeight: 52 }, muted: { ...base.muted, fontSize: 13, lineHeight: 20 } }));
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-const VIEWS = ['Bugün', 'Program', 'Hedefim'] as const;
+export const VIEWS = ['Bugün', 'Menüm', 'Hedefim'] as const;
+export type WellnessView = typeof VIEWS[number];
 const SOURCES: [string, string][] = [
   ['Mifflin ve ark. 1990, dinlenme enerjisi formülü', 'https://pubmed.ncbi.nlm.nih.gov/2305711/'],
   ['Dünya Sağlık Örgütü, fiziksel aktivite önerileri', 'https://www.who.int/news-room/fact-sheets/detail/physical-activity'],
@@ -28,16 +30,15 @@ const shortDate = (date: string) => prettyDate(date).replace(/ \d{4}$/, '');
 const kcalText = (value: number) => Math.round(value).toLocaleString('tr-TR');
 
 type Confirm = { title: string; body: string; label: string; action: () => void };
-type Props = { value?: Wellness; age?: number; onChange: (change: (previous?: Wellness) => Wellness | undefined) => void; onConfirm: (confirm: Confirm) => void; onNotice: (text: string) => void; onSportOutfit: () => void };
+type Props = { view: WellnessView; onView: (view: WellnessView) => void; value?: Wellness; age?: number; onChange: (change: (previous?: Wellness) => Wellness | undefined) => void; onConfirm: (confirm: Confirm) => void; onNotice: (text: string) => void; sport?: React.ReactNode; onSportOutfit: () => void };
 
-export function WellnessPage({ value, age, onChange, onConfirm, onNotice, onSportOutfit }: Props) {
-  const [view, setView] = useState<typeof VIEWS[number]>('Bugün');
+export function WellnessPage({ view, onView, sport, value, age, onChange, onConfirm, onNotice, onSportOutfit }: Props) {
   const [editing, setEditing] = useState(false);
   const today = turkeyDate();
   const update = (change: (w: Wellness) => Wellness) => onChange(previous => previous && change(previous));
   const setup = editing && <Setup value={value} age={age} onClose={() => setEditing(false)} onSave={(next, kg) => { onChange(previous => { const w = { ...next, weights: previous?.weights ?? [], days: previous?.days ?? {} }; return previous && currentWeight(previous) === kg ? w : logWeight(w, today, kg); }); setEditing(false); }} />;
   if (!value) return <>
-    <Heading kicker="KENDİNE İYİ BAK." title="Dengeni bul." body="Üstündeki kadar, kendini nasıl hissettiğin de önemli." />
+    <Heading title="Dengeni bul" body="Üstündeki kadar, kendini nasıl hissettiğin de önemli." />
     <View style={[f.panel, { backgroundColor: C.warmPanel, borderRadius: T.r(25), marginTop: 22 }]}>
       <Text style={[f.title, T.title(30)]}>{'Boyun, kilon, hedefin.\nGerisini birlikte planlayalım.'}</Text>
       {([['flame-outline', 'Günlük kalori ihtiyacın'], ['restaurant-outline', 'Sana göre porsiyonlanmış haftalık menü'], ['flag-outline', 'İstediğin fiziğe adım adım bir yol']] as const).map(([icon, label]) => <View key={label} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Ionicons name={icon} size={20} color={C.coral} /><Text style={[f.text, { flex: 1 }]}>{label}</Text></View>)}
@@ -46,49 +47,48 @@ export function WellnessPage({ value, age, onChange, onConfirm, onNotice, onSpor
     </View>{setup}</>;
   const full = guided(value);
   return <>
-    <Heading kicker="KENDİNE İYİ BAK." title="Dengem." body={full ? `Hedefin: ${GOALS[value.goal].toLocaleLowerCase('tr')}${value.target ? ` · ${tr(value.target)} kg` : ''}` : 'Küçük alışkanlıklar, iyi günler.'} />
-    {full && <View style={[f.row, { marginTop: 18 }]}>{VIEWS.map(name => <Chip key={name} label={name} selected={view === name} onPress={() => setView(name)} />)}</View>}
+    <Heading title="Dengem" body={full ? `Hedefin: ${GOALS[value.goal].toLocaleLowerCase('tr')}${value.target ? ` · ${tr(value.target)} kg` : ''}` : 'Küçük alışkanlıklar, iyi günler.'} />
+    {full && <Segments options={VIEWS} value={view} onChange={onView} />}
     {!full && <View style={f.panel}><Text style={f.text}>{value.age < 18 ? '18 yaşından küçükler için kalori veya kilo hedefi hazırlamıyoruz. Beslenmenle ilgili soruların için bir doktora veya diyetisyene danış.' : 'Bu dönemde kalori ve kilo hedefini doktorun veya diyetisyeninle belirlemen gerekir. Burada günlük alışkanlıklarını takip edebilirsin.'}</Text><Action label="Bilgilerimi düzenle" onPress={() => setEditing(true)} /></View>}
-    {(!full || view === 'Bugün') && <Today w={value} date={today} full={full} update={update} onSportOutfit={onSportOutfit} />}
-    {full && view === 'Program' && <Program w={value} today={today} update={update} onNotice={onNotice} />}
+    {(!full || view === 'Bugün') && <Today w={value} date={today} full={full} update={update} sport={sport} onSportOutfit={onSportOutfit} />}
+    {full && view === 'Menüm' && <Program w={value} today={today} update={update} onNotice={onNotice} />}
     {full && view === 'Hedefim' && <GoalView w={value} today={today} update={update} onEdit={() => setEditing(true)} onNotice={onNotice} />}
     <View style={f.panel}><Text style={f.muted}>{full ? 'Hesaplar sağlıklı yetişkinler için yaklaşık değerlerdir ve tıbbi tavsiye değildir. ' : ''}Beslenmende büyük bir değişiklik yapmadan önce doktoruna veya bir diyetisyene danış.</Text>
       {full && <Text style={f.muted}>Tek tek besinlerin değerleri ABD Tarım Bakanlığı listesindendir. Türk yemekleri bu değerlerle, tipik bir tarifin malzemelerinden hesaplanır; ölçülmüş değer değil, tahmindir.</Text>}
       {full && SOURCES.map(([label, url]) => <Text key={url} accessibilityRole="link" onPress={() => { Linking.openURL(url).catch(() => onNotice('Sayfa açılamadı. İnternet bağlantını kontrol et.')); }} style={[f.muted, { color: C.green, textDecorationLine: 'underline', paddingVertical: 4 }]}>{label}</Text>)}
-      <Action label="Kilo ve beslenme kayıtlarımı sil" onPress={() => onConfirm({ title: 'Bu kayıtlar silinsin mi?', label: 'Kalıcı olarak sil', body: 'Boyun, kilo geçmişin, hedefin ve beslenme kayıtların silinecek. Gardırobun etkilenmez. Bu işlem geri alınamaz.', action: () => { onChange(() => undefined); setView('Bugün'); } })} /></View>
+      <Action label="Kilo ve beslenme kayıtlarımı sil" onPress={() => onConfirm({ title: 'Bu kayıtlar silinsin mi?', label: 'Kalıcı olarak sil', body: 'Boyun, kilo geçmişin, hedefin ve beslenme kayıtların silinecek. Gardırobun etkilenmez. Bu işlem geri alınamaz.', action: () => { onChange(() => undefined); onView('Bugün'); } })} /></View>
     {setup}
   </>;
 }
 
-function Heading({ kicker, title, body }: { kicker: string; title: string; body: string }) {
-  return <><Text style={{ color: C.green, fontSize: 11, letterSpacing: 1.7, fontWeight: '700', marginBottom: 9 }}>{kicker}</Text><Text accessibilityRole="header" style={{ ...T.title(32), color: C.ink, marginBottom: 8 }}>{title}</Text><Text style={{ color: C.muted, fontSize: 14, lineHeight: 22 }}>{body}</Text></>;
+function Heading({ title, body }: { title: string; body: string }) {
+  return <><PageHead title={title} /><Text style={{ color: C.muted, fontSize: 14, lineHeight: 22 }}>{body}</Text></>;
 }
 function Primary({ label, onPress }: { label: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ minHeight: 49, borderRadius: T.r(15), padding: 14, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .75 : 1 })}><Text style={{ color: C.white, fontSize: 14, fontWeight: '600' }}>{label}</Text></Pressable>;
 }
 function Bar({ label, value, goal }: { label: string; value: number; goal: number }) {
-  return <View accessible accessibilityLabel={`${label}: ${Math.round(value)} gram, hedef ${goal} gram`} style={{ flex: 1, gap: 6 }}><Text style={f.muted}>{label}</Text><View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 3, width: `${Math.min(100, value / goal * 100)}%`, backgroundColor: C.green }} /></View><Text style={[f.text, { fontSize: 12 }]}>{Math.round(value)} / {goal} g</Text></View>;
+  return <View accessible accessibilityLabel={`${label}: ${Math.round(value)} gram, hedef ${goal} gram`} style={{ gap: 5 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={f.muted}>{label}</Text><Text style={f.muted}>{Math.round(value)} / {goal} g</Text></View><View style={{ height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }}><View style={{ height: 5, borderRadius: 3, width: `${Math.min(100, value / goal * 100)}%`, backgroundColor: C.green }} /></View></View>;
 }
 function Ring({ eaten, goal }: { eaten: number; goal: number }) {
-  const size = 176, stroke = 12, radius = (size - stroke) / 2, length = 2 * Math.PI * radius, left = goal - eaten;
-  return <View accessible accessibilityLabel={`${kcalText(eaten)} kalori alındı, günlük hedef ${kcalText(goal)}`} style={{ width: size, height: size, alignSelf: 'center', alignItems: 'center', justifyContent: 'center' }}>
+  const size = 132, stroke = 10, radius = (size - stroke) / 2, length = 2 * Math.PI * radius, left = goal - eaten;
+  return <View accessible accessibilityLabel={`${kcalText(eaten)} kalori alındı, günlük hedef ${kcalText(goal)}`} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
     <Svg width={size} height={size} style={{ position: 'absolute' }}><Circle cx={size / 2} cy={size / 2} r={radius} stroke={C.line} strokeWidth={stroke} fill="none" />{eaten > 0 && <Circle cx={size / 2} cy={size / 2} r={radius} stroke={C.coral} strokeWidth={stroke} strokeLinecap="round" fill="none" strokeDasharray={`${length} ${length}`} strokeDashoffset={length * (1 - Math.min(1, eaten / goal))} transform={`rotate(-90 ${size / 2} ${size / 2})`} />}</Svg>
-    <Text style={{ ...T.title(38), color: C.ink }}>{kcalText(Math.abs(left))}</Text><Text style={f.muted}>{left >= 0 ? 'kcal kaldı' : 'kcal üzerinde'}</Text>
+    <Text style={{ ...T.title(29), color: C.ink }}>{kcalText(Math.abs(left))}</Text><Text style={f.muted}>{left >= 0 ? 'kcal kaldı' : 'kcal üzerinde'}</Text>
   </View>;
 }
 function Check({ title, detail, done, onPress }: { title: string; detail: string; done: boolean; onPress: () => void }) {
   return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={title} onPress={onPress} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44 }}><Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={25} color={done ? C.green : C.rail} /><View style={{ flex: 1 }}><Text style={[f.text, { fontWeight: '600' }]}>{title}</Text><Text style={f.muted}>{detail}</Text></View></Pressable>;
 }
 
-function Today({ w, date, full, update, onSportOutfit }: { w: Wellness; date: string; full: boolean; update: (change: (w: Wellness) => Wellness) => void; onSportOutfit: () => void }) {
+function Today({ w, date, full, update, sport, onSportOutfit }: { sport?: React.ReactNode; w: Wellness; date: string; full: boolean; update: (change: (w: Wellness) => Wellness) => void; onSportOutfit: () => void }) {
   const [adding, setAdding] = useState(false);
   const day = dayLog(w, date), eaten = total(day.entries), spread = day.entries.reduce((sum, entry) => sum + (entry.spread ?? 0), 0), goal = full ? targets(w) : undefined;
   const setWater = (water: number) => update(v => editDay(v, date, d => ({ ...d, water })));
   return <>
     {goal && <View style={f.panel}>
-      <Ring eaten={eaten.kcal} goal={goal.kcal} />
-      <Text style={[f.muted, { textAlign: 'center' }]}>Hedef {kcalText(goal.kcal)} kcal · alınan {spread ? 'yaklaşık ' : ''}{kcalText(eaten.kcal)}{spread ? ` (±${kcalText(Math.round(spread / 10) * 10)})` : ''}</Text>
-      <View style={{ flexDirection: 'row', gap: 14 }}><Bar label="Protein" value={eaten.protein} goal={goal.protein} /><Bar label="Karbonhidrat" value={eaten.carbs} goal={goal.carbs} /><Bar label="Yağ" value={eaten.fat} goal={goal.fat} /></View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}><Ring eaten={eaten.kcal} goal={goal.kcal} /><View style={{ flex: 1, gap: 12 }}><Bar label="Protein" value={eaten.protein} goal={goal.protein} /><Bar label="Karbonhidrat" value={eaten.carbs} goal={goal.carbs} /><Bar label="Yağ" value={eaten.fat} goal={goal.fat} /></View></View>
+      <Text style={f.muted}>Hedef {kcalText(goal.kcal)} kcal · alınan {spread ? 'yaklaşık ' : ''}{kcalText(eaten.kcal)}{spread ? ` (±${kcalText(Math.round(spread / 10) * 10)})` : ''}</Text>
       <Primary label="Yediğimi ekle" onPress={() => setAdding(true)} />
       {day.entries.map(entry => <View key={entry.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, borderColor: C.line, paddingTop: 8 }}><Tile icon={entry.meal ? MEAL_ICON[entry.meal] : iconOf(readMeal(entry.name).found[0]?.item.id)} /><Text style={[f.text, { flex: 1 }]}>{entry.name}</Text><Text style={f.muted}>{entry.spread ? '~' : ''}{kcalText(entry.kcal)} kcal</Text><Pressable accessibilityRole="button" accessibilityLabel={`${entry.name} kaydını sil`} onPress={() => update(v => editDay(v, date, d => ({ ...d, entries: d.entries.filter(item => item.id !== entry.id) })))} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close" size={18} color={C.muted} /></Pressable></View>)}
     </View>}
@@ -97,7 +97,8 @@ function Today({ w, date, full, update, onSportOutfit }: { w: Wellness; date: st
     <View style={f.panel}><Text style={f.title}>Bugünün adımları</Text>
       {habits(w, date).map(habit => <Check key={habit.id} title={habit.title} detail={habit.detail} done={day.habits.includes(habit.id)} onPress={() => update(v => editDay(v, date, d => ({ ...d, habits: toggleValue(d.habits, habit.id) })))} />)}
       <Text style={f.muted}>Son 7 günde {weekProgress(w, date)} adım tamamladın.</Text>
-      {full && !WORKOUTS[w.goal][weekday(date)].rest && <Action label="Spor kombinimi seç" onPress={onSportOutfit} />}</View>
+    </View>
+    {full && !WORKOUTS[w.goal][weekday(date)].rest && <Pressable accessibilityRole="button" accessibilityLabel="Spor kombinimi göster" onPress={onSportOutfit} style={[f.panel, { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }]}>{sport && <View pointerEvents="none" style={{ width: 132 }}>{sport}</View>}<View style={{ flex: 1, gap: 4 }}><Text style={f.muted}>Bugün hareket günü</Text><Text style={[f.title, T.title(20)]}>{WORKOUTS[w.goal][weekday(date)].title}</Text><Text style={{ color: C.coral, fontSize: 14, fontWeight: '600' }}>Spor kombinimi göster</Text></View></Pressable>}
     {adding && <AddFood avoid={w.avoid} onClose={() => setAdding(false)} onAdd={entries => { update(v => editDay(v, date, d => ({ ...d, entries: [...d.entries, ...entries] }))); setAdding(false); }} />}
   </>;
 }
@@ -207,9 +208,8 @@ function Program({ w, today, update, onNotice }: { w: Wellness; today: string; u
   const [date, setDate] = useState(today);
   const menu = dayMenu(w, date), sum = total(menu.map(entry => entry.nutrition)), goal = targets(w), eaten = dayLog(w, date).entries, missing = emptySlots(w);
   function toggle(planned: PlannedMeal) {
-    const { meal } = planned, done = eaten.some(entry => entry.meal === meal.slot);
-    update(v => editDay(v, date, d => ({ ...d, entries: done ? d.entries.filter(entry => entry.meal !== meal.slot) : [...d.entries, { ...planned.nutrition, id: entryId(), name: meal.name, meal: meal.slot }], meals: Object.fromEntries(menu.map(item => [item.meal.slot, item.meal.id])) })));
-    if (!done) onNotice('Öğünün bugüne eklendi.');
+    if (!isEaten(w, date, planned.meal.slot)) onNotice('Öğünün bugüne eklendi.');
+    update(v => toggleMeal(v, date, planned));
   }
   return <>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 16 }}>{weekFrom(today).map((entry, index) => <Chip key={entry} label={index ? `${DAYS[weekday(entry)]} ${Number(entry.slice(8))}` : 'Bugün'} selected={date === entry} onPress={() => setDate(entry)} />)}</ScrollView>

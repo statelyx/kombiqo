@@ -38,7 +38,7 @@ export function TodayPage({ data, daily, weather, look, start, ...on }: Props) {
           : data.weatherCity === undefined ? <><Ionicons name="partly-sunny-outline" size={22} color={C.coral} /><Text style={s.link}>Şehrini seç</Text></> : data.weatherCity ? <Text style={s.muted}>{data.weatherCity}</Text> : null}
       </Pressable>
     </PageHead>
-    {start ?? (outfit ? <View style={{ marginTop: 16 }}>
+    {start ? <View style={{ marginTop: 16 }}>{start}</View> : (outfit ? <View style={{ marginTop: 16 }}>
       <OutfitRack parts={daily.items} height={300} onSelect={on.onGarment} />
       {!worn && <Text style={[s.muted, { marginTop: 10 }]}>{advice(look) || 'Bir parçaya dokun, sayfası açılsın.'}</Text>}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { AppData, Outfit } from './domain';
+import { AppData } from './domain';
 import { plansOn, turkeyDate } from './day-planner';
 import { weekFrom } from './wellness';
 import { BottomSheet, Big, s } from './page-ui';
@@ -13,13 +13,13 @@ export const dayLabel = (date: string, today = turkeyDate()) => date === today ?
 
 /** The next seven days in a row. A dot marks the days that already hold a plan. */
 export function WeekStrip({ data, value, onChange }: { data: AppData; value?: string; onChange: (date: string) => void }) {
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, flexGrow: 1 }}>{weekFrom(turkeyDate()).map(date => { const on = value === date, busy = plansOn(data, date).length > 0; return <Pressable key={date} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${dayLabel(date)}${busy ? ', planın var' : ''}`} onPress={() => onChange(date)} style={{ flex: 1, minWidth: 43, alignItems: 'center', paddingVertical: 9, borderRadius: T.r(14), backgroundColor: on ? C.ink : C.panel }}>
+  return <View style={{ flexDirection: 'row', gap: 6 }}>{weekFrom(turkeyDate()).map(date => { const on = value === date, busy = plansOn(data, date).length > 0; return <Pressable key={date} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${dayLabel(date)}${busy ? ', planın var' : ''}`} onPress={() => onChange(date)} style={{ flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: T.r(14), backgroundColor: on ? C.ink : C.panel }}>
     <Text style={{ fontSize: 12, color: on ? C.white : C.muted }}>{dayName(date)}</Text><Text style={{ ...T.title(19), color: on ? C.white : C.ink }}>{Number(date.slice(8))}</Text><View style={{ width: 5, height: 5, borderRadius: 3, marginTop: 3, backgroundColor: busy ? on ? C.white : C.coral : 'transparent' }} />
-  </Pressable>; })}</ScrollView>;
+  </Pressable>; })}</View>;
 }
 
 /** Puts an outfit on one of the next seven days, on its own or into a plan of that day. */
-export function PlaceSheet({ data, onClose, onPlace }: { data: AppData; outfit: Outfit; onClose: () => void; onPlace: (date: string, planId?: string) => void }) {
+export function PlaceSheet({ data, onClose, onPlace }: { data: AppData; onClose: () => void; onPlace: (date: string, planId?: string) => void }) {
   const [date, setDate] = useState(turkeyDate()), [planId, setPlanId] = useState<string>();
   const plans = plansOn(data, date).filter(plan => plan.id !== `gun-${date}`);
   return <BottomSheet title="Hangi güne?" onClose={onClose}>

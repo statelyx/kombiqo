@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState, Modal, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AccessibilityInfo, AppState, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { GLView, ExpoWebGLRenderingContext } from 'expo-gl';
 import type { Garment } from './domain';
 import { GarmentArt } from './garment-art';
 import { StageBackdrop } from './stage-backdrop';
 import { StageEngine } from './stage-engine';
-import { C, T, Theme } from './theme';
+import { T, Theme } from './theme';
 
 type Mode = 'rack' | 'solo';
 // Owns the drawing loop: it runs only while something moves, so a still wardrobe costs no battery.
@@ -52,7 +51,7 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
   return { engine, index, failed, create, wake, go };
 }
 
-function Arrow({ icon, label, disabled, color, onPress }: { icon: 'chevron-back' | 'chevron-forward' | 'sync-outline' | 'close'; label: string; disabled?: boolean; color: string; onPress: () => void }) {
+function Arrow({ icon, label, disabled, color, onPress }: { icon: 'chevron-back' | 'chevron-forward' | 'sync-outline'; label: string; disabled?: boolean; color: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: color, alignItems: 'center', justifyContent: 'center', opacity: disabled ? .25 : pressed ? .5 : 1 })}><Ionicons name={icon} size={20} color={color} /></Pressable>;
 }
 
@@ -102,15 +101,17 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail }: { items:
 
 const between = (touches: { pageX: number; pageY: number }[]) => Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
 // One piece, large. Pull the fabric, turn it from the empty area below, pinch to look closer.
-export function GarmentStage({ item, items, stage, onClose, onEdit, onCombine }: { item: Garment; items: Garment[]; stage: Theme['stage']; onClose: () => void; onEdit: (item: Garment) => void; onCombine: (item: Garment) => void }) {
+export function GarmentStage({ item, items, stage, height, onShow, onHold }: { item: Garment; items: Garment[]; stage: Theme['stage']; height: number; onShow: (item: Garment) => void; onHold: (holding: boolean) => void }) {
   const { engine, index, failed, create, wake, go } = useStage('solo', items, stage, false, Math.max(0, items.findIndex(entry => entry.id === item.id)));
-  const insets = useSafeAreaInsets();
   const [area, setArea] = useState({ width: 0, height: 0 });
   const live = useRef(area); live.current = area;
+  // The page around the stage must not scroll while a finger is on the fabric.
+  const holding = useRef(onHold); holding.current = onHold;
   const held = useRef<{ u: number; v: number } | undefined>(undefined), base = useRef({ spin: 0, zoom: 1, pinch: 0 });
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: event => {
+      holding.current(true);
       const e = engine.current; if (!e) return;
       const { locationX: x, locationY: y } = event.nativeEvent;
       held.current = e.pick(x / live.current.width * 2 - 1, 1 - y / live.current.height * 2);
@@ -130,35 +131,24 @@ export function GarmentStage({ item, items, stage, onClose, onEdit, onCombine }:
       wake();
     },
     onPanResponderRelease: (_, g) => {
+      holding.current(false);
       const e = engine.current; if (!e) return;
       // Settle on the front or the back, whichever the turn was heading to.
       if (!held.current && !base.current.pinch) e.spinGoal = Math.round((e.spinGoal + g.vx * .9) / Math.PI) * Math.PI;
       e.grab = undefined; held.current = undefined; wake();
     },
-    onPanResponderTerminate: () => { const e = engine.current; if (e) { e.grab = undefined; e.spinGoal = Math.round(e.spinGoal / Math.PI) * Math.PI; wake(); } },
+    onPanResponderTerminate: () => { holding.current(false); const e = engine.current; if (e) { e.grab = undefined; e.spinGoal = Math.round(e.spinGoal / Math.PI) * Math.PI; wake(); } },
   }), []);
   const [plain, setPlain] = useState<number>();
   const at = failed ? plain ?? index : index, current = items[at] ?? item;
   function show(next: number) { const e = engine.current; if (failed) setPlain(next); if (e) { e.zoom = 1; e.spinGoal = Math.round(e.spinGoal / Math.PI / 2) * Math.PI * 2; } go(next); }
-  return <Modal visible animationType="fade" onRequestClose={onClose}><View style={{ flex: 1, backgroundColor: stage.wall }} onLayout={event => setArea(event.nativeEvent.layout)}>
-    <StageBackdrop stage={stage} width={area.width} height={area.height} horizon={.68} />
-    {failed && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', paddingBottom: 170 }]}><GarmentArt item={current} size={230} hanger /></View>}
+  useEffect(() => { if (current.id !== item.id) onShow(current); }, [current.id]);
+  return <View style={{ height, borderRadius: T.r(26), overflow: 'hidden', backgroundColor: stage.wall }} onLayout={event => setArea(event.nativeEvent.layout)}>
+    <StageBackdrop stage={stage} width={area.width} height={area.height} />
+    {failed && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><GarmentArt item={current} size={height * .72} hanger /></View>}
     {area.width > 0 && !failed && <GLView style={StyleSheet.absoluteFill} onContextCreate={create} />}
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityLabel={`${current.name}, ${current.colorName}, ${current.fit} kesim`} />
-    <View pointerEvents="box-none" style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom, justifyContent: 'space-between', width: '100%', maxWidth: 760, alignSelf: 'center' }}>
-      <View pointerEvents="box-none" style={{ flexDirection: 'row', justifyContent: 'space-between', padding: 18 }}>
-        <Arrow icon="close" label="Kapat" color={stage.ink} onPress={onClose} />
-        <Arrow icon="sync-outline" label="Ön ve arka yüzü çevir" color={stage.ink} onPress={() => { if (engine.current) { engine.current.spinGoal += Math.PI; wake(); } }} />
-      </View>
-      <View pointerEvents="box-none" style={{ padding: 18, gap: 14 }}>
-        <View pointerEvents="none" style={{ alignItems: 'center' }}><Text style={{ ...T.title(26), color: stage.ink, textAlign: 'center' }}>{current.name}</Text><Text style={{ color: stage.ink, fontSize: 13, lineHeight: 20, textAlign: 'center' }}>{[current.brand, current.colorName, `${current.fit} kesim`, current.similar ? 'Benzer görsel' : '', current.wearCount ? `${current.wearCount} kez giydin` : ''].filter(Boolean).join(' · ')}</Text></View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Arrow icon="chevron-back" label="Önceki parça" color={stage.ink} disabled={at <= 0} onPress={() => show(at - 1)} />
-          <Pressable accessibilityRole="button" onPress={() => onCombine(current)} style={({ pressed }) => ({ flex: 1, minHeight: 50, borderRadius: T.r(25), backgroundColor: stage.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, opacity: pressed ? .8 : 1 })}><Text style={{ color: stage.wall, fontSize: 14, fontWeight: '700' }}>Bununla kombin yap</Text></Pressable>
-          <Arrow icon="chevron-forward" label="Sonraki parça" color={stage.ink} disabled={at >= items.length - 1} onPress={() => show(at + 1)} />
-        </View>
-        <Pressable accessibilityRole="button" onPress={() => onEdit(current)} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: stage.ink, fontSize: 13, fontWeight: '600' }}>Bilgilerini düzenle</Text></Pressable>
-      </View>
-    </View>
-  </View></Modal>;
+    {!failed && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="sync-outline" label="Ön ve arka yüzü çevir" color={stage.ink} onPress={() => { if (engine.current) { engine.current.spinGoal += Math.PI; wake(); } }} /></View>}
+    {items.length > 1 && <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: 14, bottom: 14, flexDirection: 'row', justifyContent: 'space-between' }}><Arrow icon="chevron-back" label="Önceki parça" color={stage.ink} disabled={at <= 0} onPress={() => show(at - 1)} /><Arrow icon="chevron-forward" label="Sonraki parça" color={stage.ink} disabled={at >= items.length - 1} onPress={() => show(at + 1)} /></View>}
+  </View>;
 }

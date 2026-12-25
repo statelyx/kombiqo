@@ -2,38 +2,34 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { AppData, Outfit } from './domain';
 import { addLook, garmentOf, Look, looksFor, missingPieces, outfitOf, Season, SEASONS, seasonOf, Wardrobe, WARDROBES, wardrobeOf } from './capsules';
-import { Action, Chip, f } from './feature-ui';
-import { GarmentArt } from './garment-art';
-import { C, T } from './theme';
+import { Chip } from './feature-ui';
+import { OutfitRack } from './outfit-rack';
+import { Big, s } from './page-ui';
 import { STARTERS } from './starters';
+import { C, T } from './theme';
 
 const pictured = (art: string) => art in STARTERS;
+const ready = (wardrobe: Wardrobe) => SEASONS.filter(season => looksFor(wardrobe, season, pictured).length);
+type Props = { data: AppData; onChange: React.Dispatch<React.SetStateAction<AppData>>; onOpen: (outfit: Outfit) => void; onPlace: (outfit: Outfit) => void };
 /** Season capsules. Nothing enters the wardrobe until the person adds a look. */
-export function CapsulePage({ data, onChange, onOpen }: { data: AppData; onChange: React.Dispatch<React.SetStateAction<AppData>>; onOpen: (outfit: Outfit) => void }) {
+export function CapsulePage({ data, onChange, onOpen, onPlace }: Props) {
   const [wardrobe, setWardrobe] = useState<Wardrobe>(() => wardrobeOf(data)), [season, setSeason] = useState<Season>(() => seasonOf(new Date()));
-  const looks = looksFor(wardrobe, season, pictured);
-  return <View style={f.panel}>
-    <Text style={f.title}>Mevsim kapsülleri</Text><Text style={f.muted}>Birbirine uyan parçalardan hazır kombinler. Görseller yapay zekâ ile hazırlandı, satılan bir ürünü göstermez.</Text>
-    <View style={f.row}>{WARDROBES.map(value => <Chip key={value} label={value} selected={wardrobe === value} onPress={() => setWardrobe(value)} />)}</View>
-    <View style={f.row}>{SEASONS.map(value => <Chip key={value} label={value} selected={season === value} onPress={() => setSeason(value)} />)}</View>
-    {!looks.length && <Text style={f.text}>Bu mevsimin kombinleri hazırlanıyor.</Text>}
-    {looks.map(entry => <LookCard key={entry.id} entry={entry} missing={missingPieces(data, entry).length} onAdd={() => onChange(previous => addLook(previous, entry))} onOpen={() => onOpen(outfitOf(entry))} />)}
-  </View>;
+  // Only seasons with finished pictures are offered; the current one first, else the next to come.
+  const seasons = ready(wardrobe), from = SEASONS.indexOf(season), shown = SEASONS.map((_, step) => SEASONS[(from + step) % SEASONS.length]).find(value => seasons.includes(value)) ?? season;
+  const looks = looksFor(wardrobe, shown, pictured);
+  return <>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{seasons.map(value => <Chip key={value} label={value} selected={shown === value} onPress={() => setSeason(value)} />)}</View>
+    <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{WARDROBES.filter(value => ready(value).length).map(value => <Chip key={value} label={value} selected={wardrobe === value} onPress={() => setWardrobe(value)} />)}</View>
+    {looks.map(entry => <LookCard key={entry.id} entry={entry} missing={missingPieces(data, entry)} onAdd={() => onChange(previous => addLook(previous, entry))} onOpen={() => onOpen(outfitOf(entry))} onPlace={() => onPlace(outfitOf(entry))} />)}
+    {looks.length > 0 && <Text style={[s.muted, { marginTop: 18 }]}>Görseller yapay zekâ ile hazırlandı, satılan bir ürünü göstermez.</Text>}
+  </>;
 }
-/** Clothes hang side by side and the shoes stand below, like a shop window. */
-function Board({ entry }: { entry: Look }) {
-  const [width, setWidth] = useState(300);
-  const parts = entry.pieces.map(garmentOf), shoes = parts.filter(part => part.category === 'Ayakkabılar'), clothes = parts.filter(part => part.category !== 'Ayakkabılar');
-  const size = width * (clothes.length > 2 ? .31 : .4), shoe = width * .32;
-  return <View accessible accessibilityLabel={parts.map(part => part.name).join(', ')} onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ marginVertical: 12, paddingTop: 16, borderRadius: T.r(20), backgroundColor: C.tile, overflow: 'hidden', alignItems: 'center' }}>
-    <View style={{ flexDirection: 'row', justifyContent: 'center', gap: width * .015 }}>{clothes.map(part => <GarmentArt key={part.id} item={part} size={size} />)}</View>
-    {shoes.map(part => <View key={part.id} style={{ marginTop: -shoe * .12, marginBottom: -shoe * .1 }}><GarmentArt item={part} size={shoe} /></View>)}
-  </View>;
-}
-function LookCard({ entry, missing, onAdd, onOpen }: { entry: Look; missing: number; onAdd: () => void; onOpen: () => void }) {
-  return <View style={{ marginTop: 10 }}>
-    <Text accessibilityRole="header" style={[f.text, { fontWeight: '600' }]}>{entry.title}</Text><Text style={f.muted}>{entry.note}</Text>
-    <Board entry={entry} /><Text style={[f.muted, { marginBottom: 12 }]}>{entry.pieces.map(art => garmentOf(art).name).join(' · ')}</Text>
-    {missing ? <Action label={missing === entry.pieces.length ? 'Bu parçaları dolabıma ekle' : `Eksik ${missing} parçayı dolabıma ekle`} onPress={onAdd} /> : <><Text accessibilityLiveRegion="polite" style={f.muted}>Parçaların hepsi dolabında.</Text><Action label="Kombini aç" onPress={onOpen} /></>}
+function LookCard({ entry, missing, onAdd, onOpen, onPlace }: { entry: Look; missing: string[]; onAdd: () => void; onOpen: () => void; onPlace: () => void }) {
+  const total = entry.pieces.length, names = missing.map(art => garmentOf(art).name).join(', ');
+  return <View style={[s.panel, { marginTop: 14, padding: 12 }]}>
+    <OutfitRack parts={entry.pieces.map(garmentOf)} height={260} />
+    <View style={{ paddingHorizontal: 6, paddingTop: 14, gap: 4 }}><Text accessibilityRole="header" style={[T.title(22), { color: C.ink }]}>{entry.title}</Text><Text style={s.muted}>{entry.note}</Text>
+      <Text accessibilityLiveRegion="polite" style={[s.muted, { color: C.green }]}>{!missing.length ? 'Parçaların hepsi dolabında.' : missing.length === total ? `${total} parça` : `${total} parçadan ${total - missing.length} tanesi sende var. Eksik: ${names}`}</Text>
+      <View style={{ flexDirection: 'row', gap: 9, marginTop: 10 }}>{missing.length ? <Big flex={1} label={missing.length === total ? 'Dolabıma ekle' : 'Eksiği ekle'} icon="add" onPress={onAdd} /> : <><Big flex={1} label="Güne koy" icon="calendar-outline" onPress={onPlace} /><Big flex={1} secondary label="Düzenle" onPress={onOpen} /></>}</View></View>
   </View>;
 }

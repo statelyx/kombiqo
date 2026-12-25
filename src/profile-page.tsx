@@ -2,40 +2,32 @@ import React from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CITIES } from './day-planner';
-import { AppData, Fit, Garment, OCCASIONS, Occasion, Outfit, Profile, STYLES, Style, styleAffinity } from './domain';
+import { AppData, Fit, OCCASIONS, Occasion, Profile, STYLES, Style, styleAffinity } from './domain';
 import { BRANDS, SelectList } from './profile';
 import { StylePicker } from './style-picker';
 import { C, T, Theme, themed } from './theme';
-import { WardrobeHub } from './wardrobe-hub';
 import { COLLECTIONS } from './welcome';
-import { GOALS, currentWeight, guided, targets, tr } from './wellness';
+import type { SettingsSection } from './settings';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const NO_CITY = 'Havayı kullanma';
-type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onAgain: () => void; onWellness: () => void; onSettings: () => void; onSaved: () => void; onSelect: (item: Garment) => void; onOpen: (outfit: Outfit) => void; onResetLearned: () => void };
+type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onAgain: () => void; onSettings: (section: SettingsSection) => void; onNumber: (what: 'pieces' | 'saved' | 'worn') => void; onResetLearned: () => void };
 
-// Who the person is, how the app should look, what suggestions listen to, then tools and settings.
-export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onWellness, onSettings, onSaved, onSelect, onOpen, onResetLearned }: Props) {
-  const { profile, preferences, wellness } = data, name = profile?.name, worn = data.items.reduce((sum, item) => sum + (item.wearCount ?? 0), 0);
+// Who the person is, how the app should look, what suggestions listen to, then settings. The tools live where they are used.
+export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings, onNumber, onResetLearned }: Props) {
+  const { profile, preferences } = data, name = profile?.name, worn = data.items.reduce((sum, item) => sum + (item.wearCount ?? 0), 0);
   const learned = Object.entries(styleAffinity(data.feedback)).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([style]) => style).join(', ');
   const change = (values: Partial<Profile>) => onChange(previous => ({ ...previous, profile: { name: '', gender: 'Belirtmek istemiyorum', brands: [], ...previous.profile, ...values } }));
   const prefer = (values: Partial<AppData['preferences']>) => onChange(previous => ({ ...previous, preferences: { ...previous.preferences, ...values } }));
-  const kg = wellness && currentWeight(wellness), plan = wellness && guided(wellness);
   return <>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
       <View style={[s.face, { backgroundColor: stage.wall }]}>{name ? <Text style={[T.title(30), { color: stage.ink }]}>{name.charAt(0).toLocaleUpperCase('tr')}</Text> : <Ionicons name="person-outline" size={28} color={stage.ink} />}</View>
       <View style={{ flex: 1 }}><Text accessibilityRole="header" numberOfLines={2} style={[s.title, T.title(30)]}>{name || 'Profilin'}</Text><Text style={s.muted}>{[data.design ?? 'Tarzını henüz seçmedin', data.weatherCity].filter(Boolean).join(' · ')}</Text></View>
       <Pressable accessibilityRole="button" accessibilityLabel="Kişisel bilgilerimi düzenle" onPress={onEdit} hitSlop={4} style={s.round}><Ionicons name="pencil-outline" size={18} color={C.ink} /></Pressable>
     </View>
-    <View style={s.numbers}>{([[data.items.length, 'parça'], [data.saved.length, 'kayıtlı kombin'], [worn, 'kez giyildi']] as const).map(([value, label], i) => <Pressable key={label} disabled={i !== 1} accessibilityRole={i === 1 ? 'button' : undefined} accessibilityLabel={`${value} ${label}`} onPress={onSaved} style={[s.number, i > 0 && { borderLeftWidth: 1, borderColor: C.line }]}><Text style={[T.title(26), { color: C.ink }]}>{value}</Text><Text style={s.muted}>{label}</Text></Pressable>)}</View>
+    <View style={s.numbers}>{([[data.items.length, 'parça', 'pieces'], [data.saved.length, 'kayıtlı kombin', 'saved'], [worn, 'kez giyildi', 'worn']] as const).map(([value, label, what], i) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={`${value} ${label}`} onPress={() => onNumber(what)} style={[s.number, i > 0 && { borderLeftWidth: 1, borderColor: C.line }]}><Text style={[T.title(26), { color: C.ink }]}>{value}</Text><Text style={s.muted}>{label}</Text></Pressable>)}</View>
 
     <Section title="Genelde nasıl giyinirsin?" note="Seçtiğin tarz renkleri, yazıları ve askını değiştirir."><StylePicker value={data.design} onChange={design => onChange(previous => ({ ...previous, design }))} /></Section>
-
-    <Section title="Dengen"><Pressable accessibilityRole="button" onPress={onWellness} style={({ pressed }) => [s.card, { flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? .75 : 1 }]}>
-      <Ionicons name="nutrition-outline" size={24} color={C.coral} />
-      <View style={{ flex: 1 }}><Text style={s.strong}>{!wellness ? 'Beslenme planını oluştur' : plan ? `Günde ${targets(wellness).kcal.toLocaleString('tr-TR')} kcal` : 'Günlük alışkanlıkların'}</Text><Text style={s.muted}>{!wellness ? 'Boyun, kilon ve hedefinle başla. İsteğe bağlı.' : plan ? `${GOALS[wellness.goal]} · ${tr(kg!)} kg${wellness.target ? `, hedef ${tr(wellness.target)} kg` : ''}` : 'Su, uyku ve hareket takibin'}</Text></View>
-      <Ionicons name="chevron-forward" size={18} color={C.muted} />
-    </Pressable></Section>
 
     <Section title="Önerilerim neye göre?" note="Kombinlerin bu seçimlere göre sıralanır."><View style={s.list}>
       <SelectList row label="Yakın olduğum tarzlar" options={STYLES} values={preferences.styles} multiple least={1} onChange={styles => prefer({ styles: styles as Style[] })} />
@@ -50,13 +42,13 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onWellness
       {!!data.feedback?.length && <Text style={[s.muted, { marginTop: 12 }]}>{data.feedback.length} kombin değerlendirdin.{learned ? ` En çok beğendiğin: ${learned}.` : ''}</Text>}
     </Section>
 
-    <WardrobeHub data={data} onChange={onChange} onSelect={onSelect} onOpen={onOpen} />
-
-    <Section title="Bilgilerim ve ayarlar"><View style={s.list}>
+    <Section title="Ayarlar"><View style={s.list}>
       <Row icon="person-outline" label="Kişisel bilgilerim" onPress={onEdit} />
-      <Row icon="refresh-outline" label="Tanışma sorularını yeniden yanıtla" onPress={onAgain} />
-      {!!data.feedback?.length && <Row icon="heart-dislike-outline" label="Öğrenilen beğenileri sıfırla" onPress={onResetLearned} />}
-      <Row icon="settings-outline" label="Hatırlatma, yedek ve gizlilik" onPress={onSettings} last />
+      <Row icon="notifications-outline" label="Hatırlatma ve widget" onPress={() => onSettings('reminder')} />
+      <Row icon="cloud-outline" label="Çevrimiçi özellikler ve gizlilik" onPress={() => onSettings('privacy')} />
+      <Row icon="archive-outline" label="Yedek ve verilerim" onPress={() => onSettings('data')} />
+      <Row icon="refresh-outline" label="Tanışma sorularını yeniden yanıtla" onPress={onAgain} last={!data.feedback?.length} />
+      {!!data.feedback?.length && <Row icon="heart-dislike-outline" label="Öğrenilen beğenileri sıfırla" onPress={onResetLearned} last />}
     </View><Text style={[s.muted, { marginTop: 12 }]}>Üyelik yok. Bilgilerin telefonunda saklanır; telefon değiştirmeden önce yedek al.</Text></Section>
   </>;
 }

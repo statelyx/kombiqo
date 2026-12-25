@@ -23,7 +23,7 @@ export function StatsView({ items, onSelect }: { items: Garment[]; onSelect: (it
   if (!stats.total) return <View style={f.panel}><Text style={f.muted}>Kendi kıyafetlerini ekleyince burada özetini göreceksin. Örnek parçalar sayılmaz.</Text></View>;
   return <View style={f.panel}>
     <View style={{ flexDirection: 'row', gap: 12 }}><Figure value={String(stats.total)} label="parça" /><Figure value={`%${Math.round(stats.worn / stats.total * 100)}`} label="giyildi" /><Figure value={String(stats.unworn.length)} label="hiç giyilmedi" /></View>
-    <Text style={f.muted}>Giyim sayısı, kombin panosunda bugün giydiğini işaretledikçe artar.</Text>
+    <Text style={f.muted}>Giyim sayısı, Bugün sayfasında “Bugün giydim” dedikçe artar.</Text>
     {stats.mostWorn.length > 0 && <Bars title="En çok giydiklerin" unit="kez" rows={stats.mostWorn.map(item => ({ label: item.name, count: item.wearCount! }))} />}
     <Bars title="Renkler" unit="parça" rows={stats.colors} />
     <Bars title="Kategoriler" unit="parça" rows={stats.categories} />
