@@ -21,7 +21,7 @@ export function StylePicker({ value, onChange }: { value?: Style; onChange: (sty
         <View style={{ height: 206, borderRadius: 54, overflow: 'hidden', backgroundColor: stage.wall }}>
           <View style={{ height: 122, alignItems: 'center', justifyContent: 'center' }}><GarmentArt item={{ ...SAMPLE_ITEM, ...sample }} size={92} /></View>
           <View style={{ flex: 1, backgroundColor: theme.colors.bg, alignItems: 'center', paddingTop: 11, paddingHorizontal: 6 }}>
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.7} style={{ fontFamily: type.display, fontSize: Math.round(16 * type.size), color: theme.colors.ink }}>{style ?? 'Kombiqo'}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.75} adjustsFontSizeToFit minimumFontScale={.7} style={{ fontFamily: type.display, fontSize: Math.round(16 * type.size), color: theme.colors.ink }}>{style ?? 'Kombiqo'}</Text>
             <View style={{ flexDirection: 'row', gap: 4, marginTop: 9 }}>{[theme.colors.ink, theme.colors.coral, theme.colors.green].map((color, i) => <View key={i} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: color }} />)}</View>
             {selected && <Ionicons name="checkmark-circle" size={18} color={theme.colors.ink} style={{ marginTop: 6 }} />}
           </View>

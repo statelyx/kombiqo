@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { CITIES } from './day-planner';
 import { AppData, Fit, OCCASIONS, Occasion, Profile, STYLES, Style, styleAffinity } from './domain';
 import { BRANDS, SelectList } from './profile';
+import { DirectionsLine } from './directions';
 import { StylePicker } from './style-picker';
 import { C, T, Theme, themed } from './theme';
 import { COLLECTIONS } from './welcome';
@@ -27,7 +28,7 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings
     </View>
     <View style={s.numbers}>{([[data.items.length, 'parça', 'pieces'], [data.saved.length, 'kayıtlı kombin', 'saved'], [worn, 'kez giyildi', 'worn']] as const).map(([value, label, what], i) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={`${value} ${label}`} onPress={() => onNumber(what)} style={[s.number, i > 0 && { borderLeftWidth: 1, borderColor: C.line }]}><Text style={[T.title(26), { color: C.ink }]}>{value}</Text><Text style={s.muted}>{label}</Text></Pressable>)}</View>
 
-    <Section title="Genelde nasıl giyinirsin?" note="Seçtiğin tarz renkleri, yazıları ve askını değiştirir."><StylePicker value={data.design} onChange={design => onChange(previous => ({ ...previous, design }))} /></Section>
+    <Section title="Genelde nasıl giyinirsin?" note="Seçtiğin tarz renkleri, yazıları ve askını değiştirir."><StylePicker value={data.design} onChange={design => onChange(previous => ({ ...previous, design }))} /><View style={{ marginTop: 14 }}><DirectionsLine value={preferences.directions ?? []} collections={profile?.collections} onChange={directions => prefer({ directions })} /></View></Section>
 
     <Section title="Önerilerim neye göre?" note="Kombinlerin bu seçimlere göre sıralanır."><View style={s.list}>
       <SelectList row label="Yakın olduğum tarzlar" options={STYLES} values={preferences.styles} multiple least={1} onChange={styles => prefer({ styles: styles as Style[] })} />

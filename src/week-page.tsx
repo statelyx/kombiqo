@@ -1,26 +1,27 @@
-import React, { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Switch, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { choicesFor } from './choices';
 import { DailyOutfit, dailyOutfits } from './daily';
 import { AppData, Garment, Outfit } from './domain';
 import { Forecast, placeOutfit, plansOn, settledOutfit, turkeyDate } from './day-planner';
 import { OutfitRack, partsOf } from './outfit-rack';
-import { Big, RoundButton, s } from './page-ui';
+import { Big, Line, RoundButton, s } from './page-ui';
 import { dayLabel, dayName } from './place-sheet';
 import { C, T } from './theme';
 
 type Props = { data: AppData; forecast?: Forecast; onChange: React.Dispatch<React.SetStateAction<AppData>>; onNotice: (text: string) => void; onOpen: (outfit: Outfit) => void; onGarment: (item: Garment) => void; onAdd: () => void };
 /** Seven days, seven outfits. Suggestions can be changed one by one and are put on their days together. */
 export function WeekPage({ data, forecast, onChange, onNotice, onOpen, onGarment, onAdd }: Props) {
-  const today = turkeyDate(), days = useMemo(() => dailyOutfits(data, new Date(), forecast, 7), [data, forecast, today]);
-  const [turns, setTurns] = useState<Record<string, number>>({}), [fixed] = useState(() => new Map<string, Outfit>());
+  const today = turkeyDate(), [wanted, setWanted] = useState(false), days = useMemo(() => dailyOutfits(data, new Date(), forecast, 7, { wanted }), [data, forecast, today, wanted]);
+  const [turns, setTurns] = useState<Record<string, number>>({}), fixed = useRef({ key: '', outfits: new Map<string, Outfit>() }), key = [today, wanted, forecast?.fetchedAt, data.weatherCity, data.items.length, data.preferences.directions].join('|');
+  if (fixed.current.key !== key) fixed.current = { key, outfits: new Map() };
   if (!days.length) return <View style={[s.panel, { padding: 20, gap: 12 }]}><Text style={[T.title(23), { color: C.ink }]}>Haftan için birkaç parça daha</Text><Text style={s.muted}>Yedi günü kurmak için temiz bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor.</Text><Big label="Parça ekle" icon="add" onPress={onAdd} /></View>;
   const rows = days.map(day => {
     const date = turkeyDate(day.date), settled = !!settledOutfit(data, date);
     // The first suggestion of a day stays while other days are being settled.
-    if (!settled && !fixed.has(date)) fixed.set(date, day.outfit);
-    const first = settled ? day.outfit : fixed.get(date)!, turn = settled ? 0 : turns[date] ?? 0;
+    if (!settled && !fixed.current.outfits.has(date)) fixed.current.outfits.set(date, day.outfit);
+    const first = settled ? day.outfit : fixed.current.outfits.get(date)!, turn = settled ? 0 : turns[date] ?? 0;
     const outfit = turn ? (choices => choices[turn % choices.length])(choicesFor(data, date, first, day.weather)) : first;
     return { day, date, settled, outfit: partsOf(outfit, data.items).length === outfit.itemIds.length ? outfit : day.outfit };
   });
@@ -29,6 +30,7 @@ export function WeekPage({ data, forecast, onChange, onNotice, onOpen, onGarment
   return <View style={{ gap: 18 }}>
     <View style={[s.panel, { padding: 18, gap: 12 }]}><View><Text style={[T.title(25), { color: C.ink }]}>{open.length ? 'Haftan hazır.' : 'Haftan tamam.'}</Text><Text style={s.muted}>{open.length ? 'Beğenmediğini değiştir, sonra hepsini günlerine koy.' : 'Yedi günün de kombini belli. İstediğini dokunup değiştirebilirsin.'}</Text></View>
       <View style={{ flexDirection: 'row', gap: 5 }}>{rows.map(row => <View key={row.date} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: row.settled ? C.coral : C.line }} />)}</View>
+      {data.items.some(item => item.wanted) && open.length > 0 && <Line icon="bag-outline" title="Almak istediklerimle dene" detail="Haftana ne katacaklarını gör" last><Switch accessibilityLabel="Almak istediklerimle dene" value={wanted} onValueChange={setWanted} trackColor={{ true: C.green, false: C.line }} thumbColor={C.white} /></Line>}
       {open.length > 0 && <Big label={open.length === rows.length ? 'Haftamı bu kombinlerle kur' : `Kalan ${open.length} günü de kur`} icon="checkmark" onPress={() => settle(open)} />}</View>
     {rows.map(row => <DayRow key={row.date} {...row} plans={plansOn(data, row.date).filter(plan => plan.id !== `gun-${row.date}`).map(plan => `${plan.time} ${plan.title}`)} data={data} onGarment={onGarment} onEdit={() => onOpen(row.outfit)} onTurn={() => setTurns(now => ({ ...now, [row.date]: (now[row.date] ?? 0) + 1 }))} onSettle={() => settle([row])} />)}
   </View>;

@@ -8,11 +8,12 @@ import { Chip } from './feature-ui';
 import { GarmentArt } from './garment-art';
 import { SelectList } from './profile';
 import { StageBackdrop } from './stage-backdrop';
+import { DirectionList } from './directions';
 import { StylePicker } from './style-picker';
 import { C, T, Theme, themed } from './theme';
 
 export const COLLECTIONS = ['Kadın', 'Erkek', 'Unisex'];
-export type Answers = { name: string; collections: string[]; fits: Fit[]; occasions: Occasion[]; city?: string };
+export type Answers = { name: string; collections: string[]; fits: Fit[]; directions: string[]; occasions: Occasion[]; city?: string };
 export type Start = 'add' | 'demo' | 'wellness';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const STARTS: { id: Start; icon: IconName; title: string; body: string }[] = [
@@ -20,7 +21,7 @@ const STARTS: { id: Start; icon: IconName; title: string; body: string }[] = [
   { id: 'demo', icon: 'shirt-outline', title: 'Örnek dolapla gez', body: 'Kombinleri hemen gör, kendi parçalarını sonra ekle.' },
   { id: 'wellness', icon: 'nutrition-outline', title: 'Beslenme planımı kur', body: 'Boyun, kilon ve hedefinle günlük kalorini hesapla.' },
 ];
-const LAST = 5;
+const LAST = 6;
 
 // First launch: one question per screen, every answer optional. With `again` the same questions
 // can be answered anew from the profile, without the opening and the starting choices.
@@ -28,9 +29,10 @@ export function Welcome({ data, stage, again, onDesign, onFinish, onClose, onRes
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(again ? 1 : 0), [name, setName] = useState(data.profile?.name ?? ''), [collections, setCollections] = useState(data.profile?.collections ?? []);
   const [fits, setFits] = useState<Fit[]>(again ? data.preferences.fits : []), [occasions, setOccasions] = useState<Occasion[]>(data.profile?.occasions ?? []), [city, setCity] = useState(data.weatherCity || undefined);
+  const [directions, setDirections] = useState(data.preferences.directions ?? []);
   const [area, setArea] = useState({ width: 0, height: 0 }), [restoring, setRestoring] = useState(false);
-  const first = again ? 1 : 0, last = again ? 4 : LAST;
-  const finish = (start?: Start) => onFinish({ name: name.trim(), collections, fits, occasions, city }, start);
+  const first = again ? 1 : 0, last = again ? LAST - 1 : LAST;
+  const finish = (start?: Start) => onFinish({ name: name.trim(), collections, fits, directions, occasions, city }, start);
   const next = () => step === last ? finish() : setStep(step + 1);
   const back = () => step > first ? setStep(step - 1) : onClose?.();
   async function restore() { setRestoring(true); try { await onRestore?.(); } finally { setRestoring(false); } }
@@ -64,13 +66,14 @@ export function Welcome({ data, stage, again, onDesign, onFinish, onClose, onRes
         <View style={{ marginTop: 28 }}><Text style={s.label}>Sana nasıl seslenelim?</Text><TextInput accessibilityLabel="Adın veya takma adın" value={name} onChangeText={setName} maxLength={40} placeholder="Adın veya takma adın" placeholderTextColor={C.muted} returnKeyType="done" style={s.input} /></View>
         {group('Hangi koleksiyonlardan giyinirsin?', COLLECTIONS.map(value => <Chip key={value} label={value} selected={collections.includes(value)} onPress={() => setCollections(toggleValue(collections, value))} />))}</>}
       {step === 2 && <><Text accessibilityRole="header" style={s.title}>Genelde nasıl giyinirsin?</Text><Text style={s.body}>Dokun ve gör: uygulama seçtiğin tarza bürünür.</Text><View style={{ marginTop: 10 }}><StylePicker value={data.design} onChange={onDesign} /></View></>}
-      {step === 3 && <><Text accessibilityRole="header" style={s.title}>Günlerin nasıl geçiyor?</Text><Text style={s.body}>Kombinlerini gittiğin yerlere ve rahat ettiğin kesime göre seçelim.</Text>
+      {step === 3 && <><Text accessibilityRole="header" style={s.title}>Hangi kombinler senlik?</Text><Text style={s.body}>Sevdiklerini seç. Kombinlerin önce bu çizgilerin kurallarıyla kurulur.</Text><View style={{ marginTop: 20 }}><DirectionList value={directions} collections={collections} onChange={setDirections} /></View></>}
+      {step === 4 && <><Text accessibilityRole="header" style={s.title}>Günlerin nasıl geçiyor?</Text><Text style={s.body}>Kombinlerini gittiğin yerlere ve rahat ettiğin kesime göre seçelim.</Text>
         {group('En çok nerelerde giyiniyorsun?', OCCASIONS.map(value => <Chip key={value} label={value} selected={occasions.includes(value)} onPress={() => setOccasions(toggleValue(occasions, value))} />))}
         {group('Hangi kesimde rahatsın?', (['Dar', 'Düz', 'Bol'] as Fit[]).map(value => <Chip key={value} label={value} selected={fits.includes(value)} onPress={() => setFits(toggleValue(fits, value))} />))}</>}
-      {step === 4 && <><Text accessibilityRole="header" style={s.title}>Hangi şehirdesin?</Text><Text style={s.body}>Yağmurda bot, sıcakta keten. Günün kombinini hava tahminine göre hazırlarız.</Text>
+      {step === 5 && <><Text accessibilityRole="header" style={s.title}>Hangi şehirdesin?</Text><Text style={s.body}>Yağmurda bot, sıcakta keten. Günün kombinini hava tahminine göre hazırlarız.</Text>
         <SelectList label="Şehrin" options={CITIES.map(entry => entry.name)} values={city ? [city] : []} onChange={values => setCity(values[0])} />
         <Text style={s.fine}>Konum izni istemiyoruz. Tahmin için yalnızca seçtiğin şehrin adı gönderilir.</Text></>}
-      {step === 5 && <><Text accessibilityRole="header" style={s.title}>{name.trim() ? `Hazırsın, ${name.trim()}.` : 'Hazırsın.'}</Text><Text style={s.body}>Nereden başlamak istersin? Diğerlerini sonra da yapabilirsin.</Text>
+      {step === 6 && <><Text accessibilityRole="header" style={s.title}>{name.trim() ? `Hazırsın, ${name.trim()}.` : 'Hazırsın.'}</Text><Text style={s.body}>Nereden başlamak istersin? Diğerlerini sonra da yapabilirsin.</Text>
         <View style={{ gap: 12, marginTop: 26 }}>{STARTS.map(start => <Pressable key={start.id} accessibilityRole="button" onPress={() => finish(start.id)} style={({ pressed }) => [s.start, { opacity: pressed ? .75 : 1 }]}><View style={s.startIcon}><Ionicons name={start.icon} size={23} color={C.coral} /></View><View style={{ flex: 1 }}><Text style={s.startTitle}>{start.title}</Text><Text style={s.fine}>{start.body}</Text></View><Ionicons name="chevron-forward" size={18} color={C.muted} /></Pressable>)}</View></>}
     </ScrollView>
     {(step < LAST || again) && <View style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 10, width: '100%', maxWidth: 760, alignSelf: 'center' }}><Pressable accessibilityRole="button" onPress={next} style={s.primary}><Text style={s.primaryText}>{step === last ? 'Kaydet' : 'Devam et'}</Text></Pressable></View>}

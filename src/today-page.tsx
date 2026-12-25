@@ -9,7 +9,7 @@ import { Hour, outlook } from './hours';
 import type { Look } from './look';
 import { Big, Line, PageHead, Section, s } from './page-ui';
 import { OutfitRack } from './outfit-rack';
-import { dayLog, editDay, guided, nextMeal, targets, toggleMeal, total, WATER_GLASSES, weekday, Wellness, WORKOUTS } from './wellness';
+import { dayLog, editDay, guided, nextMeal, targets, toggleMeal, total, WATER_GLASSES, Wellness, workoutOn } from './wellness';
 import { C, T } from './theme';
 
 type Props = {
@@ -30,7 +30,7 @@ function advice(look: Look): string {
 export function TodayPage({ data, daily, weather, hours, look, start, ...on }: Props) {
   const now = new Date(), date = turkeyDate(now), hour = new Date(now.getTime() + 10800000).getUTCHours(), w = data.wellness, full = !!w && guided(w);
   const worn = data.worn?.date === date, outfit = daily?.outfit, meal = full ? nextMeal(w, date, hour) : undefined;
-  const plans = upcoming(data, now).filter(plan => plan.date === date && plan.id !== `gun-${date}`), workout = full ? WORKOUTS[w.goal][weekday(date)] : undefined;
+  const plans = upcoming(data, now).filter(plan => plan.date === date && plan.id !== `gun-${date}`), workout = full ? workoutOn(w, date) : undefined;
   const left = full ? Math.round(targets(w).kcal - total(dayLog(w, date).entries).kcal) : 0, water = w ? dayLog(w, date).water : 0;
   const dirty = worn && data.items.some(item => outfit?.itemIds.includes(item.id) && ['Üstler', 'Altlar', 'Elbiseler'].includes(item.category) && !item.laundry);
   return <>
