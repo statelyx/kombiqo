@@ -49,6 +49,16 @@ it('asks for ironing only where there is fabric', () => {
   expect(studioPrompt('dress', 'green')).toContain('wrinkles');
   expect(studioPrompt('shoes', 'blue')).not.toContain('wrinkles');
 });
+it('hangs clothes only when the app asks, and never shoes', async () => {
+  expect(studioPrompt('top', 'green')).toContain('no hanger');
+  expect(studioPrompt('outerwear', 'green', true)).toContain('hook rises out of the neck opening');
+  expect(studioPrompt('bottom', 'green', true)).toContain('clips');
+  expect(studioPrompt('shoes', 'green', true)).toContain('no hanger');
+  const run = vi.fn().mockResolvedValue({ image: PRESSED });
+  expect((await studio.fetch(post({ ...good, hanger: 'free text' }), { AI: { run } })).status).toBe(200);
+  const sent = await new Response(run.mock.calls[0][1].multipart.body, { headers: { 'Content-Type': run.mock.calls[0][1].multipart.contentType } }).formData();
+  expect(sent.get('prompt')).toBe(studioPrompt('top', 'green'));
+});
 it('turns service answers into a picture or a plain Turkish message', async () => {
   const signal = new AbortController().signal;
   const answer = (body: unknown, status = 200) => vi.fn().mockResolvedValue(Response.json(body, { status })) as unknown as typeof fetch;
