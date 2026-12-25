@@ -1,14 +1,16 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { calendarChoices, CalendarChoice } from './calendar-access';
 import { AppData, OCCASIONS, Occasion, Outfit } from './domain';
-import { DayDate } from './day-date';
-import { CITIES, DayPlan, dayOutfits, planRange, turkeyDate, Weather, weatherForPlan } from './day-planner';
+import { CITIES, DayPlan, dayOutfits, Forecast, planRange, turkeyDate, Weather, weatherForPlan } from './day-planner';
 import { Chip } from './feature-ui';
 import { OutfitRack, partsOf } from './outfit-rack';
 import { Big, FullPage, Line, Section, s } from './page-ui';
 import { SelectList } from './profile';
 import { C, T } from './theme';
+import { HourlyWeather } from './hourly-weather';
+import { hoursFrom } from './hours';
+import { nextHours, WhenField } from './when';
 import { fetchWeather } from './weather-client';
 
 const NO_CITY = 'Havayı kullanma';
@@ -17,9 +19,12 @@ type Props = { data: AppData; plan?: DayPlan; date?: string; onClose: () => void
 
 /** One plan: what, when, where. The forecast is fetched for those hours and the outfits follow from it. */
 export function PlanEditor({ data, plan: saved, date, onClose, onSave, onDelete, onOpen }: Props) {
-  const [plan, setPlan] = useState<DayPlan>(() => saved ? { ...saved } : { id: `day-${Date.now()}`, title: '', date: date ?? turkeyDate(), time: '12:00', endTime: '18:00', city: data.weatherCity ?? '', venue: '', outdoors: true, occasion: 'Günlük' });
+  const [plan, setPlan] = useState<DayPlan>(() => saved ? { ...saved } : { id: `day-${Date.now()}`, title: '', ...nextHours(date ?? turkeyDate()), city: data.weatherCity ?? '', venue: '', outdoors: true, occasion: 'Günlük' });
   const [events, setEvents] = useState<CalendarChoice[]>([]), [notice, setNotice] = useState(''), [ideas, setIdeas] = useState<Outfit[]>(), [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
   const [manual, setManual] = useState(saved?.weather?.source === 'manual'), [temperature, setTemperature] = useState(saved?.weather?.source === 'manual' ? String(saved.weather.temperature) : ''), [rain, setRain] = useState(!!saved?.weather?.rain);
+  const [forecast, setForecast] = useState<Forecast>();
+  useEffect(() => { let active = true; setForecast(undefined); if (known(plan.city)) fetchWeather(plan.city).then(found => { if (active) setForecast(found); }).catch(() => {}); return () => { active = false; }; }, [plan.city]);
+  const { start, end } = planRange(plan), all = hoursFrom(forecast, Date.now(), 240), ahead = all.filter(hour => hour.time >= +start - 7200000 && hour.time <= +end + 7200000);
   const revision = useRef(0);
   // A changed plan needs new suggestions; the outfit already chosen stays until another one is picked.
   function patch(values: Partial<DayPlan>) { revision.current++; setPlan(previous => ({ ...previous, ...values })); setIdeas(undefined); setNotice(''); }
@@ -60,8 +65,8 @@ export function PlanEditor({ data, plan: saved, date, onClose, onSave, onDelete,
     <Line icon="calendar-outline" title="Telefon takviminden al" detail="Etkinlik metinleri cihazında kalır" onPress={() => { void readCalendar(); }} />
     {events.map(event => <Line key={event.id + event.start} title={event.title} detail={event.allDay ? 'Tüm gün' : undefined} action="Al" onAction={() => take(event)} />)}
     {field('Ne yapıyorsun?', plan.title, title => { setPlan(previous => ({ ...previous, title })); }, 'Arkadaşlarla akşam yemeği')}
-    <Text style={s.label}>Hangi gün?</Text><DayDate value={plan.date} onChange={value => { patch({ date: value }); setEvents([]); }} />
-    <View style={{ flexDirection: 'row', gap: 12 }}><View style={{ flex: 1 }}>{field('Başlangıç', plan.time, time => patch({ time }), '12:00', 5)}</View><View style={{ flex: 1 }}>{field('Dönüş', plan.endTime, endTime => patch({ endTime }), '18:00', 5)}</View></View>
+    <Text style={s.label}>Ne zaman?</Text><WhenField value={plan} data={data} hours={all} onChange={when => { if (when.date !== plan.date) setEvents([]); patch(when); }} />
+    {!manual && known(plan.city) && <View style={{ marginTop: 12 }}>{ahead.length > 1 ? <><Text style={[s.muted, { marginBottom: 4 }]}>{plan.city}, planının saatleri</Text><HourlyWeather hours={ahead} now={false} mark={{ from: Math.floor(+start / 3600000) * 3600000, to: +end }} /></> : forecast && <Text style={s.muted}>Bu saatlerin tahmini henüz yok. Gün yaklaşınca saat saat burada görünür.</Text>}</View>}
     <Text style={s.label}>Nasıl bir plan?</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{OCCASIONS.map(value => <Chip key={value} label={value} selected={plan.occasion === value} onPress={() => patch({ occasion: value as Occasion })} />)}</View>
     {field('Nerede? İsteğe bağlı', plan.venue, venue => setPlan(previous => ({ ...previous, venue })), 'Sahilde bir kafe, ofis…', 120)}
     <View style={{ marginTop: 16 }}><SelectList row label="Hava için şehir" options={[NO_CITY, ...CITIES.map(city => city.name)]} values={[plan.city || NO_CITY]} onChange={([city]) => patch({ city: city === NO_CITY ? '' : city })} />

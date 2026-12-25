@@ -9,8 +9,10 @@ export const SUBTYPES: Record<Category, string[]> = {
   Elbiseler: ['Elbise', 'Tulum'], Çantalar: ['Omuz çantası', 'Sırt çantası', 'El çantası'],
   Aksesuarlar: ['Kemer', 'Takı', 'Şal', 'Eşarp', 'Şapka', 'Gözlük'],
 };
+/** A photo that still has its background: a bed, a hand, a floor. It stays in the wardrobe but is not shown in outfits. */
+export const isRaw = (item: Pick<Garment, 'image' | 'cutout' | 'studio'>) => !!item.image && !item.cutout && !item.studio;
 export function available(item: Garment, profile?: Profile) {
-  return !item.laundry && !(profile?.coverage === 'Daha örtücü' && item.coverage === 'Açık') &&
+  return !item.laundry && !isRaw(item) && !(profile?.coverage === 'Daha örtücü' && item.coverage === 'Açık') &&
     (!profile?.collections?.length || !item.collection || item.collection === 'Unisex' || profile.collections.includes(item.collection));
 }
 export function replacePiece(outfit: Outfit, oldId: string, replacement: Garment, items: Garment[], profile?: Profile): Outfit {

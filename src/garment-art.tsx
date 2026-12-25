@@ -13,9 +13,6 @@ function ProductHanger({ category }: { category: Garment['category'] }) {
 function GarmentArtBase({ item, size = 130, hanger = false, tile }: { item: Garment; size?: number; hanger?: boolean; tile?: string }) {
   const gradientId = `fabric-${useId().replace(/:/g, '')}`;
   if (item.image) return <View accessible accessibilityLabel={item.name} style={{ width: size, height: size * 1.2, backgroundColor: item.backdrop === 'Taş' ? '#E0DFDB' : item.backdrop === 'Krem' ? '#F2EDE3' : tile, borderRadius: 16 }}>
-    {item.cutout && <Svg width={size} height={size * 1.2} viewBox="0 0 160 192" style={{ position: 'absolute' }}>
-      <Ellipse cx="80" cy="179" rx="43" ry="5" fill="#30251C" opacity="0.09" />
-      </Svg>}
     <View style={{ alignItems: 'center' }}><ProductImage image={item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image} strokes={item.preferredAngle === 'second' ? [] : item.brush} width={size} height={size * 1.2} /></View>
   </View>;
   const starter = starterFor(item);
