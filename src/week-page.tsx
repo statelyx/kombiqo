@@ -38,7 +38,7 @@ function DayRow({ day, date, settled, outfit, plans, data, onGarment, onEdit, on
   return <View>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
       <View style={{ width: 48, height: 52, borderRadius: T.r(15), alignItems: 'center', justifyContent: 'center', backgroundColor: today ? C.ink : C.panel }}><Text style={{ fontSize: 11, color: today ? C.white : C.muted }}>{dayName(date)}</Text><Text style={[T.title(20), { color: today ? C.white : C.ink }]}>{Number(date.slice(8))}</Text></View>
-      <View style={{ flex: 1 }}><Text numberOfLines={1} style={[T.title(20), { color: C.ink }]}>{outfit.title}</Text><Text numberOfLines={1} style={s.muted}>{plans.length ? plans.join(', ') : settled ? 'Güne kondu' : 'Öneri'}</Text></View>
+      <View style={{ flex: 1 }}><Text numberOfLines={2} style={[T.title(20), { color: C.ink }]}>{outfit.title}</Text><Text numberOfLines={1} style={s.muted}>{plans.length ? plans.join(', ') : settled ? 'Güne kondu' : 'Öneri'}</Text></View>
       {weather && <View accessible accessibilityLabel={weather.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Ionicons name={weather.rain ? 'rainy' : 'partly-sunny'} size={17} color={weather.rain ? '#6F93BE' : '#DFA548'} /><Text style={[s.text, { fontWeight: '600' }]}>{weather.temperature}</Text></View>}
     </View>
     <OutfitRack parts={partsOf(outfit, data.items)} height={210} onSelect={onGarment} />
