@@ -51,7 +51,7 @@ it('asks for ironing only where there is fabric', () => {
 });
 it('hangs clothes only when the app asks, and never shoes', async () => {
   expect(studioPrompt('top', 'green')).toContain('no hanger');
-  expect(studioPrompt('outerwear', 'green', true)).toContain('hook rises out of the neck opening');
+  expect(studioPrompt('outerwear', 'green', true)).toContain('narrower than its shoulders');
   expect(studioPrompt('bottom', 'green', true)).toContain('clips');
   expect(studioPrompt('shoes', 'green', true)).toContain('no hanger');
   const run = vi.fn().mockResolvedValue({ image: PRESSED });

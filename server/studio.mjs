@@ -10,19 +10,16 @@ const GARMENTS = { top: 'top', bottom: 'pair of trousers, shorts or skirt', oute
 // The app removes this flat colour afterwards (modules/kombiqo-cutout/ios/GarmentPixels.swift).
 const BACKDROPS = { green: 'chroma key green #00c850', blue: 'chroma key blue #1e50e6', magenta: 'chroma key magenta #e628c8' };
 // How a shop would hang each kind. Shoes, bags and accessories are never hung.
-const HANGERS = {
-  top: 'a real wooden shop hanger that is inside it: the shoulders rest on the hanger, the garment covers the hanger arms, and only the metal hook rises out of the neck opening',
-  bottom: 'a real shop trouser hanger: two metal clips hold the waistband and the metal hook is above it',
-};
+const HANGERS = { top: 'a slim wooden shop hanger that is inside it and narrower than its shoulders: the shoulders cover both hanger arms completely, and only the metal hook and the middle of the hanger show in the neck opening', bottom: 'a real shop trouser hanger: two metal clips hold the waistband and the metal hook is above it' };
 HANGERS.outerwear = HANGERS.dress = HANGERS.top;
 // `hanger` is opt-in, so app versions that draw their own hanger keep getting a picture without one.
 export function studioPrompt(kind, backdrop, hanger = false) {
   const soft = !['shoes', 'bag', 'accessory'].includes(kind), hung = hanger && Object.hasOwn(HANGERS, kind);
   return `${soft ? 'Iron' : 'Clean and tidy'} this ${GARMENTS[kind]}. Keep it the very same item: identical colour, identical pattern, print, text, logo, `
-    + `${soft ? 'neckline, collar, buttons, pockets, sleeve length and hem' : 'shape, material, stitching and details'}. Do not add details that are not in the photo. `
+    + `${soft ? 'neckline, collar, buttons, pockets, sleeve length and hem' : 'shape, material, stitching and details'}. Do not add details that are not in the photo. ${hung ? 'Remove any price tag, paper swing tag or barcode sticker and show the plain fabric under it; keep sewn-in labels. ' : ''}`
     + (soft ? 'Only remove the wrinkles, creases and folds, straighten it so it hangs upright and symmetrical, front view, with soft even light. ' : 'Only remove dust and marks, same viewing angle, with soft even light. ')
     + `The background is one flat uniform ${BACKDROPS[backdrop]}, without shadow, and does not tint the item. Whole item${hung ? ' and the whole hook' : ''} visible and centred. `
-    + (hung ? `It hangs on ${HANGERS[kind]}. Leave out any loose cardboard or paper swing tag; keep sewn-in labels. No person.` : 'No person, no hanger.');
+    + (hung ? `It hangs on ${HANGERS[kind]}. No person.` : 'No person, no hanger.');
 }
 
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
