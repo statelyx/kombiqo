@@ -6,7 +6,7 @@
 1. `traits()` reads each piece: kind (from name and product type), fabric, volume, how dressy it is, how warm it is.
 2. `clash()` throws out pairs that do not work: leggings with nothing over them, joggers with dress shoes, two denims of the same shade.
 3. `unwearable()` throws out pieces for the weather. Without a forecast the usual temperature of the month is used.
-4. `src/style-library.ts` holds the knowledge: `DIRECTIONS` (named looks), `MOMENTS` (rain, airport, date night, seasons: situations any look can meet), `STRONG` (pieces with a loud voice, such as check shirts or cowboy boots, and the looks they belong to) and `SUBJECTS` (the fifty subjects the owner asked for, each tied to a look or a moment). Each look has formulas (kinds, shoes, coat, cut, volume, fabrics, sometimes palette: colour is only one of the conditions and many looks have none) and `core`/`prize`: the pieces people know the look by, which come first among outfits that fit. An outfit that fits a formula takes its name and sentence. A look the person chose but cannot make is never named; `missingFor()` says which piece would open it.
+4. `src/style-library.ts` holds the knowledge: `DIRECTIONS` (named looks), `MOMENTS` (rain, airport, date night, seasons: situations any look can meet), `STRONG` (pieces with a loud voice, such as check shirts or cowboy boots, and the looks they belong to) and `SUBJECTS` (the fifty subjects the owner asked for, each tied to a look or a moment) and `EVERYDAY` (styles and occasions of ordinary life beyond them). Each look has formulas (kinds, shoes, coat, cut, volume, fabrics, sometimes palette: colour is only one of the conditions and many looks have none) and `core`/`prize`: the pieces people know the look by, which come first among outfits that fit. An outfit that fits a formula takes its name and sentence. A look the person chose but cannot make is never named; `missingFor()` says which piece would open it.
    A shirt under a vest or knit, or a tee under a cardigan or open check shirt, is `Slots.under`; such an outfit has two pieces from Üstler, the visible one first.
    A moment's sentence is shown only when the outfit keeps its promise (`sign`, `under`).
 5. Colour, shape, comfort and the person's own taste add to the score.
@@ -45,4 +45,14 @@ Read on 25 December 2026. The rules are written in our own words; no picture, br
 | Coquette, balletcore, cottagecore | whowhatwear.com coquette-aesthetic; brit.co balletcore-trend; thredup.com cottagecore-outfits |
 | How well-dressed men and women online put things together | whowhatwear.com: european-outfit-formulas-fall-2026, cool-outfits-2026, older-fashion-bloggers, stylish-mens-outfits; themanual.com mens-fashion-influencers-to-follow; menswearonline.co.uk 25-best-smart-casual-mens-style-influencers; marieclaire.co.uk best-fashion-influencers-to-follow |
 
+| Everyday styles and dress codes (casual, business formal, cocktail, wedding, interview) | thefashionisto.com dress-code-types-men; theknot.com cocktail-wedding-attire |
+| Oxford, preppy, city boy | realmenrealstyle.com ivy-style-guide; snkrdunk.com tokyo city boy |
+| Military, nautical, double denim | thefashionisto.com: military-style, nautical-style-men; fashionbeans.com the-new-rules-of-double-denim |
+| Tennis, retro sneakers, chunky loafers, hiking boots | gymshark.com tenniscore; whowhatwear.com: suede-trainers-outfits, what-to-wear-with-chunky-loafers; mrporter.com three ways to wear hiking boots |
+| Punk, gothic | whowhatwear.com/uk punk-fashion-trend-2019; thefashionisto.com gothic-style-men |
+| Modest dressing | trendyol.com tesettür kombin önerileri; whowhatwear.com modest-fashion |
+
 Not looked at: Instagram itself (needs a signed-in browser). What the articles say about people who dress well online went in only as general rules: relaxed but neat cuts, suede loafers and chelsea boots, a hoodie under a tailored coat, knit under a blazer, one colour from head to toe, one surprising piece in a calm outfit.
+
+## Product types
+`SUBTYPES` in `src/wardrobe-tools.ts` lists them. `typeOf(item)` gives the type to show and filter by: a "Siyah deri ceket" saved as plain "Ceket" counts as "Deri ceket". `typesIn(items, category)` gives the types present, for filter buttons. The studio Worker does not know the newer names; `NEAREST` in `src/press-domain.ts` maps them.

@@ -4,13 +4,25 @@ import { turkeyDate } from './turkey-date';
 export const SUBTYPES: Record<Category, string[]> = {
   Üstler: ['Tişört', 'Polo', 'Bluz', 'Gömlek', 'Triko', 'Hırka', 'Sweatshirt', 'Kapüşonlu', 'Balıkçı yaka', 'Body', 'Atlet', 'Yelek', 'Tunik'],
   Altlar: ['Pantolon', 'Jean', 'Kargo pantolon', 'Etek', 'Şort', 'Tayt', 'Eşofman altı'],
-  'Dış giyim': ['Ceket', 'Blazer', 'Deri ceket', 'Mont', 'Şişme mont', 'Kaban', 'Trençkot', 'Bomber', 'Yağmurluk'],
-  Ayakkabılar: ['Sneaker', 'Topuklu', 'Babet', 'Loafer', 'Klasik ayakkabı', 'Bot', 'Postal', 'Çizme', 'Sandalet'],
+  'Dış giyim': ['Palto', 'Kaban', 'Trençkot', 'Parka', 'Mont', 'Şişme mont', 'Blazer', 'Ceket', 'Deri ceket', 'Denim ceket', 'Süet ceket', 'Bomber', 'Kolej montu', 'Yağmurluk', 'Polar'],
+  Ayakkabılar: ['Sneaker', 'Retro sneaker', 'Koşu ayakkabısı', 'Loafer', 'Klasik ayakkabı', 'Oxford', 'Bot', 'Chelsea bot', 'Postal', 'Trekking botu', 'Çizme', 'Topuklu', 'Babet', 'Sandalet'],
   Elbiseler: ['Elbise', 'Tulum'], Çantalar: ['Omuz çantası', 'Sırt çantası', 'El çantası'],
   Aksesuarlar: ['Kemer', 'Takı', 'Şal', 'Eşarp', 'Şapka', 'Gözlük'],
 };
 /** A photo that still has its background: a bed, a hand, a floor. It stays in the wardrobe but is not shown in outfits. */
 export const isRaw = (item: Pick<Garment, 'image' | 'cutout' | 'studio'>) => !!item.image && !item.cutout && !item.studio;
+// "Siyah deri ceket" saved as plain "Ceket" is still a leather jacket: the name can be more exact than the chosen type.
+const EXACT: Partial<Record<Category, [RegExp, string][]>> = {
+  'Dış giyim': [[/şişme|puf/, 'Şişme mont'], [/trençkot|pardösü/, 'Trençkot'], [/yağmurluk|rüzgarlık|rüzgârlık/, 'Yağmurluk'], [/polar/, 'Polar'], [/blazer/, 'Blazer'], [/palto/, 'Palto'], [/kaban|kaşe/, 'Kaban'], [/parka/, 'Parka'], [/kolej|varsity/, 'Kolej montu'], [/bomber/, 'Bomber'], [/süet/, 'Süet ceket'], [/deri/, 'Deri ceket'], [/denim|kot|jean/, 'Denim ceket'], [/mont/, 'Mont'], [/ceket/, 'Ceket']],
+  Ayakkabılar: [[/chelsea/, 'Chelsea bot'], [/trekking|dağ botu/, 'Trekking botu'], [/postal/, 'Postal'], [/koşu/, 'Koşu ayakkabısı'], [/retro/, 'Retro sneaker'], [/oxford/, 'Oxford'], [/klasik|bağcıklı ayakkabı|derby/, 'Klasik ayakkabı']],
+};
+/** The product type to show and filter by. */
+export function typeOf(item: Pick<Garment, 'name' | 'category' | 'subtype'>): string | undefined {
+  const text = `${item.name} ${item.subtype ?? ''}`.toLocaleLowerCase('tr');
+  return EXACT[item.category]?.find(([pattern]) => pattern.test(text))?.[1] ?? item.subtype;
+}
+/** The types that occur among these pieces of one category, in the order of SUBTYPES, for filter buttons. */
+export const typesIn = (items: Garment[], category: Category) => { const found = new Set(items.filter(item => item.category === category).map(typeOf)); return SUBTYPES[category].filter(type => found.has(type)); };
 export function available(item: Garment, profile?: Profile) {
   return !item.laundry && !isRaw(item) && !(profile?.coverage === 'Daha örtücü' && item.coverage === 'Açık') &&
     (!profile?.collections?.length || !item.collection || item.collection === 'Unisex' || profile.collections.includes(item.collection));

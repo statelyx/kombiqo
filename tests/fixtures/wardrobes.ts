@@ -19,7 +19,9 @@ export const HIS: Garment[] = [
     Lacivert polo triko|Lacivert
     Gri kapüşonlu|Gri|Bol
     Siyah kapüşonlu|Siyah|Bol
-    Bordo sweatshirt|Bordo|Bol`),
+    Bordo sweatshirt|Bordo|Bol
+    Lacivert çizgili uzun kollu tişört|Lacivert
+    Beyaz polo|Beyaz`),
   ...line('Altlar', `Mavi jean|Mavi
     Açık mavi bol jean|Mavi|Bol|#9DB8D2
     Siyah jean|Siyah
@@ -30,6 +32,7 @@ export const HIS: Garment[] = [
     Siyah kargo pantolon|Siyah|Bol
     Haki kargo pantolon|Yeşil|Bol
     Gri eşofman altı|Gri
+    Bej chino|Ekru|Düz|#CDBA97
     Lacivert şort|Lacivert`),
   ...line('Dış giyim', `Antrasit yün palto|Gri|Düz|#4B4D52
     Camel kaban|Kahve|Düz|#B58A5E
@@ -41,6 +44,7 @@ export const HIS: Garment[] = [
     Haki teknik yağmurluk|Yeşil
     Bordo kolej montu|Bordo|Bol
     Kahve süet ceket|Kahve
+    Denim ceket|Mavi|Düz|#5E7C99
     Lacivert işçi ceketi|Lacivert`),
   ...line('Ayakkabılar', `Beyaz sneaker|Beyaz
     Siyah sneaker|Siyah
@@ -48,6 +52,8 @@ export const HIS: Garment[] = [
     Kahve süet loafer|Kahve
     Siyah loafer|Siyah
     Siyah chelsea bot|Siyah
+    Siyah klasik ayakkabı|Siyah
+    Gri süet retro sneaker|Gri
     Kahve bot|Kahve
     Siyah postal|Siyah
     Kahve sandalet|Kahve`),
@@ -66,7 +72,10 @@ export const HERS: Garment[] = [
     Beyaz fırfırlı keten bluz|Beyaz
     Beyaz atlet|Beyaz|Dar
     Gri kapüşonlu|Gri|Bol
-    Kırmızı ekose gömlek|Kırmızı|Bol`),
+    Kırmızı ekose gömlek|Kırmızı|Bol
+    Ekru tunik|Ekru|Bol
+    Lacivert çizgili tişört|Lacivert
+    Beyaz polo|Beyaz`),
   ...line('Altlar', `Mavi düz jean|Mavi
     Açık mavi bol jean|Mavi|Bol|#9DB8D2
     Siyah jean|Siyah
@@ -79,6 +88,9 @@ export const HERS: Garment[] = [
     Ekru saten etek|Ekru
     Kahve süet etek|Kahve
     Siyah etek|Siyah
+    Haki kargo pantolon|Yeşil|Bol
+    Beyaz pileli etek|Beyaz
+    Kırmızı ekose etek|Kırmızı
     Ekru şort|Ekru`),
   ...line('Dış giyim', `Camel yün kaban|Kahve|Bol|#B58A5E
     Siyah kaban|Siyah
@@ -92,12 +104,15 @@ export const HERS: Garment[] = [
     Kahve deri çizme|Kahve|Düz|#5C3A26
     Kahve UGG|Kahve
     Siyah topuklu bot|Siyah
+    Siyah topuklu ayakkabı|Siyah
+    Gri süet retro sneaker|Gri
     Pembe babet|Pembe
     Siyah babet|Siyah
     Siyah postal|Siyah
     Kahve kovboy çizmesi|Kahve
     Kahve sandalet|Kahve`),
   ...line('Elbiseler', `Siyah elbise|Siyah
+    Siyah kadife elbise|Siyah
     Yeşil çiçekli elbise|Yeşil
     Beyaz keten elbise|Beyaz`),
 ];

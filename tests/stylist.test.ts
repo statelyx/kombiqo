@@ -3,7 +3,7 @@ import { dailyOutfits } from '../src/daily';
 import { Category, DEFAULT_PREFERENCES, emptyData, Garment, Profile, recommend } from '../src/domain';
 import { climateOf, PLACES } from '../src/places';
 import { buyingIdeas, DIRECTIONS, missingFor, StylistOptions } from '../src/stylist';
-import { DIRECTIONS as LIBRARY, MOMENTS, SUBJECTS } from '../src/style-library';
+import { DIRECTIONS as LIBRARY, EVERYDAY, MOMENTS, SUBJECTS } from '../src/style-library';
 import { tripOutfits } from '../src/trip';
 import { HERS, HIS } from './fixtures/wardrobes';
 
@@ -126,10 +126,10 @@ describe('a trip', () => {
 });
 
 describe('the style library', () => {
-  const dressed = SUBJECTS.flatMap(subject => (subject.who ? [subject.who] : ['Erkek', 'Kadın'] as const).map(who => {
+  const dressed = [...SUBJECTS, ...EVERYDAY].flatMap(subject => (subject.who ? [subject.who] : ['Erkek', 'Kadın'] as const).map(who => {
     const direction = LIBRARY.find(entry => entry.id === subject.direction), summer = direction?.formulas.every(formula => formula.warm || formula.marks === 'keten');
-    const items = who === 'Erkek' ? HIS : HERS;
-    const looks = recommend(items, { ...DEFAULT_PREFERENCES, styles: direction?.styles ?? ['Minimal'], directions: subject.direction ? [subject.direction] : undefined }, 'Dışarıda', [], [], [], [], { profile: { name: '', gender: who, brands: [], collections: [who] }, ...(subject.moment ? { moment: subject.moment } : { weather: { temperature: subject.at ?? (summer ? 28 : 12) } }) });
+    const items: Garment[] = (who === 'Erkek' ? HIS : HERS).map(item => ({ ...item, occasions: ['Günlük', 'İş', 'Dışarıda', 'Davet'] })), occasion = MOMENTS.find(entry => entry.id === subject.moment)?.occasion ?? (subject.direction === 'cocktail' ? 'Davet' : 'Dışarıda');
+    const looks = recommend(items, { ...DEFAULT_PREFERENCES, styles: direction?.styles ?? ['Minimal'], directions: subject.direction ? [subject.direction] : undefined }, occasion, [], [], [], [], { profile: { name: '', gender: who, brands: [], collections: [who] }, ...(subject.moment ? { moment: subject.moment } : { weather: { temperature: subject.at ?? (summer ? 28 : 12) } }) });
     return { subject, who, items, looks };
   }));
   it('knows all fifty subjects, each tied to a look or a moment that exists', () => {
@@ -153,9 +153,11 @@ describe('the style library', () => {
     gorpcore: [/yağmurluk|şişme/, /kargo/, /koşu/], 'clean-girl': [/trençkot|blazer/], 'oversized-blazer': [/bol blazer/], skater: [/bol jean|kargo/, /sneaker/, /kapüşonlu|gömlek|tişört/], nineties: [/düz jean|siyah jean|pantolon/, /loafer|babet|topuklu/], y2k: [/body|atlet|dar tişört|pembe hırka/, /bol jean|kargo/],
     'vintage-street': [/kolej|denim ceket/, /bol jean|kargo/], boho: [/süet|ispanyol/, /çizme|bot/], grunge: [/ekose/, /deri ceket|denim ceket/, /postal|bot/], grandpa: [/yelek|hırka|fitilli/, /loafer/], eighties: [/bol blazer/, /jean/], scandi: [/örgü|hırka/, /kaban|trençkot/], coastal: [/keten/, /sandalet|loafer|babet/],
     coquette: [/saten|dantel/, /babet|topuklu/], cottagecore: [/çiçekli|fırfırlı|keten/], biker: [/deri ceket/, /tişört|body|atlet/, /bot|postal/], techwear: [/yağmurluk|şişme|kolej/, /kargo/, /sneaker|koşu|postal/], 'soft-boy': [/hırka|triko|sweatshirt/, /sneaker/], western: [/kovboy|süet ceket/], resort: [/elbise|şort/, /sandalet|babet/],
-    workwear: [/işçi|süet ceket|denim ceket/, /jean|kargo/, /bot|postal/], balletcore: [/hırka|body/, /etek/, /babet/], monochrome: [], 'clean-sneaker': [/sneaker/, /pantolon/],
+    workwear: [/işçi|süet ceket|denim ceket/, /jean|kargo/, /bot|postal/], balletcore: [/hırka|body/, /etek/, /babet/], monochrome: [], casual: [/jean|chino|pantolon|şort/, /triko|gömlek|polo|sweatshirt|hırka/, /sneaker|bot|loafer/], oxford: [/gömlek/, /loafer|klasik/, /chino|pantolon|jean/], 'business-formal': [/blazer|palto|kaban/, /gömlek|bluz/, /klasik|topuklu/], cocktail: [/elbise|blazer|bluz/, /topuklu|babet|klasik|loafer/],
+    preppy: [/kolej|blazer|polo|yelek|triko|gömlek/, /loafer|sneaker/], 'hip-hop': [/şişme|kolej/, /bol|kapüşonlu/, /postal|bot|sneaker/], rock: [/deri ceket/, /bot|postal|çizme/], sportswear: [/eşofman|tayt|şort/, /sneaker|koşu/], utility: [/haki|kargo/, /bot|postal|sneaker/], nautical: [/çizgili/], tenniscore: [/polo/, /etek|şort/, /sneaker/], punk: [/deri ceket/, /ekose/, /postal|bot/], gothic: [/kadife|saten/, /postal|çizme|bot/],
+    'city-boy': [/gömlek|triko|sweatshirt|hırka/, /sneaker|loafer/], modest: [/tunik|gömlek|triko|hırka|uzun/, /pantolon|etek|elbise/], 'double-denim': [/denim ceket/, /jean/], 'retro-runner': [/retro sneaker/], riviera: [/gömlek|polo|atlet|bluz|body/, /sandalet|loafer|sneaker|babet/], 'office-siren': [/topuklu|çizme/, /etek|pantolon/], 'model-off-duty': [/tayt|eşofman/, /çizme|bot|postal|ugg|sneaker/], evening: [/elbise/], 'clean-sneaker': [/sneaker/, /pantolon/],
   };
-  const PROMISES: Record<string, RegExp[]> = { kis: [/palto|kaban/], sonbahar: [/trençkot|ceket/], ilkbahar: [/trençkot/], 'rahat-kis': [/örgü|triko|hırka|balıkçı/, /çizme|ugg|bot/], gecis: [/gömlek|blazer|denim ceket|trençkot/], 'avrupa-yazi': [/keten|elbise|gömlek/], yagmur: [/trençkot|yağmurluk/, /bot|çizme|postal/], 'soguk-sokak': [/şişme mont/, /kapüşonlu/], 'kat-kat': [/palto|kaban|trençkot/, /yelek|hırka|triko/], aksam: [/etek|elbise|pantolon/, /loafer|topuklu|çizme|babet/], havaalani: [/pantolon|eşofman|tayt/, /triko|hırka|sweat|kapüşonlu/], kahve: [/jean|tayt/], konser: [/bot|postal|sneaker/] };
+  const PROMISES: Record<string, RegExp[]> = { kis: [/palto|kaban/], sonbahar: [/trençkot|ceket/], ilkbahar: [/trençkot/], 'rahat-kis': [/örgü|triko|hırka|balıkçı/, /çizme|ugg|bot/], gecis: [/gömlek|blazer|denim ceket|trençkot/], 'avrupa-yazi': [/keten|elbise|gömlek/], yagmur: [/trençkot|yağmurluk/, /bot|çizme|postal/], 'soguk-sokak': [/şişme mont/, /kapüşonlu/], 'kat-kat': [/palto|kaban|trençkot/, /yelek|hırka|triko/], aksam: [/etek|elbise|pantolon/, /loafer|topuklu|çizme|babet/], havaalani: [/pantolon|eşofman|tayt/, /triko|hırka|sweat|kapüşonlu/], kahve: [/jean|tayt/], konser: [/bot|postal|sneaker/], gorusme: [/blazer|palto|kaban|trençkot/, /pantolon|etek|elbise|chino/], dugun: [/elbise|blazer/, /topuklu|babet|klasik|loafer/], 'hafta-sonu': [/triko|gömlek|polo|hırka/, /sneaker|bot|loafer/], okul: [/gömlek|triko|yelek|hırka/, /sneaker|loafer/] };
   const wearing = ({ looks, items }: (typeof dressed)[number]) => looks[0].itemIds.map(id => items.find(item => item.id === id)!);
   it('keeps the promise of every subject it names', () => {
     const broken = dressed.flatMap(entry => {
@@ -173,11 +175,11 @@ describe('the style library', () => {
   });
   it('does not answer three different subjects with the same clothes', () => {
     const count = new Map<string, string[]>();
-    for (const entry of dressed) { const key = [entry.who, ...wearing(entry).filter(item => item.category !== 'Ayakkabılar').map(item => item.name).sort()].join('|'); count.set(key, [...(count.get(key) ?? []), entry.subject.ask]); }
+    for (const entry of dressed.slice(0, dressed.length - EVERYDAY.flatMap(subject => subject.who ?? ['', '']).length)) { const key = [entry.who, ...wearing(entry).filter(item => item.category !== 'Ayakkabılar').map(item => item.name).sort()].join('|'); count.set(key, [...(count.get(key) ?? []), entry.subject.ask]); }
     expect([...count].filter(([, subjects]) => subjects.length > 2)).toEqual([]);
   });
   it('does not lend out a name: without its pieces a look is not named, and the gap is told', () => {
-    const plainShoes = HIS.filter(item => !/loafer/.test(item.name)), looks = recommend(plainShoes, { ...DEFAULT_PREFERENCES, directions: ['old-money'] }, 'Günlük', [], [], [], [], { weather: { temperature: 12 }, profile: { name: '', gender: 'Erkek', brands: [], collections: ['Erkek'] } });
+    const plainShoes = HIS.filter(item => !/loafer|klasik ayakkabı/.test(item.name)), looks = recommend(plainShoes, { ...DEFAULT_PREFERENCES, directions: ['old-money'] }, 'Günlük', [], [], [], [], { weather: { temperature: 12 }, profile: { name: '', gender: 'Erkek', brands: [], collections: ['Erkek'] } });
     expect(looks.some(outfit => outfit.direction === 'old-money')).toBe(false);
     expect(looks[0].reason).toContain('Old money için dolabına loafer eklenirse tamamlanır.');
     expect(missingFor(HIS, 'old-money')).toBeUndefined();
