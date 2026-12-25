@@ -1,5 +1,6 @@
 import { AppData, Garment, Occasion, Outfit, outfitId, recommend, tastes } from './domain';
 import { available } from './wardrobe-tools';
+import { turkeyDate } from './turkey-date';
 
 export type Weather = { temperature: number; rain: boolean; wind: number; source: 'manual' | 'forecast'; fetchedAt?: string; expiresAt?: string };
 export type DayPlan = { id: string; title: string; date: string; time: string; endTime: string; city: string; venue: string; outdoors: boolean; occasion: Occasion; weather?: Weather; outfit?: Outfit };
@@ -11,7 +12,7 @@ export const CITIES = [
   { name: 'Gaziantep', lat: 37.07, lon: 37.38 }, { name: 'Trabzon', lat: 41, lon: 39.72 },
   { name: 'Samsun', lat: 41.29, lon: 36.33 }, { name: 'Erzurum', lat: 39.9, lon: 41.27 },
 ];
-export function turkeyDate(date = new Date()) { return new Date(date.getTime() + 10800000).toISOString().slice(0, 10); }
+export { turkeyDate };
 export function planRange(plan: Pick<DayPlan, 'date' | 'time' | 'endTime'>) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(plan.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(plan.time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(plan.endTime)) throw new Error('Tarihi YYYY-AA-GG, saatleri SS:DD olarak gir.');
   const start = new Date(`${plan.date}T${plan.time}:00+03:00`);
@@ -53,4 +54,21 @@ export function weatherForPlan(forecast: Forecast, plan: DayPlan, now = Date.now
   if (!hours.length || Date.parse(hours[0].time) > +start || Date.parse(hours[hours.length - 1].time) < +end - 3600000) return;
   if (hours.some((hour, i) => i > 0 && Date.parse(hour.time) - Date.parse(hours[i - 1].time) > 3600000)) return;
   return { temperature: Math.round(Math.min(...hours.map(hour => hour.temperature))), wind: Math.max(...hours.map(hour => hour.wind)), rain: hours.some(hour => hour.rain), source: 'forecast', fetchedAt: forecast.fetchedAt, expiresAt: forecast.expiresAt };
+}
+
+const byTime = (a: DayPlan, b: DayPlan) => (a.date + a.time).localeCompare(b.date + b.time);
+/** Plans that are not over yet, soonest first. */
+export const upcoming = (data: AppData, now = new Date()): DayPlan[] => (data.plans ?? []).filter(plan => +planRange(plan).end > +now).sort(byTime);
+export const plansOn = (data: AppData, date: string): DayPlan[] => (data.plans ?? []).filter(plan => plan.date === date).sort(byTime);
+
+/** The outfit the person already settled for a day: what they wore, or the plan that comes first and is not over. */
+export function settledOutfit(data: AppData, date: string, now = new Date()): Outfit | undefined {
+  if (data.worn?.date === date) return data.worn.outfit;
+  return upcoming(data, now).find(plan => plan.date === date && plan.outfit)?.outfit;
+}
+/** Puts an outfit on a day. Without a plan to join it becomes the outfit for the whole day and replaces the earlier one. */
+export function placeOutfit(data: AppData, outfit: Outfit, date: string, planId = `gun-${date}`): AppData {
+  const plans = data.plans ?? [], known = plans.find(plan => plan.id === planId);
+  const plan: DayPlan = known ? { ...known, outfit } : { id: planId, title: 'Günün kombini', date, time: '08:00', endTime: '23:00', city: data.weatherCity ?? '', venue: '', outdoors: true, occasion: outfit.occasion, outfit };
+  return { ...data, plans: [...plans.filter(entry => entry.id !== planId), plan].slice(-100) };
 }

@@ -1,0 +1,60 @@
+import React from 'react';
+import { Linking, Pressable, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { AppData, Garment, Outfit } from './domain';
+import { DailyOutfit, DayWeather } from './daily';
+import { DayPlan, turkeyDate, upcoming } from './day-planner';
+import type { Look } from './look';
+import { Big, Line, PageHead, Section, s } from './page-ui';
+import { OutfitRack } from './outfit-rack';
+import { dayLog, editDay, guided, nextMeal, targets, toggleMeal, total, WATER_GLASSES, weekday, Wellness, WORKOUTS } from './wellness';
+import { C, T } from './theme';
+
+type Props = {
+  data: AppData; daily?: DailyOutfit; weather?: DayWeather; look: Look; start?: React.ReactNode;
+  onWellness: (change: (previous: Wellness) => Wellness) => void; onWorn: (outfit: Outfit) => void; onWash: (outfit: Outfit) => void;
+  onChange: (outfit?: Outfit) => void; onGarment: (item: Garment) => void; onOpen: (outfit: Outfit) => void; onPlan: (plan?: DayPlan) => void;
+  onMenu: () => void; onBalance: () => void; onSport: () => void; onCity: () => void; onAdd: () => void;
+};
+const lower = (text: string) => text.toLocaleLowerCase('tr');
+// The weather asks for shoes and a coat; say it in one sentence.
+function advice(look: Look): string {
+  const shoes = look.find(row => row.slot === 'Ayakkabı')?.text, coat = look.find(row => row.slot === 'Mont')?.text;
+  if (!shoes || !coat) return '';
+  return coat === 'Mont gerekmez' ? `${shoes} yeterli, mont gerekmez.` : `Dışarıda ${lower(coat)} ve ${lower(shoes)} iyi gider.`;
+}
+
+/** The day in one place: weather, outfit, the next meal, water, and what is planned. Everything else is one tap away. */
+export function TodayPage({ data, daily, weather, look, start, ...on }: Props) {
+  const now = new Date(), date = turkeyDate(now), hour = new Date(now.getTime() + 10800000).getUTCHours(), w = data.wellness, full = !!w && guided(w);
+  const worn = data.worn?.date === date, outfit = daily?.outfit, meal = full ? nextMeal(w, date, hour) : undefined;
+  const plans = upcoming(data, now).filter(plan => plan.date === date && plan.id !== `gun-${date}`), workout = full ? WORKOUTS[w.goal][weekday(date)] : undefined;
+  const left = full ? Math.round(targets(w).kcal - total(dayLog(w, date).entries).kcal) : 0, water = w ? dayLog(w, date).water : 0;
+  const dirty = worn && data.items.some(item => outfit?.itemIds.includes(item.id) && ['Üstler', 'Altlar', 'Elbiseler'].includes(item.category) && !item.laundry);
+  return <>
+    <PageHead kicker={now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' })} title={worn ? 'Bugün tamam.' : outfit ? 'Bugün hazır.' : 'Güne başlayalım.'}>
+      <Pressable accessibilityRole="button" accessibilityLabel={weather ? `${weather.label}. Şehrini değiştir` : 'Hava için şehrini seç'} onPress={on.onCity} style={{ alignItems: 'flex-end', minHeight: 44, justifyContent: 'center' }}>
+        {weather ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name={weather.rain ? 'rainy-outline' : 'partly-sunny-outline'} size={22} color={C.ink} /><Text style={[T.title(22), { color: C.ink }]}>{weather.temperature}</Text></View><Text style={s.muted}>{data.weatherCity}</Text></>
+          : data.weatherCity === undefined ? <><Ionicons name="partly-sunny-outline" size={22} color={C.coral} /><Text style={s.link}>Şehrini seç</Text></> : data.weatherCity ? <Text style={s.muted}>{data.weatherCity}</Text> : null}
+      </Pressable>
+    </PageHead>
+    {start ?? (outfit ? <View style={{ marginTop: 16 }}>
+      <OutfitRack parts={daily.items} height={300} onSelect={on.onGarment} />
+      {!worn && <Text style={[s.muted, { marginTop: 10 }]}>{advice(look) || 'Bir parçaya dokun, sayfası açılsın.'}</Text>}
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+        {worn ? <>{dirty && <Big flex={1} secondary label="Çamaşıra at" icon="water-outline" onPress={() => on.onWash(outfit)} />}<Big flex={1} secondary label="Yarını seç" icon="calendar-outline" onPress={() => on.onChange()} /></>
+          : <><Big flex={1.35} label="Bugün giydim" icon="checkmark" onPress={() => on.onWorn(outfit)} /><Big flex={1} secondary label="Değiştir" onPress={() => on.onChange(outfit)} /></>}
+      </View>
+    </View> : <View style={[s.panel, { marginTop: 16, gap: 12, padding: 20 }]}><Text style={[T.title(23), { color: C.ink }]}>Kombin için birkaç parça daha</Text><Text style={s.muted}>Günün kombini için temiz bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor.</Text><Big label="Parça ekle" icon="add" onPress={on.onAdd} /></View>)}
+    <Section title="Günün akışı">
+      {!w ? <Line icon="restaurant-outline" title="Beslenme planını oluştur" detail="Kalorini, menünü ve suyunu burada gör. İsteğe bağlı." onPress={on.onBalance} />
+        : <>{full && (meal ? <Line icon="restaurant-outline" title={`${meal.meal.slot}: ${meal.meal.name}`} detail={`Menünden · ${left >= 0 ? `bugün ${left.toLocaleString('tr-TR')} kcal kaldı` : `hedefin ${(-left).toLocaleString('tr-TR')} kcal üzerinde`}`} action="Yedim" actionLabel={`${meal.meal.name}, yedim`} onAction={() => on.onWellness(v => toggleMeal(v, date, meal))} onPress={on.onMenu} />
+          : <Line icon="restaurant-outline" title="Menündeki öğünler tamam" detail={left >= 0 ? `Bugün ${left.toLocaleString('tr-TR')} kcal kaldı` : `Hedefin ${(-left).toLocaleString('tr-TR')} kcal üzerinde`} onPress={on.onBalance} />)}
+          <Line icon="water-outline" title="Su" detail={water >= WATER_GLASSES ? `${water} bardak, tamam` : `${WATER_GLASSES} bardaktan ${water} tanesi tamam`} action={water < WATER_GLASSES ? '+ 1' : undefined} actionLabel="Bir bardak su ekle" onAction={() => on.onWellness(v => editDay(v, date, day => ({ ...day, water: Math.min(WATER_GLASSES, day.water + 1) })))} onPress={on.onBalance} />
+          {workout && !workout.rest && <Line icon="walk-outline" title={workout.title} detail={workout.detail} action="Kombini" actionLabel="Spor kombinimi göster" onAction={on.onSport} onPress={on.onBalance} />}</>}
+      {plans.map(plan => <Line key={plan.id} icon="calendar-outline" title={`${plan.time} ${plan.title}`} detail={plan.outfit ? 'Kombinin hazır' : 'Kombini henüz seçilmedi'} onPress={() => on.onPlan(plan)} />)}
+      <Line icon="add-outline" title="Güne plan ekle" detail="Yemek, iş, davet: kombini ona göre gelsin" onPress={() => on.onPlan()} last />
+    </Section>
+    {weather && <Text accessibilityRole="link" onPress={() => { Linking.openURL('https://api.met.no/doc/License').catch(() => {}); }} style={[s.muted, { fontSize: 12, marginTop: 18 }]}>Hava: MET Norway, CC BY 4.0. Tahmin gün içinde değişebilir.</Text>}
+  </>;
+}

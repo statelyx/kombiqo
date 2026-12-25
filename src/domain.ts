@@ -13,7 +13,7 @@ export type Outfit = { id: string; itemIds: string[]; occasion: Occasion; title:
 export type Preferences = { styles: Style[]; exploration: boolean; fits: Fit[] };
 export type Profile = { name: string; age?: number; gender: string; brands: string[]; collections?: string[]; coverage?: string; occasions?: Occasion[] };
 export type Feedback = { id: string; styles: Style[]; liked: boolean; reason?: string };
-export type AppData = { version: 1; items: Garment[]; preferences: Preferences; saved: Outfit[]; rejected: string[]; onboarded: boolean; profile?: Profile; feedback?: Feedback[]; trips?: { id: string; name: string; outfits: Outfit[]; packed?: string[] }[]; plans?: DayPlan[]; onlineAnalysis?: boolean; onlinePress?: boolean; reminderHour?: number; wellness?: Wellness; weatherCity?: string; design?: Style };
+export type AppData = { version: 1; items: Garment[]; preferences: Preferences; saved: Outfit[]; rejected: string[]; onboarded: boolean; profile?: Profile; feedback?: Feedback[]; trips?: { id: string; name: string; outfits: Outfit[]; packed?: string[] }[]; plans?: DayPlan[]; onlineAnalysis?: boolean; onlinePress?: boolean; reminderHour?: number; wellness?: Wellness; weatherCity?: string; design?: Style; worn?: { date: string; outfit: Outfit } };
 export const COLORS = [{ name: 'Ekru', hex: '#E7DFD0' }, { name: 'Lacivert', hex: '#19243B' }, { name: 'Gri', hex: '#858585' }, { name: 'Siyah', hex: '#343432' }, { name: 'Mavi', hex: '#819BAD' }, { name: 'Kahve', hex: '#826652' }, { name: 'Yeşil', hex: '#7B8469' }, { name: 'Beyaz', hex: '#F4F2ED' }, { name: 'Pembe', hex: '#CEA5A1' }, { name: 'Bordo', hex: '#824B52' }, { name: 'Kırmızı', hex: '#B23A3A' }, { name: 'Turuncu', hex: '#C9763F' }, { name: 'Sarı', hex: '#D9B650' }, { name: 'Mor', hex: '#7A6391' }];
 export const DEFAULT_PREFERENCES: Preferences = { styles: ['Minimal', 'Sokak stili'], fits: ['Düz', 'Bol'], exploration: true };
 export const DEMO_ITEMS: Garment[] = [
@@ -110,7 +110,7 @@ export function saveItem(data: AppData, item: Garment): AppData {
   return { ...base, onboarded: true, items: previous ? base.items.map(entry => entry.id === item.id ? item : entry) : [...base.items, item] };
 }
 export function removeItem(data: AppData, id: string): AppData {
-  return { ...data, items: data.items.filter(item => item.id !== id), saved: data.saved.filter(outfit => !outfit.itemIds.includes(id)), rejected: [], plans: data.plans?.map(plan => plan.outfit?.itemIds.includes(id) ? { ...plan, outfit: undefined } : plan), trips: data.trips?.map(trip => ({ ...trip, outfits: trip.outfits.filter(outfit => !outfit.itemIds.includes(id)) })) };
+  return { ...data, items: data.items.filter(item => item.id !== id), saved: data.saved.filter(outfit => !outfit.itemIds.includes(id)), rejected: [], plans: data.plans?.map(plan => plan.outfit?.itemIds.includes(id) ? { ...plan, outfit: undefined } : plan), trips: data.trips?.map(trip => ({ ...trip, outfits: trip.outfits.filter(outfit => !outfit.itemIds.includes(id)) })), worn: data.worn?.outfit.itemIds.includes(id) ? undefined : data.worn };
 }
 
 export function styleAffinity(feedback: Feedback[] = []): Partial<Record<Style, number>> {
@@ -168,6 +168,7 @@ const isStoredData = (data: any, version: number) =>
   (data.onlineAnalysis === undefined || typeof data.onlineAnalysis === 'boolean') &&
   (data.onlinePress === undefined || typeof data.onlinePress === 'boolean') &&
   (data.weatherCity === undefined || (typeof data.weatherCity === 'string' && data.weatherCity.length <= 40)) &&
+  (data.worn === undefined || (/^\d{4}-\d{2}-\d{2}$/.test(data.worn?.date) && isOutfit(data.worn.outfit))) &&
   (data.design === undefined || STYLES.includes(data.design)) &&
   (data.reminderHour === undefined || (Number.isInteger(data.reminderHour) && data.reminderHour >= 0 && data.reminderHour <= 23)) &&
   (data.wellness === undefined || isWellness(data.wellness)) &&

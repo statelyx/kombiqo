@@ -156,6 +156,22 @@ export function logWeight(w: Wellness, date: string, kg: number): Wellness {
   return { ...w, weights: [...w.weights.filter(entry => entry.date !== date), { date, kg }].sort((a, b) => a.date.localeCompare(b.date)).slice(-365) };
 }
 
+const entryId = () => `y-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+export const isEaten = (w: Wellness, date: string, slot: Slot) => dayLog(w, date).entries.some(entry => entry.meal === slot);
+/** Marks a planned meal as eaten, or takes the mark back. The day keeps the menu it had at that moment. */
+export function toggleMeal(w: Wellness, date: string, planned: PlannedMeal): Wellness {
+  const { meal } = planned, done = isEaten(w, date, meal.slot), menu = dayMenu(w, date);
+  return editDay(w, date, day => ({ ...day,
+    entries: done ? day.entries.filter(entry => entry.meal !== meal.slot) : [...day.entries, { ...planned.nutrition, id: entryId(), name: meal.name, meal: meal.slot }],
+    meals: Object.fromEntries(menu.map(item => [item.meal.slot, item.meal.id])) }));
+}
+// The hour after which a meal is no longer the next one.
+const UNTIL: [Slot, number][] = [['Kahvaltı', 11], ['Öğle', 15], ['Ara öğün', 18], ['Akşam', 24]];
+export function nextMeal(w: Wellness, date: string, hour: number): PlannedMeal | undefined {
+  const menu = dayMenu(w, date);
+  return UNTIL.filter(([slot, until]) => hour < until && !isEaten(w, date, slot)).flatMap(([slot]) => menu.find(entry => entry.meal.slot === slot) ?? [])[0];
+}
+
 export type Habit = { id: string; title: string; detail: string };
 export type Workout = { title: string; detail: string; rest?: boolean };
 const WALK: Workout = { title: 'Tempolu yürüyüş · 30 dk', detail: 'Konuşabildiğin ama şarkı söyleyemediğin bir tempo yeterli.' };

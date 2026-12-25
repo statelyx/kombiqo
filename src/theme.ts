@@ -75,6 +75,9 @@ export const T = {
   r: (radius: number) => Math.round(radius * T.round),
 };
 
+/** The stage of the current design; read it while rendering, like C and T. */
+export const STAGE: Theme['stage'] = { ...KOMBIQO.stage };
+
 const refresh: (() => void)[] = [];
 // A style sheet built from C and T that is rebuilt whenever the design changes.
 export function themed<S extends object>(build: () => S): S {
@@ -87,7 +90,7 @@ export function applyTheme(design?: Style): Theme {
   const next = themeFor(design);
   if (next !== current) {
     current = next;
-    Object.assign(C, next.colors); Object.assign(T, next.type);
+    Object.assign(C, next.colors); Object.assign(T, next.type); Object.assign(STAGE, next.stage);
     refresh.forEach(run => run());
   }
   return next;

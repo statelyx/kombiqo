@@ -1,5 +1,5 @@
 import { AppData, Garment, Occasion, Outfit, recommend, tastes } from './domain';
-import { DayPlan, dayOutfits, Forecast, turkeyDate, Weather, weatherForPlan } from './day-planner';
+import { DayPlan, dayOutfits, Forecast, settledOutfit, turkeyDate, Weather, weatherForPlan } from './day-planner';
 import { Look, lookFor } from './look';
 
 export type DayWeather = { label: string; temperature: string; rain: boolean; low: number; wind: number };
@@ -24,7 +24,7 @@ function describe(forecast: Forecast, plan: DayPlan, { rain, wind }: Weather): D
   return { temperature, rain, low, wind, label: `${plan.city} ${temperature}${rain ? ', yağışlı' : ''}` };
 }
 
-// One outfit per day. Days covered by the forecast are matched to the weather; the others
+// One outfit per day. What the person planned or wore comes first. Days covered by the forecast are matched to the weather; the others
 // take turns through the best matches, so the suggestion changes daily but not within a day.
 function planDays(data: AppData, now: Date, forecast: Forecast | undefined, days: number): Day[] {
   const hidden = new Set([...data.rejected, ...data.saved.map(entry => entry.id)]);
@@ -36,7 +36,7 @@ function planDays(data: AppData, now: Date, forecast: Forecast | undefined, days
     const plan = planFor(data, date, now);
     const weather = forecast && data.weatherCity ? weatherForPlan(forecast, plan, now.getTime()) : undefined;
     const matched = weather ? dayOutfits(data, { ...plan, weather }).filter(outfit => !hidden.has(outfit.id)) : [];
-    const outfit = matched.length ? matched[turn % matched.length] : ideas[turn % 7 % (ideas.length || 1)];
+    const outfit = settledOutfit(data, plan.date, now) ?? (matched.length ? matched[turn % matched.length] : ideas[turn % 7 % (ideas.length || 1)]);
     return { date, turn, outfit, weather: weather && forecast && describe(forecast, plan, weather) };
   });
 }
