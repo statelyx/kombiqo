@@ -41,7 +41,7 @@ export function Welcome({ data, stage, again, onDesign, onFinish, onClose, onRes
       <StageBackdrop stage={stage} width={area.width} height={area.height} horizon={.8} />
       <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 92, height: 3, backgroundColor: stage.line }} />
       <Text style={[s.brand, { marginTop: insets.top + 22 }]}>kombiqo<Text style={{ color: C.coral }}>.</Text></Text>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 80, flexDirection: 'row', justifyContent: 'center' }}>{[1, 8, 4].map((index, i) => <View key={index} style={{ marginHorizontal: -8, transform: [{ rotate: `${(i - 1) * -2}deg` }] }}><GarmentArt item={DEMO_ITEMS[index]} size={Math.min(150, Math.max(100, area.width / 2.7))} hanger /></View>)}</View>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 80, flexDirection: 'row', justifyContent: 'center' }}>{(['Üstler', 'Dış giyim', 'Altlar'] as const).map((category, i) => <View key={category} style={{ marginHorizontal: -8, transform: [{ rotate: `${(i - 1) * -2}deg` }] }}><GarmentArt item={DEMO_ITEMS.find(item => item.category === category)!} size={Math.min(150, Math.max(100, area.width / 2.7))} hanger /></View>)}</View>
     </View>
     <View style={{ padding: 24, paddingBottom: insets.bottom + 14, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
       <Text accessibilityRole="header" style={[s.title, T.title(34)]}>{'Dolabın, tarzın, dengen.\nHepsi bir arada.'}</Text>

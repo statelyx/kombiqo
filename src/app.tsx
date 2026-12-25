@@ -33,8 +33,8 @@ import { Analysis, fromEvidence } from './analysis-domain';
 import { onlineAnalysisAvailable } from './analysis';
 import { localEvidence } from './local-analysis';
 import { OutfitPiece, Part, partOf, plainMessage } from './cutout-domain';
-import { cutoutAvailable, cutoutHint, pressAvailable, pressGarment, readOutfit, removeBackground } from './cutout';
-import { checkPicture, onShelf, studioPicture } from './studio';
+import { cutoutAvailable, cutoutHint, pressAvailable, readOutfit, removeBackground } from './cutout';
+import { onShelf, pressPiece, studioPicture } from './studio';
 import { OutfitPick } from './outfit-pick';
 import { pressDisclosure } from './press-domain';
 import { useFonts } from 'expo-font';
@@ -58,7 +58,7 @@ function Empty({ title, body, action, onPress, icon = 'shirt-outline' }: { title
 const GarmentCard = React.memo(function GarmentCard({ item, onSelect }: { item: Garment; onSelect: (item: Garment) => void }) {
   const motion = useRef(new Animated.Value(0)).current;
   const animate = useCallback(() => { Animated.sequence([Animated.timing(motion, { toValue: 1, duration: 130, useNativeDriver: true }), Animated.spring(motion, { toValue: 0, friction: 3, useNativeDriver: true })]).start(); }, [motion]);
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}, detayları aç`} onPressIn={animate} onPress={() => onSelect(item)} style={s.garmentCard}><Animated.View style={{ backgroundColor: C.tile, borderRadius: T.r(16), transform: [{ rotate: motion.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-7deg'] }) }] }}><GarmentArt item={item} size={142} hanger /></Animated.View><Text style={s.itemName} numberOfLines={1}>{item.name}</Text><Text style={s.meta}>{onShelf(item) ? `${item.fit} kesim · ${item.colorName}` : 'Stüdyo görseli yok'}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}, detayları aç`} onPressIn={animate} onPress={() => onSelect(item)} style={s.garmentCard}><Animated.View style={{ backgroundColor: C.tile, borderRadius: T.r(16), transform: [{ rotate: motion.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-7deg'] }) }] }}><GarmentArt item={item} size={142} hanger /></Animated.View><Text style={s.itemName} numberOfLines={1}>{item.name}</Text><Text style={s.meta}>{!onShelf(item) ? 'Stüdyo görseli yok' : item.similar ? `Benzer görsel · ${item.colorName}` : `${item.fit} kesim · ${item.colorName}`}</Text></Pressable>;
 });
 
 export default function App() { return <SafeAreaProvider><ErrorBoundary><Main /></ErrorBoundary></SafeAreaProvider>; }
@@ -143,12 +143,13 @@ function Main() {
   // Makes product pictures one after the other. A piece whose picture fails stays in the list with its own photo.
   async function makeStudio(items: Garment[]) {
     if (studio) return;
-    let made = 0, failed = 0, problem = '';
+    let made = 0, alike = 0, failed = 0, problem = '';
     for (const [index, item] of items.entries()) {
       setStudio(`Stüdyo görselin hazırlanıyor · ${index + 1}/${items.length}`);
       try {
-        const image = persistPhoto(await studioPicture(item));
-        setData(previous => ({ ...previous, items: previous.items.map(entry => entry.id === item.id && entry.image === item.image ? { ...entry, image, originalImage: entry.originalImage ?? item.image, cutout: true, studio: true, brush: [] } : entry) }));
+        const picture = await studioPicture(item), image = persistPhoto(picture.image);
+        if (picture.similar) alike++;
+        setData(previous => ({ ...previous, items: previous.items.map(entry => entry.id === item.id && entry.image === item.image ? { ...entry, image, originalImage: entry.originalImage ?? item.image, cutout: true, studio: true, similar: picture.similar, brush: [] } : entry) }));
         made++;
       } catch (error) {
         failed++;
@@ -157,7 +158,8 @@ function Main() {
       }
     }
     setStudio('');
-    setNotice(!problem ? `${made} parça askıda yerini aldı.` : `${made ? `${made} parça hazır, ${failed} parça olmadı. ` : ''}${problem}`);
+    const note = alike ? ` ${alike} parçada ürünün aynısı çıkmadı, benzer görsel kullanıldı.` : '';
+    setNotice(!problem ? `${made} parça yerini aldı.${note}` : `${made ? `${made} parça hazır, ${failed} parça olmadı.${note} ` : ''}${problem}`);
   }
   function askStudio(items: Garment[]) {
     if (!pressAvailable || !items.length) return;
@@ -255,7 +257,7 @@ function Main() {
     <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {tab === 'wardrobe' && <>
         <View style={s.headingRow}><View style={{ flex: 1 }}><Text style={s.eyebrow}>AZ PARÇA. DAHA ÇOK OLASILIK.</Text><Text style={s.title}>Senin gardırobun.</Text><Text style={s.body}>{data.items.length ? `${data.items.length} parça, keşfedilecek yeni eşleşmeler.` : 'İyi kombinler, elindekilerle başlar.'}</Text></View><Pressable onPress={() => setEditor('new')} accessibilityRole="button" accessibilityLabel="Yeni kıyafet ekle" style={s.addButton}><Icon name="add" color={C.white} size={26} /></Pressable></View>
-        {!data.onboarded && <View style={s.welcome}><View style={s.row}><Icon name="sunny-outline" color={C.coral} /><Text style={s.cardLabel}>TANIŞALIM MI?</Text></View><Text style={s.welcomeTitle}>{'Yeni kıyafet değil,\nyeni bir bakış.'}</Text><Text style={s.body}>Dolabındaki parçaları bir araya getir. Tarzını keşfet, sana uyan kombinleri sakla.</Text><View style={s.welcomeArt}>{[DEMO_ITEMS[0], DEMO_ITEMS[3], DEMO_ITEMS[6]].map(item => <GarmentArt key={item.id} item={item} size={92} />)}</View><Button label="İlk kıyafetimi ekle" icon="add" onPress={() => setEditor('new')} /><Button secondary label="Örnek gardıropla keşfet" onPress={() => setData(previous => ({ ...previous, items: [...DEMO_ITEMS], onboarded: true }))} /><Text style={s.fine}>Fotoğrafların ve tercihlerin bu cihazda saklanır.</Text></View>}
+        {!data.onboarded && <View style={s.welcome}><View style={s.row}><Icon name="sunny-outline" color={C.coral} /><Text style={s.cardLabel}>TANIŞALIM MI?</Text></View><Text style={s.welcomeTitle}>{'Yeni kıyafet değil,\nyeni bir bakış.'}</Text><Text style={s.body}>Dolabındaki parçaları bir araya getir. Tarzını keşfet, sana uyan kombinleri sakla.</Text><View style={s.welcomeArt}>{(['Üstler', 'Altlar', 'Ayakkabılar'] as const).map(category => DEMO_ITEMS.find(item => item.category === category)!).map(item => <GarmentArt key={item.id} item={item} size={92} tile={theme.dark ? C.tile : undefined} />)}</View><Button label="İlk kıyafetimi ekle" icon="add" onPress={() => setEditor('new')} /><Button secondary label="Örnek gardıropla keşfet" onPress={() => setData(previous => ({ ...previous, items: [...DEMO_ITEMS], onboarded: true }))} /><Text style={s.fine}>Fotoğrafların ve tercihlerin bu cihazda saklanır.</Text></View>}
         {data.onboarded && <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>{(['Tümü', ...CATEGORIES] as const).map(category => <Chip key={category} label={category} selected={filter === category} onPress={() => setFilter(category)} />)}</ScrollView>
           {!rails.total && <Empty title={query ? 'Bu parça görünmüyor' : 'Burada henüz bir parça yok'} body={query ? 'Başka bir isim veya renk ile aramayı dene.' : 'Fotoğrafını ekle, gardırobunda yerini alsın.'} action="Kıyafet ekle" onPress={() => setEditor('new')} />}
@@ -350,6 +352,7 @@ function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAllowed, o
   const [cleanedPhoto, setCleanedPhoto] = useState(item?.cutout && !item.studio ? item.image : undefined);
   const [isCutout, setIsCutout] = useState(item?.cutout ?? false);
   const [pressedPhoto, setPressedPhoto] = useState(item?.studio ? item.image : undefined);
+  const [similar, setSimilar] = useState(!!item?.similar);
   const [askPress, setAskPress] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
@@ -436,16 +439,15 @@ function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAllowed, o
     try {
       let cleaned = cleanedPhoto;
       if (!cleaned) { cleaned = await removeBackground(originalPhoto, category === 'Ayakkabılar', partOf(category) === 'object' || part === 'auto' ? partOf(category) : part); setCleanedPhoto(cleaned); }
-      const pressed = await pressGarment(cleaned, category, worn);
-      await checkPicture(pressed, { category });
-      setPressedPhoto(pressed); choosePhoto(pressed, true);
+      const pressed = await pressPiece(cleaned, { category, subtype, colorName: color.name, worn });
+      setSimilar(pressed.similar); setPressedPhoto(pressed.image); choosePhoto(pressed.image, true);
     } catch (error) { setPhotoError(plainMessage(error, 'Ütüleme tamamlanamadı. Fotoğrafların korundu.')); }
     finally { setBusy(false); }
   }
   // An untouched photo keeps what was known about it; a new one was read on this screen.
   const worn = person || (originalPhoto === (item?.originalImage ?? item?.image) && !!item?.worn);
   function choosePhoto(next: string | undefined, cut: boolean) { setPhoto(next); setIsCutout(cut); setBrush([]); }
-  const preview: Garment = { id: 'preview', brand: brand || undefined, name: name || 'Yeni parça', category, color: color.hex, colorName: color.name, fit, styles, occasions, image: photo, cutout: isCutout, studio: !!photo && photo === pressedPhoto, worn, subtype: SUBTYPES[category].includes(subtype) ? subtype : undefined, collection, coverage, backdrop, brush, secondImage, secondOriginal, secondCutout, preferredAngle, laundry, warmth, seasons, rainReady, lastWorn: item?.lastWorn, wearCount: item?.wearCount };
+  const preview: Garment = { id: 'preview', brand: brand || undefined, name: name || 'Yeni parça', category, color: color.hex, colorName: color.name, fit, styles, occasions, image: photo, cutout: isCutout, studio: !!photo && photo === pressedPhoto, similar: !!photo && photo === pressedPhoto && similar, worn, subtype: SUBTYPES[category].includes(subtype) ? subtype : undefined, collection, coverage, backdrop, brush, secondImage, secondOriginal, secondCutout, preferredAngle, art: item?.art, laundry, warmth, seasons, rainReady, lastWorn: item?.lastWorn, wearCount: item?.wearCount };
   async function addSingle() {
     if (!originalPhoto || busy) return;
     setOutfit([]); setBusy(true);
@@ -469,7 +471,7 @@ function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAllowed, o
   return <Modal visible animationType="slide" onRequestClose={onClose}><SafePage><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><View style={[s.app, { flex: 1 }]}><View style={s.editorHeader}><Text style={s.sectionTitle}>{item ? 'Parçanı düzenle' : 'Gardırobuna ekle'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Kıyafet düzenleyiciyi kapat" onPress={onClose} style={s.iconButton}><Icon name="close" /></Pressable></View><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
     <View style={s.photoPreview}><GarmentArt item={preview} size={180} hanger tile={C.tile} />{busy ? <View style={s.row}><ActivityIndicator color={C.coral} /><Text style={s.meta}>Kıyafetin algılanıyor…</Text></View> : <Text accessibilityLiveRegion="polite" style={[s.meta, { textAlign: 'center' }]}>{!photo ? 'Fotoğraf seç; türünü, rengini ve adını telefonun doldursun.' : reading || 'Fotoğrafın hazır'}</Text>}
       {!!photoError && !busy && <Text accessibilityLiveRegion="polite" style={[s.error, { marginTop: 8, textAlign: 'center' }]}>{photoError}</Text>}
-      {(cleanedPhoto || pressedPhoto) && !busy && <View style={[s.wrap, { justifyContent: 'center' }]}><Chip label="Orijinal" selected={!isCutout} onPress={() => choosePhoto(originalPhoto, false)} />{cleanedPhoto && <Chip label="Temizlenmiş" selected={isCutout && photo !== pressedPhoto} onPress={() => choosePhoto(cleanedPhoto, true)} />}{pressedPhoto && <Chip label="Ütülenmiş" selected={photo === pressedPhoto} onPress={() => choosePhoto(pressedPhoto, true)} />}</View>}
+      {(cleanedPhoto || pressedPhoto) && !busy && <View style={[s.wrap, { justifyContent: 'center' }]}><Chip label="Orijinal" selected={!isCutout} onPress={() => choosePhoto(originalPhoto, false)} />{cleanedPhoto && <Chip label="Temizlenmiş" selected={isCutout && photo !== pressedPhoto} onPress={() => choosePhoto(cleanedPhoto, true)} />}{pressedPhoto && <Chip label={similar ? 'Benzer görsel' : 'Ütülenmiş'} selected={photo === pressedPhoto} onPress={() => choosePhoto(pressedPhoto, true)} />}</View>}
     </View>
     {person && cutoutAvailable && !busy && <View style={s.panel}><Text style={s.sectionTitle}>Hangi parçayı ekleyelim?</Text><View style={[s.wrap, { marginTop: 4 }]}>{([['upper', 'Üstteki'], ['lower', 'Alttaki'], ['all', 'Tek parça']] as const).map(([value, label]) => <Chip key={value} label={label} selected={part === value || (part === 'auto' && partOf(category) === value)} onPress={() => { void takePart(value); }} />)}</View><Text style={s.fine}>Elinin veya telefonunun kapattığı yerler eksik kalır.</Text></View>}<Button secondary label={busy ? 'Fotoğraf hazırlanıyor…' : photo ? 'Fotoğrafı değiştir' : 'Galeriden fotoğraf seç'} icon="image-outline" onPress={() => pickPhoto()} disabled={busy} />{Platform.OS !== 'web' && <Button secondary label="Kamerayla çek" icon="camera-outline" onPress={() => pickPhoto(true)} disabled={busy} />}
     <Button secondary label="Görsel yapıştır" icon="clipboard-outline" onPress={pastePhoto} disabled={busy} /><Text style={s.fine}>Zara veya başka bir mağazadan aldığın ürünün ekran görüntüsünü galeriden seçebilir, kopyaladığın görseli yapıştırabilirsin. Bağlantı yerine görsel kopyala; sayfa yazılarını kırparak daha temiz sonuç al.</Text>
@@ -478,6 +480,7 @@ function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAllowed, o
     {cutoutAvailable ? <Button label={busy ? 'Fotoğraf işleniyor…' : cleanedPhoto ? 'Yeniden temizle' : 'Arka planı temizle'} icon="sparkles-outline" onPress={cleanPhoto} disabled={busy || !originalPhoto} /> : <Text style={s.fine}>{cutoutHint}</Text>}
     {pressAvailable && !!photo && (askPress ? <View style={{ gap: 10 }}><Text style={s.body}>{pressDisclosure}</Text><Button label="İzin ver ve ütüle" icon="shirt-outline" onPress={() => { onPressAllowed(true); void pressPhoto(); }} disabled={busy} /><Button secondary label="Vazgeç" onPress={() => setAskPress(false)} /></View>
       : <Button label={busy ? 'Fotoğraf işleniyor…' : pressedPhoto ? 'Yeniden ütüle' : 'Ütüle'} icon="shirt-outline" onPress={() => { if (pressAllowed) void pressPhoto(); else setAskPress(true); }} disabled={busy} />)}
+    {pressedPhoto && similar && <Text style={s.fine}>Fotoğraftaki ürünün aynısı net çıkmadı. Bu görsel aynı renk ve kumaşta bir benzeri.</Text>}
     {pressedPhoto && <Text style={s.fine}>Ütülenmiş görsel yapay zekâ ile hazırlanır. Küçük yazı, logo ve dikişlerde fark olabilir; orijinaliyle karşılaştır.</Text>}
     <SelectList label="Stüdyo fonu" options={['Krem', 'Taş', 'Şeffaf']} values={[backdrop]} onChange={v => setBackdrop(v[0])} />
     {photo && <Button secondary label="Fırçayla kenarları düzelt" disabled={busy} onPress={() => setBrushOpen(true)} />}

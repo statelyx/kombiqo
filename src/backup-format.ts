@@ -18,7 +18,7 @@ export function replacePhotos(data: AppData, resolve: (image: string) => string 
     if (!PHOTO_FIELDS.some(field => item[field])) return item;
     const next: Garment = { ...item };
     for (const field of PHOTO_FIELDS) if (item[field]) next[field] = lookup(item[field]);
-    if (item.image && !next.image) { next.image = next.originalImage; next.cutout = false; next.studio = false; next.brush = undefined; }
+    if (item.image && !next.image) { next.image = next.originalImage; next.cutout = false; next.studio = false; next.similar = false; next.brush = undefined; }
     if (item.secondImage && !next.secondImage) { next.secondImage = next.secondOriginal; next.secondCutout = false; }
     if (!next.secondImage) next.preferredAngle = 'main';
     return next;
