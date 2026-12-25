@@ -4,6 +4,7 @@ import { WellnessPage } from './wellness-page';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Animated, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafePage } from './safe-page';
 import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
@@ -337,7 +338,7 @@ function GarmentEditor({ item, online, onOnline, onClose, onSave, onDelete }: { 
       onSave({ ...preview, image, originalImage, secondImage: persistPhoto(secondImage), secondOriginal: persistPhoto(secondOriginal), id: item?.id ?? `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: name.trim(), demo: item?.demo });
     } catch { setError('Fotoğraf kaydedilemedi. Cihazındaki boş alanı kontrol edip tekrar dene.'); }
   }
-  return <Modal visible animationType="slide" onRequestClose={onClose}><SafeAreaView style={s.safe}><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><View style={[s.app, { flex: 1 }]}><View style={s.editorHeader}><Text style={s.sectionTitle}>{item ? 'Parçanı düzenle' : 'Gardırobuna ekle'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Kıyafet düzenleyiciyi kapat" onPress={onClose} style={s.iconButton}><Icon name="close" /></Pressable></View><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
+  return <Modal visible animationType="slide" onRequestClose={onClose}><SafePage><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><View style={[s.app, { flex: 1 }]}><View style={s.editorHeader}><Text style={s.sectionTitle}>{item ? 'Parçanı düzenle' : 'Gardırobuna ekle'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Kıyafet düzenleyiciyi kapat" onPress={onClose} style={s.iconButton}><Icon name="close" /></Pressable></View><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
     <SelectList label="Fotoğraf türü" options={['Düz zeminde', 'Askıda', 'Mağaza görseli', 'Kişi üzerinde']} values={[photoType]} onChange={v => setPhotoType(v[0])} />
     {photoType === 'Kişi üzerinde' && <Text style={s.fine}>Kişi üzerindeki fotoğraftan düz ve ütülü ürün üretilmez. Orijinali kullanabilir veya ürün fotoğrafı seçebilirsin.</Text>}
     <SmartAdd photo={photo} disabled={busy} online={online} onOnline={onOnline} onApply={fields => {
@@ -376,7 +377,7 @@ function GarmentEditor({ item, online, onOnline, onClose, onSave, onDelete }: { 
     <Text style={s.fieldLabel}>HANGİ TARZLARA YAKIN?</Text><View style={s.wrap}>{STYLES.map(value => <Chip key={value} label={value} selected={styles.includes(value)} onPress={() => setStyles(toggleValue(styles, value))} />)}</View>
     <Text style={s.fieldLabel}>NERELERDE GİYERSİN?</Text><View style={s.wrap}>{OCCASIONS.map(value => <Chip key={value} label={value} selected={occasions.includes(value)} onPress={() => setOccasions(toggleValue(occasions, value))} />)}</View>
     {error ? <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text> : null}<View style={{ marginTop: 24 }}><Button label="Gardırobuma kaydet" icon="checkmark" onPress={submit} disabled={busy} /></View>{onDelete && !confirmDelete && <Button secondary label="Bu parçayı kaldır" onPress={() => setConfirmDelete(true)} />}{onDelete && confirmDelete && <View accessibilityLiveRegion="polite" style={s.panel}><Text style={s.sectionTitle}>Bu parça kaldırılsın mı?</Text><Text style={s.body}>Bu parçayı içeren kayıtlı kombinler de kaldırılacak.</Text><Button label="Kaldır" disabled={busy} onPress={onDelete} /><Button secondary label="Vazgeç" onPress={() => setConfirmDelete(false)} /></View>}<Text style={s.fine}>Bilgileri kontrol et; tüm seçimleri değiştirebilirsin. Akıllı ekle yalnızca öneri sunar, sen kaydedene kadar gardırobun değişmez.</Text>
-    </ScrollView></View></KeyboardAvoidingView></SafeAreaView></Modal>;
+    </ScrollView></View></KeyboardAvoidingView></SafePage></Modal>;
 }
 
 const s = StyleSheet.create({

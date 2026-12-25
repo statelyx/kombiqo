@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafePage } from './safe-page';
 import { Analysis, hasAnalysis } from './analysis-domain';
 import { analyzePhoto, AnalysisResult, onlineAnalysisAvailable, onlineDisclosure } from './analysis';
 import { photoUri } from './photos';
@@ -51,7 +51,7 @@ export function SmartAdd({ photo, disabled, online, onOnline, onApply }: { photo
       <Pressable accessibilityRole="button" disabled={!photo || disabled} onPress={() => { void scan(); }} style={[s.button, (!photo || disabled) && { opacity: .4 }]}><Text style={s.white}>Fotoğrafı incele</Text></Pressable>
     </>}
     <Modal visible={phase !== 'idle'} animationType="fade" onRequestClose={close}>
-      <SafeAreaView style={s.safe}><ScrollView contentContainerStyle={s.content}>
+      <SafePage><ScrollView contentContainerStyle={s.content}>
         <Text style={s.kicker}>AKILLI EKLE</Text><Text style={s.heading}>{phase === 'scanning' ? 'Parçan hazırlanıyor.' : 'Son dokunuş sende.'}</Text>
         <View style={s.preview}>{photo && <Image source={{ uri: photoUri(photo) }} resizeMode="contain" style={s.image} accessibilityLabel="İncelenen kıyafet" />}{phase === 'scanning' && <Animated.View pointerEvents="none" style={[s.scan, { transform: [{ translateY: motion.interpolate({ inputRange: [0, 1], outputRange: [-90, 280] }) }] }]} />}</View>
         {phase === 'scanning' ? <Text accessibilityLiveRegion="polite" style={s.body}>{online ? 'Kıyafetin inceleniyor…' : 'Fotoğraf cihazında inceleniyor…'}</Text> : <>
@@ -61,7 +61,7 @@ export function SmartAdd({ photo, disabled, online, onOnline, onApply }: { photo
           <Text style={s.small}>Yalnızca bulunan alanlar forma aktarılır. Kaydetmeden önce tüm alanları düzenleyebilirsin.</Text>
         </>}
         <Pressable accessibilityRole="button" style={s.secondary} onPress={close}><Text style={s.body}>{phase === 'scanning' ? 'İptal et, elle devam et' : 'Değiştirmeden forma dön'}</Text></Pressable>
-      </ScrollView></SafeAreaView>
+      </ScrollView></SafePage>
     </Modal>
   </View>;
 }

@@ -1,6 +1,6 @@
 # Dengem: kalori, menü ve hedef adımları
 
-Kod: `src/wellness.ts` (hesap), `src/foods.ts` (besinler ve öğünler), `src/wellness-page.tsx` (ekran).
+Kod: `src/wellness.ts` (hesap), `src/avoid.ts` (yenmeyecekler), `src/food-catalog.ts` (kategoriler ve simgeler), `src/foods.ts` (besinler ve öğünler), `src/wellness-page.tsx` (ekran).
 
 ## Hesap
 - Dinlenme enerjisi: Mifflin-St Jeor. Cinsiyet belirtilmezse iki sabitin ortası (-78) kullanılır.
@@ -16,7 +16,12 @@ Bunlar kullanıcının güvenliği ve App Store 1.4.1 için var; kaldırmadan ö
 - Yöntem, kaynaklar ve doktora danışma notu ekranda görünür.
 
 ## Öğünler
-Öğünlerin ayrı bir kalori değeri yoktur, toplamlar her zaman malzemelerden hesaplanır. Menü her gün farklı üçer seçeneğe bakar ve kalori ile protein hedefine en yakın dörtlüyü seçer. Yeni öğün eklerken testler her beslenme biçimi ve kısıtlama için en az iki seçenek kaldığını denetler.
+Öğünlerin ayrı bir kalori değeri yoktur, toplamlar her zaman malzemelerden hesaplanır. Menü her gün farklı üçer seçeneğe bakar ve kalori ile protein hedefine en yakın dörtlüyü seçer. Yeni öğün eklerken testler her beslenme biçimi ve tek tek her kısıtlama için en az iki seçenek kaldığını denetler. Çok sayıda kısıtlama birlikte seçilip bir öğün boş kalırsa o öğün atlanır ve ekranda söylenir.
+
+## Yenmeyecekler
+- Liste `src/avoid.ts` içindedir. Anahtarlar kullanıcının kaydında saklanır, adları değiştirilmemeli.
+- Seçilenler menüden çıkar; eklenen yemeğin tarifinde varsa uyarı görünür.
+- Hardal, kereviz, acı bakla ve yumuşakçalar listede yok: malzeme kayıtlarımız bunları izlemiyor, sunmak yanlış güven verirdi. Ekranda etiketi okuma uyarısı vardır, kaldırılmamalı.
 
 ## Besin değerlerinin kaynağı
 - Tek tek besinler: USDA FoodData Central SR Legacy (kamu malı). Her kayıtta `fdc` numarası vardır; `node scripts/check-foods.mjs <klasör>` değerleri indirilen listeyle karşılaştırır.

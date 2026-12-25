@@ -1,7 +1,7 @@
 import { FreeBoard } from './free-board';
 import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafePage } from './safe-page';
 import { AppData, Outfit, outfitId } from './domain';
 import { available, replacePiece } from './wardrobe-tools';
 import { GarmentArt } from './garment-art';
@@ -15,7 +15,7 @@ export function OutfitWorkshop({ outfit, data, onClose, onSave, onWear }: { outf
   const parts = draft.itemIds.map(id => data.items.find(item => item.id === id)).filter(item => !!item);
   const availableItems = data.items.filter(item => available(item, data.profile) && item.occasions.includes(draft.occasion));
   const extras = availableItems.filter(item => ['Dış giyim', 'Çantalar', 'Aksesuarlar'].includes(item.category) && !draft.itemIds.includes(item.id));
-  return <Modal visible animationType="slide" onRequestClose={onClose}><SafeAreaView style={f.page}><ScrollView contentContainerStyle={f.content}>
+  return <Modal visible animationType="slide" onRequestClose={onClose}><SafePage><ScrollView contentContainerStyle={f.content}>
     <Text style={f.title}>Kombin atölyesi</Text><Action label="Kapat" onPress={onClose} />
     <Text style={f.muted}>Kendi parçalarını bir arada incele; tek bir parçayı değiştirirken kombinin geri kalanı aynı kalsın.</Text>
     <FreeBoard parts={parts} outfit={draft} onChange={setDraft} onSelect={setSelected} />
@@ -29,5 +29,5 @@ export function OutfitWorkshop({ outfit, data, onClose, onSave, onWear }: { outf
     {!!extras.length && <SelectList label="Katman veya aksesuar ekle" options={extras.map(item => `${item.name} · ${item.id}`)} values={[]} onChange={v => { const extra = extras.find(item => item.id === v[0].split(' · ').pop()); if (extra) setDraft(previous => { const retained = previous.itemIds.filter(id => data.items.find(item => item.id === id)?.category !== extra.category); const itemIds = [...retained, extra.id]; return { ...previous, itemIds, id: outfitId(itemIds, previous.occasion), reason: 'Seçtiğin katman ve aksesuarlarla tamamlandı.' }; }); }} />}
     <Action label="Bu kombini kaydet" onPress={() => onSave(draft)} />
     <Action label="Bugün giydim" onPress={() => { onWear(draft); setNotice('Bugün giydiklerin kaydedildi. Aynı gün tekrar dokunmak sayıyı artırmaz.'); }} />
-  </ScrollView></SafeAreaView></Modal>;
+  </ScrollView></SafePage></Modal>;
 }

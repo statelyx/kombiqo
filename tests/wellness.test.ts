@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createBackup, emptyData, parseBackup, readStored } from '../src/domain';
 import { FOODS, MEALS, SLOTS } from '../src/foods';
-import { AVOIDS, DIETS, Goal, Wellness, bmi, dayLog, dayMenu, editDay, guided, logWeight, mealFits, milestones, parseNumber, swapMeal, targets, total, validateWellness, weekFrom } from '../src/wellness';
+import { DIETS, Goal, Wellness, bmi, dayLog, dayMenu, editDay, emptySlots, guided, logWeight, mealFits, milestones, parseNumber, swapMeal, targets, total, validateWellness, weekFrom } from '../src/wellness';
+import { AVOID, AVOIDS, AVOID_GROUPS, AvoidId, avoidedIn } from '../src/avoid';
+import { CATEGORIES, iconOf } from '../src/food-catalog';
+import { DISHES } from '../src/dishes';
+import { readFileSync } from 'node:fs';
 
 const person = (extra: Partial<Wellness> = {}): Wellness => ({ height: 170, age: 30, sex: 'Kadın', activity: 1, goal: 'koru', pace: .5, diet: 'Her şeyi yerim', avoid: [], care: false, startWeight: 70, weights: [], days: {}, ...extra });
 const TODAY = '2026-12-25';
@@ -58,17 +62,18 @@ describe('goal limits', () => {
   });
 });
 
+const MAJOR: AvoidId[] = ['gluten', 'süt', 'yumurta', 'balık', 'kuruyemiş'];
 describe('meal plan', () => {
   it('uses known foods whose energy matches their macros', () => {
     for (const meal of MEALS) for (const [food] of meal.parts) expect(FOODS[food], food).toBeDefined();
     for (const [id, food] of Object.entries(FOODS)) { if (['bira', 'sarap'].includes(id)) continue; /* alcohol has energy of its own */ const [kcal, p, c, f] = food.per100; expect(Math.abs(4 * p + 4 * c + 9 * f - kcal), id).toBeLessThanOrEqual(Math.max(22, kcal * .15)); }
   });
   it('offers at least two meals per slot for every diet and any single exclusion', () => {
-    for (const diet of DIETS) for (const avoid of [[], ...AVOIDS.map(value => [value]), AVOIDS]) for (const slot of SLOTS)
+    for (const diet of DIETS) for (const avoid of [[], ...AVOIDS.map(value => [value]), MAJOR]) for (const slot of SLOTS)
       expect(MEALS.filter(meal => meal.slot === slot && mealFits(meal, { diet, avoid })).length, `${diet} ${avoid} ${slot}`).toBeGreaterThanOrEqual(2);
   });
   it('stays close to the calorie target for a whole week', () => {
-    for (const diet of DIETS) for (const avoid of [[], AVOIDS]) for (const [goal, kg, activity] of [['ince', 60, 0], ['koru', 70, 1], ['kas', 90, 3]] as [Goal, number, number][]) {
+    for (const diet of DIETS) for (const avoid of [[], MAJOR]) for (const [goal, kg, activity] of [['ince', 60, 0], ['koru', 70, 1], ['kas', 90, 3]] as [Goal, number, number][]) {
       const w = person({ diet, avoid, goal, activity, height: goal === 'kas' ? 190 : 165, startWeight: kg, target: goal === 'ince' ? 55 : 95 });
       for (const date of weekFrom(TODAY)) {
         const menu = dayMenu(w, date), sum = total(menu.map(entry => entry.nutrition));
@@ -76,6 +81,28 @@ describe('meal plan', () => {
         expect(Math.abs(sum.kcal - targets(w).kcal) / targets(w).kcal, `${diet} ${goal} ${date} ${sum.kcal}`).toBeLessThan(.08);
       }
     }
+  });
+  it('never plans an excluded food and leaves a slot out when nothing is suitable', () => {
+    for (const id of AVOIDS) for (const date of weekFrom(TODAY)) expect(avoidedIn(dayMenu(person({ avoid: [id] }), date).flatMap(entry => entry.parts.map(part => part.food)), [id]), id).toEqual([]);
+    const strict = person({ avoid: AVOIDS });
+    expect([...dayMenu(strict, TODAY).map(entry => entry.meal.slot), ...emptySlots(strict)].sort()).toEqual([...SLOTS].sort());
+  });
+  it('lists every exclusion once, with a capital letter and foods that exist', () => {
+    expect(AVOID_GROUPS.flatMap(([, ids]) => ids)).toEqual(AVOIDS);
+    for (const id of AVOIDS) {
+      const { label, foods, contains } = AVOID[id];
+      expect(label[0], id).toBe(label[0].toLocaleUpperCase('tr'));
+      expect(!!contains || !!foods?.length, id).toBe(true);
+      for (const food of foods ?? []) expect(FOODS[food], food).toBeDefined();
+    }
+    // Written by 1.1.0, still valid.
+    expect(MAJOR.every(id => AVOIDS.includes(id))).toBe(true);
+  });
+  it('shows every food and dish in exactly one category with an icon that exists', () => {
+    const ids = CATEGORIES.flatMap(category => category.ids);
+    expect([...ids].sort()).toEqual([...Object.keys(FOODS), ...Object.keys(DISHES)].sort());
+    const glyphs = JSON.parse(readFileSync('node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/MaterialCommunityIcons.json', 'utf8'));
+    for (const id of ids) expect(glyphs[iconOf(id)], id).toBeDefined();
   });
   it('swaps one meal and leaves the others alone', () => {
     const w = person(), before = dayMenu(w, TODAY), after = dayMenu(swapMeal(w, TODAY, 'Öğle'), TODAY);

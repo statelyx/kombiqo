@@ -1,3 +1,4 @@
+import { AVOIDS, AvoidId, avoidedIn } from './avoid';
 import { Contains, FOODS, MEALS, Meal, SLOTS, Slot } from './foods';
 
 // Nutrition and goal planning for healthy adults. Everything here is arithmetic on the person's own
@@ -9,7 +10,6 @@ export const ACTIVITIES = [
 ];
 export const GOALS = { ince: 'Daha ince', fit: 'Daha sıkı ve formda', kas: 'Daha kaslı', koru: 'Böyle iyiyim' } as const;
 export const DIETS = ['Her şeyi yerim', 'Vejetaryen', 'Vegan'] as const;
-export const AVOIDS: Contains[] = ['gluten', 'süt', 'yumurta', 'balık', 'kuruyemiş'];
 export type Goal = keyof typeof GOALS;
 export type Nutrition = { kcal: number; protein: number; carbs: number; fat: number };
 // `spread` is how many kcal a dish estimate may reasonably be off, either way.
@@ -17,7 +17,7 @@ export type Entry = Nutrition & { id: string; name: string; meal?: string; sprea
 export type DayLog = { entries: Entry[]; water: number; habits: string[]; meals?: Partial<Record<Slot, string>> };
 export type Wellness = {
   height: number; age: number; sex: typeof SEXES[number]; activity: number; goal: Goal; target?: number; pace: number;
-  diet: typeof DIETS[number]; avoid: Contains[]; care: boolean; startWeight: number; weights: { date: string; kg: number }[]; days: Record<string, DayLog>;
+  diet: typeof DIETS[number]; avoid: AvoidId[]; care: boolean; startWeight: number; weights: { date: string; kg: number }[]; days: Record<string, DayLog>;
 };
 
 export const WATER_GLASSES = 8;
@@ -97,12 +97,12 @@ export const nutrition = (parts: Part[]): Nutrition => parts.reduce((sum, { food
 export const total = (list: Nutrition[]): Nutrition => list.reduce((sum, item) => ({ kcal: sum.kcal + item.kcal, protein: sum.protein + item.protein, carbs: sum.carbs + item.carbs, fat: sum.fat + item.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 export function amount({ food, grams }: Part): string {
   const { unit, portion } = FOODS[food];
-  return unit ? `${grams / portion} ${unit}` : `${grams} g`;
+  return unit ? `${grams / portion}\u00a0${unit}` : `${grams}\u00a0g`;
 }
 
 export function mealFits(meal: Meal, w: Pick<Wellness, 'diet' | 'avoid'>): boolean {
-  const blocked = new Set<Contains>([...w.avoid, ...(w.diet === 'Her şeyi yerim' ? [] : ['et', 'balık'] as Contains[]), ...(w.diet === 'Vegan' ? ['süt', 'yumurta', 'bal'] as Contains[] : [])]);
-  return meal.parts.every(([food]) => !FOODS[food].contains?.some(value => blocked.has(value)));
+  const blocked = new Set<Contains>([...(w.diet === 'Her şeyi yerim' ? [] : ['et', 'balık'] as Contains[]), ...(w.diet === 'Vegan' ? ['süt', 'yumurta', 'bal'] as Contains[] : [])]);
+  return !avoidedIn(meal.parts.map(([food]) => food), w.avoid).length && meal.parts.every(([food]) => !FOODS[food].contains?.some(value => blocked.has(value)));
 }
 const SHARE: Record<Slot, number> = { 'Kahvaltı': .25, 'Öğle': .32, 'Akşam': .3, 'Ara öğün': .13 };
 export type PlannedMeal = { meal: Meal; parts: Part[]; nutrition: Nutrition };
@@ -115,10 +115,10 @@ function portioned(meal: Meal, kcal: number): PlannedMeal {
 const options = (w: Wellness, slot: Slot) => MEALS.filter(meal => meal.slot === slot && mealFits(meal, w));
 
 // Each day looks at a different window of suitable meals and keeps the set closest to the targets.
-// Meals the person swapped in stay as chosen.
+// Meals the person swapped in stay as chosen. A slot with nothing suitable is left out, see `emptySlots`.
 export function dayMenu(w: Wellness, date: string): PlannedMeal[] {
   const goal = targets(w), day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000), chosen = w.days[date]?.meals ?? {};
-  const choices = SLOTS.map(slot => {
+  const choices = SLOTS.filter(slot => options(w, slot).length).map(slot => {
     const all = options(w, slot), fixed = all.find(meal => meal.id === chosen[slot]);
     const window = fixed ? [fixed] : all.length <= 3 ? all : [0, 1, 2].map(step => all[(day * 3 + step) % all.length]);
     return window.map(meal => portioned(meal, goal.kcal * SHARE[slot]));
@@ -136,6 +136,8 @@ export function dayMenu(w: Wellness, date: string): PlannedMeal[] {
   visit(0, []);
   return best;
 }
+export const emptySlots = (w: Wellness): Slot[] => SLOTS.filter(slot => !options(w, slot).length);
+export const canSwap = (w: Wellness, slot: Slot) => options(w, slot).length > 1;
 export function swapMeal(w: Wellness, date: string, slot: Slot): Wellness {
   const menu = dayMenu(w, date), all = options(w, slot);
   const meals = Object.fromEntries(menu.map(entry => [entry.meal.slot, entry.meal.id])) as Record<Slot, string>;
