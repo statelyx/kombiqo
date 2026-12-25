@@ -1,0 +1,9 @@
+{
+  "name": "kombiqo-studio",
+  "main": "studio.mjs",
+  "account_id": "44260fe819dc848619e7f6d0b4f8f5ce",
+  "compatibility_date": "2026-09-16",
+  "workers_dev": true,
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": false }
+}

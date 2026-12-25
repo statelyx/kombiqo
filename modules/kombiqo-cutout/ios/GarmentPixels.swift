@@ -1,0 +1,191 @@
+import Foundation
+
+/// Plain pixel work for the studio picture. No UIKit or Vision here, so it can be compiled and
+/// checked outside a phone too. `rgba` is straight (not premultiplied) 8-bit sRGB.
+struct GarmentPixels {
+  var rgba: [UInt8]
+  let width: Int
+  let height: Int
+
+  /// Backdrops the studio service can paint behind the garment.
+  static let backdrops: [(name: String, rgb: (Int, Int, Int))] = [
+    ("green", (0, 200, 80)), ("blue", (30, 80, 230)), ("magenta", (230, 40, 200)),
+  ]
+
+  /// Beyond this hue difference (OKLab) the picture is no longer the same garment.
+  static let maximumDrift: Float = 0.09
+
+  private static let linear: [Float] = (0..<256).map {
+    let v = Float($0) / 255
+    return v <= 0.04045 ? v / 12.92 : Float(pow(Double((v + 0.055) / 1.055), 2.4))
+  }
+
+  /// OKLab: lightness, green-red, blue-yellow. Distances match what the eye sees as a colour change.
+  static func lab(_ r: UInt8, _ g: UInt8, _ b: UInt8) -> SIMD3<Float> {
+    let lr = linear[Int(r)], lg = linear[Int(g)], lb = linear[Int(b)]
+    let l = cbrtf(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb)
+    let m = cbrtf(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb)
+    let s = cbrtf(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb)
+    return SIMD3(0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+                 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+                 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
+  }
+
+  static func rgb(_ c: SIMD3<Float>) -> (UInt8, UInt8, UInt8) {
+    let l = c.x + 0.3963377774 * c.y + 0.2158037573 * c.z
+    let m = c.x - 0.1055613458 * c.y - 0.0638541728 * c.z
+    let s = c.x - 0.0894841775 * c.y - 1.2914855480 * c.z
+    let l3 = l * l * l, m3 = m * m * m, s3 = s * s * s
+    func pack(_ v: Float) -> UInt8 {
+      let c = max(0, min(1, v))
+      let e = c <= 0.0031308 ? 12.92 * c : 1.055 * powf(c, 1 / 2.4) - 0.055
+      return UInt8(max(0, min(255, (e * 255).rounded())))
+    }
+    return (pack(4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3),
+            pack(-1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3),
+            pack(-0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3))
+  }
+
+  /// The backdrop whose colour the garment contains least, so nothing of the garment is keyed out.
+  func safestBackdrop() -> String {
+    var near = [Float](repeating: 0, count: 3)
+    let keys = Self.backdrops.map { Self.lab(UInt8($0.rgb.0), UInt8($0.rgb.1), UInt8($0.rgb.2)) }
+    for i in stride(from: 0, to: rgba.count, by: 28) where rgba[i + 3] > 200 {
+      let c = Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])
+      for k in 0..<3 { near[k] += max(0, 1 - hypotf(c.y - keys[k].y, c.z - keys[k].z) / 0.2) }
+    }
+    // Green gave the most faithful pictures in testing; leave it only when the garment itself is greenish.
+    let samples = Float(max(1, rgba.count / 28))
+    if near[0] / samples < 0.05 { return "green" }
+    return Self.backdrops[near.firstIndex(of: near.min()!)!].name
+  }
+
+  /// Removes the flat studio backdrop. Returns false when no clean, single garment remains.
+  mutating func removeBackdrop() -> Bool {
+    // The model does not hit the requested colour exactly, so measure it along the border.
+    var edge = [SIMD3<Float>]()
+    for x in stride(from: 2, to: width - 2, by: 3) {
+      for y in [2, height - 3] { let i = (y * width + x) * 4; edge.append(Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])) }
+    }
+    for y in stride(from: 2, to: height - 2, by: 3) {
+      for x in [2, width - 3] { let i = (y * width + x) * 4; edge.append(Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])) }
+    }
+    guard edge.count > 20 else { return false }
+    let ka = edge.map(\.y).sorted()[edge.count / 2], kb = edge.map(\.z).sorted()[edge.count / 2]
+    let light = edge.map(\.x).sorted()[edge.count / 2]
+    let chroma = hypotf(ka, kb)
+    // A grey or white backdrop cannot be told apart from pale fabric.
+    guard chroma > 0.1 else { return false }
+    let even = edge.filter { hypotf($0.y - ka, $0.z - kb) < 0.05 }.count
+    guard even * 10 >= edge.count * 8 else { return false }
+
+    let count = width * height
+    var alpha = [Float](repeating: 0, count: count)
+    for p in 0..<count {
+      let i = p * 4
+      var c = Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])
+      // A shadow on the backdrop is the same colour scaled down; undo that so shadows go too.
+      if c.x < light { c *= min(2.5, light / max(0.05, c.x)) }
+      // Share of backdrop colour left in this pixel, measured along the backdrop's own hue.
+      let along = (c.y * ka + c.z * kb) / (chroma * chroma)
+      let across = abs(c.y * kb - c.z * ka) / chroma
+      let backdrop = max(0, min(1, along)) * max(0, 1 - across / 0.12)
+      alpha[p] = max(0, min(1, (0.72 - backdrop) / 0.42))
+    }
+
+    // Fabric that merely resembles the backdrop stays solid: only pixels next to real backdrop may fade.
+    var beside = [Bool](repeating: false, count: count)
+    for y in 0..<height { for x in 0..<width where alpha[y * width + x] < 0.05 {
+      // A lone matching pixel is noise or print, not backdrop.
+      guard x > 0, y > 0, x < width - 1, y < height - 1 else { beside[y * width + x] = true; continue }
+      let p = y * width + x
+      guard alpha[p - 1] < 0.05, alpha[p + 1] < 0.05, alpha[p - width] < 0.05, alpha[p + width] < 0.05 else { continue }
+      for ny in max(0, y - 4)...min(height - 1, y + 4) {
+        for nx in max(0, x - 4)...min(width - 1, x + 4) { beside[ny * width + nx] = true }
+      }
+    } }
+    for p in 0..<count where !beside[p] && alpha[p] >= 0.05 { alpha[p] = 1 }
+
+    // Keep the garment and other sizeable pieces (a second shoe); drop specks.
+    var label = [Int32](repeating: 0, count: count), sizes = [0], stack = [Int]()
+    for start in 0..<count where alpha[start] > 0.5 && label[start] == 0 {
+      let id = Int32(sizes.count); var size = 0
+      label[start] = id; stack.append(start)
+      while let p = stack.popLast() {
+        size += 1
+        let x = p % width
+        for n in [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]
+        where n >= 0 && n < count && label[n] == 0 && alpha[n] > 0.5 { label[n] = id; stack.append(n) }
+      }
+      sizes.append(size)
+    }
+    let largest = sizes.max() ?? 0
+    guard largest * 100 > count * 6, largest * 100 < count * 92 else { return false }
+    for p in 0..<count {
+      let i = p * 4
+      if label[p] != 0, sizes[Int(label[p])] * 12 < largest { alpha[p] = 0 }
+      // Soft edge pixels must touch the kept garment.
+      if label[p] == 0, alpha[p] > 0 {
+        let x = p % width
+        let touches = [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]
+          .contains { $0 >= 0 && $0 < count && label[$0] != 0 && sizes[Int(label[$0])] * 12 >= largest }
+        if !touches { alpha[p] = 0 }
+      }
+      rgba[i + 3] = UInt8((alpha[p] * 255).rounded())
+    }
+
+    // Take the backdrop's tint out of the rim only; the garment's inside is left alone.
+    for p in 0..<count where beside[p] && rgba[p * 4 + 3] > 0 {
+      let i = p * 4
+      var c = Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])
+      let along = max(0, (c.y * ka + c.z * kb) / (chroma * chroma))
+      c.y -= along * ka; c.z -= along * kb
+      (rgba[i], rgba[i + 1], rgba[i + 2]) = Self.rgb(c)
+    }
+    return true
+  }
+
+  struct Colour { var mean: SIMD3<Float>; var pixels: Int }
+  func colour() -> Colour {
+    var sum = SIMD3<Double>(repeating: 0), n = 0
+    for i in stride(from: 0, to: rgba.count, by: 4) where rgba[i + 3] > 200 {
+      let c = Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])
+      sum += SIMD3<Double>(Double(c.x), Double(c.y), Double(c.z)); n += 1
+    }
+    let k = Double(max(1, n))
+    return Colour(mean: SIMD3(Float(sum.x / k), Float(sum.y / k), Float(sum.z / k)), pixels: n)
+  }
+
+  /// Pulls the studio picture back to the photographed garment's own colour.
+  /// Returns how far the hue had drifted before the correction.
+  mutating func lockColour(to photo: GarmentPixels) -> Float {
+    let want = photo.colour(), have = colour()
+    guard want.pixels > 500, have.pixels > 500 else { return 1 }
+    var shift = want.mean - have.mean
+    let drift = hypotf(shift.y, shift.z)
+    // Hue follows the photo; brightness only half way, because dim photos are what we are fixing.
+    shift.x = max(-0.12, min(0.12, shift.x * 0.5))
+    for i in stride(from: 0, to: rgba.count, by: 4) where rgba[i + 3] > 0 {
+      var c = Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])
+      // Leave pure white prints and deep blacks neutral.
+      let tone = max(0, min(1, (0.99 - c.x) / 0.12)) * max(0, min(1, c.x / 0.2))
+      c.x += shift.x * tone; c.y += shift.y * tone; c.z += shift.z * tone
+      (rgba[i], rgba[i + 1], rgba[i + 2]) = Self.rgb(c)
+    }
+    return drift
+  }
+
+  /// Tight crop around what is visible.
+  func trimmed(margin: Int = 4) -> GarmentPixels? {
+    var x0 = width, y0 = height, x1 = -1, y1 = -1
+    for y in 0..<height { for x in 0..<width where rgba[(y * width + x) * 4 + 3] > 20 {
+      x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
+    } }
+    guard x1 > x0, y1 > y0 else { return nil }
+    x0 = max(0, x0 - margin); y0 = max(0, y0 - margin); x1 = min(width - 1, x1 + margin); y1 = min(height - 1, y1 + margin)
+    let w = x1 - x0 + 1, h = y1 - y0 + 1
+    var out = [UInt8](); out.reserveCapacity(w * h * 4)
+    for y in y0...y1 { out += rgba[((y * width + x0) * 4)..<((y * width + x1 + 1) * 4)] }
+    return GarmentPixels(rgba: out, width: w, height: h)
+  }
+}
