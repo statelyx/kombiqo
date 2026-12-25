@@ -27,7 +27,8 @@ import { clearLeftovers, loadData, saveData, takeLoadNotice } from './storage';
 import { keepPhoto, persistPhoto } from './photos';
 import { replacePhotos } from './backup-format';
 import { backupFilesAvailable, clearBackupFiles, pickBackup, shareBackupFile } from './backup';
-import { cutoutAvailable, cutoutHint, removeBackground } from './cutout';
+import { cutoutAvailable, cutoutHint, pressAvailable, pressGarment, removeBackground } from './cutout';
+import { pressDisclosure } from './press-domain';
 import { useFonts } from 'expo-font';
 import * as SystemUI from 'expo-system-ui';
 import { FONTS } from './fonts';
@@ -244,7 +245,7 @@ function Main() {
         <View style={[s.panel, s.row]}><View style={{ flex: 1 }}><Text style={s.sectionTitle}>Biraz şaşırt beni</Text><Text style={s.body}>Tarzına yakın önerilerin yanına farklı eşleşmeler de ekle.</Text></View><Switch accessibilityLabel="Yeni tarzlar keşfet" value={data.preferences.exploration} onValueChange={exploration => setData(previous => ({ ...previous, preferences: { ...previous.preferences, exploration } }))} trackColor={{ true: C.green, false: C.line }} thumbColor={C.white} /></View>
         <WardrobeHub data={data} onChange={setData} onSelect={item => { setPinned(item.id); changeTab('ideas'); }} />
       </>}
-      {tab === 'settings' && <Settings city={data.weatherCity} onCity={weatherCity => setData(previous => ({ ...previous, weatherCity }))} online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => changeTab(settingsFrom)} onProfile={() => setEditProfile(true)} onNotice={setNotice}
+      {tab === 'settings' && <Settings press={!!data.onlinePress} onPress={onlinePress => setData(previous => ({ ...previous, onlinePress }))} city={data.weatherCity} onCity={weatherCity => setData(previous => ({ ...previous, weatherCity }))} online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => changeTab(settingsFrom)} onProfile={() => setEditProfile(true)} onNotice={setNotice}
         onExport={exportBackup} onRestoreFile={restoreFromFile} onCopy={copyBackup} onRestoreClipboard={restoreFromClipboard}
         onRestoreHidden={() => { setData(previous => ({ ...previous, rejected: [] })); setNotice('Gizlenen öneriler geri getirildi.'); }}
         onRemoveDemo={() => setConfirm({ title: 'Örnek gardırop kaldırılsın mı?', label: 'Kaldır', body: 'Kendi eklediğin parçalar kalacak. Örnek parçaları içeren kayıtlı kombinler de kaldırılacak.', action: () => setData(previous => previous.items.filter(item => item.demo).reduce((next, item) => removeItem(next, item.id), previous)) })}
@@ -257,7 +258,7 @@ function Main() {
   {data.profile && editProfile && <ProfileEditor profile={data.profile} preferences={data.preferences} onSave={saveProfile} onClose={() => setEditProfile(false)} />}
   {workshop && <OutfitWorkshop outfit={workshop} data={data} onClose={() => { setWorkshop(null); setWorkshopPlan(undefined); }} onSave={outfit => { setData(previous => ({ ...previous, saved: [outfit, ...previous.saved.filter(entry => entry.id !== outfit.id)], plans: workshopPlan ? [...(previous.plans ?? []).filter(p => p.id !== workshopPlan.id), { ...workshopPlan, title: workshopPlan.title.trim() || 'Günün planı', outfit }].slice(-100) : previous.plans, rejected: previous.rejected.filter(id => id !== outfit.id) })); setNotice(workshopPlan ? 'Kombin gün planına ve kayıtlara eklendi.' : 'Kombin kaydedildi.'); setWorkshop(null); setWorkshopPlan(undefined); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Bugün giydiklerin kaydedildi.'); }} />}
   {held && <GarmentStage item={held} items={rails.line} stage={theme.stage} onClose={() => setHeld(null)} onEdit={item => { setHeld(null); setTimeout(() => setEditor(item), 400); }} onCombine={item => { setHeld(null); setPinned(item.id); changeTab('ideas'); }} />}
-  {editor && <GarmentEditor online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={item => { const known = data.items.find(entry => entry.id === item.id); setData(previous => saveItem(previous, item)); setEditor(null); setNotice(!known ? 'Parçan gardıroba eklendi.' : known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
+  {editor && <GarmentEditor online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} pressAllowed={!!data.onlinePress} onPressAllowed={onlinePress => setData(previous => ({ ...previous, onlinePress }))} item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={item => { const known = data.items.find(entry => entry.id === item.id); setData(previous => saveItem(previous, item)); setEditor(null); setNotice(!known ? 'Parçan gardıroba eklendi.' : known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
   <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => setConfirm(null)}><View style={s.backdrop}><View style={s.confirm}><Text style={s.sectionTitle}>{confirm?.title}</Text><Text style={s.body}>{confirm?.body}</Text><Button label={confirm?.label ?? ''} onPress={() => { confirm?.action(); setConfirm(null); }} /><Button secondary label="Vazgeç" onPress={() => setConfirm(null)} /></View></View></Modal>
   {working ? <View style={[StyleSheet.absoluteFill, s.backdrop]}><View accessibilityViewIsModal accessibilityLiveRegion="polite" style={s.confirm}><ActivityIndicator color={C.coral} /><Text style={[s.body, { textAlign: 'center' }]}>{working} Uygulamayı kapatma.</Text></View></View> : null}
   </SafeAreaView>;
@@ -268,7 +269,7 @@ function OutfitCard({ outfit, items, index, saved, onSave, onReject, onOpen }: {
   return <View style={s.outfitCard}><View style={s.sectionRow}><Text style={s.eyebrow}>EŞLEŞME {String(index + 1).padStart(2, '0')} · {outfit.occasion.toLocaleUpperCase('tr')}</Text><Pressable accessibilityRole="button" accessibilityLabel={saved ? 'Kombini kayıtlardan çıkar' : 'Kombini kaydet'} onPress={onSave} style={s.iconButton}><Icon name={saved ? 'bookmark' : 'bookmark-outline'} color={C.coral} /></Pressable></View><OutfitComposition parts={parts} />{onOpen && <Button secondary label="Kombin panosunu aç" onPress={onOpen} />}<View style={s.palette}>{parts.map(item => <View key={item.id} style={[s.paletteDot, { backgroundColor: item.color }]} />)}</View><Text style={s.outfitTitle}>{outfit.title}</Text><Text style={s.body}>{outfit.reason}</Text><Text style={s.outfitParts}>{parts.map(item => item.name).join(' + ')}</Text>{onReject && <Pressable accessibilityRole="button" onPress={onReject} style={s.reject}><Text style={s.meta}>Bu eşleşme bana göre değil</Text><Icon name="close-outline" size={17} color={C.muted} /></Pressable>}</View>;
 }
 
-function GarmentEditor({ item, online, onOnline, onClose, onSave, onDelete }: { item?: Garment; online: boolean; onOnline: (allowed: boolean) => void; onClose: () => void; onSave: (item: Garment) => void; onDelete?: () => void }) {
+function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAllowed, onClose, onSave, onDelete }: { item?: Garment; online: boolean; onOnline: (allowed: boolean) => void; pressAllowed: boolean; onPressAllowed: (allowed: boolean) => void; onClose: () => void; onSave: (item: Garment) => void; onDelete?: () => void }) {
   const [name, setName] = useState(item?.name ?? '');
   const [category, setCategory] = useState<Category>(item?.category ?? 'Üstler');
   const [color, setColor] = useState(item ? { name: item.colorName, hex: item.color } : COLORS[0]);
@@ -295,14 +296,16 @@ function GarmentEditor({ item, online, onOnline, onClose, onSave, onDelete }: { 
   const [originalPhoto, setOriginalPhoto] = useState(item?.originalImage ?? item?.image);
   const [cleanedPhoto, setCleanedPhoto] = useState(item?.cutout ? item.image : undefined);
   const [isCutout, setIsCutout] = useState(item?.cutout ?? false);
+  const [pressedPhoto, setPressedPhoto] = useState<string>();
+  const [askPress, setAskPress] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function prepareProductPhoto(next: string) {
-    setPhoto(next); setOriginalPhoto(next); setCleanedPhoto(undefined); setIsCutout(false); setBrush([]); setPreferredAngle('main');
+    setPhoto(next); setOriginalPhoto(next); setCleanedPhoto(undefined); setPressedPhoto(undefined); setAskPress(false); setIsCutout(false); setBrush([]); setPreferredAngle('main');
     if (!cutoutAvailable || photoType === 'Kişi üzerinde') return;
     try {
-      const cleaned = await removeBackground(next);
+      const cleaned = await removeBackground(next, category === 'Ayakkabılar');
       setCleanedPhoto(cleaned);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Ürün ayrılamadı. Orijinal fotoğrafın korundu.');
@@ -343,11 +346,23 @@ function GarmentEditor({ item, online, onOnline, onClose, onSave, onDelete }: { 
     if (!originalPhoto || busy) return;
     setBusy(true); setError('');
     try {
-      const cleaned = await removeBackground(originalPhoto);
+      const cleaned = await removeBackground(originalPhoto, category === 'Ayakkabılar');
       setCleanedPhoto(cleaned);
     } catch (error) { setError(error instanceof Error ? error.message : 'Temizleme tamamlanamadı. Orijinal fotoğrafın korundu.'); }
     finally { setBusy(false); }
   }
+  async function pressPhoto() {
+    if (!originalPhoto || busy) return;
+    setAskPress(false); setBusy(true); setError('');
+    try {
+      let cleaned = cleanedPhoto;
+      if (!cleaned) { cleaned = await removeBackground(originalPhoto, category === 'Ayakkabılar'); setCleanedPhoto(cleaned); }
+      const pressed = await pressGarment(cleaned, category);
+      setPressedPhoto(pressed); choosePhoto(pressed, true);
+    } catch (error) { setError(error instanceof Error ? error.message : 'Ütüleme tamamlanamadı. Fotoğrafların korundu.'); }
+    finally { setBusy(false); }
+  }
+  function choosePhoto(next: string | undefined, cut: boolean) { setPhoto(next); setIsCutout(cut); setBrush([]); }
   const preview: Garment = { id: 'preview', brand: brand || undefined, name: name || 'Yeni parça', category, color: color.hex, colorName: color.name, fit, styles, occasions, image: photo, cutout: isCutout, subtype: SUBTYPES[category].includes(subtype) ? subtype : undefined, collection, coverage, backdrop, brush, secondImage, secondOriginal, secondCutout, preferredAngle, laundry, warmth, seasons, rainReady, lastWorn: item?.lastWorn, wearCount: item?.wearCount };
   function submit() {
     if (!name.trim()) { setError('Parçana bir isim ver.'); return; }
@@ -360,7 +375,7 @@ function GarmentEditor({ item, online, onOnline, onClose, onSave, onDelete }: { 
   }
   return <Modal visible animationType="slide" onRequestClose={onClose}><SafePage><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><View style={[s.app, { flex: 1 }]}><View style={s.editorHeader}><Text style={s.sectionTitle}>{item ? 'Parçanı düzenle' : 'Gardırobuna ekle'}</Text><Pressable accessibilityRole="button" accessibilityLabel="Kıyafet düzenleyiciyi kapat" onPress={onClose} style={s.iconButton}><Icon name="close" /></Pressable></View><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.content}>
     <SelectList label="Fotoğraf türü" options={['Düz zeminde', 'Askıda', 'Mağaza görseli', 'Kişi üzerinde']} values={[photoType]} onChange={v => setPhotoType(v[0])} />
-    {photoType === 'Kişi üzerinde' && <Text style={s.fine}>Kişi üzerindeki fotoğraftan düz ve ütülü ürün üretilmez. Orijinali kullanabilir veya ürün fotoğrafı seçebilirsin.</Text>}
+    {photoType === 'Kişi üzerinde' && <Text style={s.fine}>Kişi üzerindeki fotoğraf ütülenmez. Orijinali kullanabilir veya ürün fotoğrafı seçebilirsin.</Text>}
     <SmartAdd photo={photo} disabled={busy} online={online} onOnline={onOnline} onApply={fields => {
       if (fields.category) setCategory(fields.category);
       const detectedColor = COLORS.find(c => c.name === fields.colorName);
@@ -373,14 +388,17 @@ function GarmentEditor({ item, online, onOnline, onClose, onSave, onDelete }: { 
     }} />
     <View style={s.photoPreview}><GarmentArt item={preview} size={180} hanger={isCutout} /><Text style={s.meta}>{photo ? 'Fotoğrafın hazır' : 'Fotoğraf ekleyebilir veya çizimle başlayabilirsin'}</Text></View><Button secondary label={busy ? 'Fotoğraf hazırlanıyor…' : photo ? 'Fotoğrafı değiştir' : 'Galeriden fotoğraf seç'} icon="image-outline" onPress={() => pickPhoto()} disabled={busy} />{Platform.OS !== 'web' && <Button secondary label="Kamerayla çek" icon="camera-outline" onPress={() => pickPhoto(true)} disabled={busy} />}
     <Button secondary label="Görsel yapıştır" icon="clipboard-outline" onPress={pastePhoto} disabled={busy} /><Text style={s.fine}>Zara veya başka bir mağazadan aldığın ürünün ekran görüntüsünü galeriden seçebilir, kopyaladığın görseli yapıştırabilirsin. Bağlantı yerine görsel kopyala; sayfa yazılarını kırparak daha temiz sonuç al.</Text>
-    <View style={s.panel}><Text style={s.sectionTitle}>Fotoğraf stüdyosu</Text><Text style={s.body}>Ürünü düz bir zeminde, tek başına ve tamamı görünecek şekilde çek. Desteklenen iPhone’da temizleme önerisi hazırlanır; uygulamadan önce önizlemeyi kontrol et; renk, logo ve kumaş detayları korunur. Kırışıklıklar veya görünmeyen bölümler yeniden çizilmez.</Text>
+    <View style={s.panel}><Text style={s.sectionTitle}>Fotoğraf stüdyosu</Text><Text style={s.body}>Ürünü düz bir zeminde, tek başına ve tamamı görünecek şekilde çek. Desteklenen iPhone’da arka plan telefonunda temizlenir. İstersen kıyafetini ütülenmiş, stüdyoda çekilmiş gibi de görebilirsin.</Text>
     {cutoutAvailable ? <Button label={busy ? 'Fotoğraf işleniyor…' : 'Arka planı temizle'} icon="sparkles-outline" onPress={cleanPhoto} disabled={busy || !originalPhoto} /> : <Text style={s.fine}>{cutoutHint}</Text>}
-    {cleanedPhoto && <View style={s.wrap}><Chip label="Orijinal" selected={!isCutout} onPress={() => { if (!busy) { setPhoto(originalPhoto); setIsCutout(false); setBrush([]); } }} /><Chip label="Temizlenmiş" selected={isCutout} onPress={() => { if (!busy) { setPhoto(cleanedPhoto); setIsCutout(true); setBrush([]); } }} /></View>}
+    {pressAvailable && !!photo && photoType !== 'Kişi üzerinde' && (askPress ? <View style={{ gap: 10 }}><Text style={s.body}>{pressDisclosure}</Text><Button label="İzin ver ve ütüle" icon="shirt-outline" onPress={() => { onPressAllowed(true); void pressPhoto(); }} disabled={busy} /><Button secondary label="Vazgeç" onPress={() => setAskPress(false)} /></View>
+      : <Button label={busy ? 'Fotoğraf işleniyor…' : pressedPhoto ? 'Yeniden ütüle' : 'Ütüle'} icon="shirt-outline" onPress={() => { if (pressAllowed) void pressPhoto(); else setAskPress(true); }} disabled={busy} />)}
+    {cleanedPhoto && <View style={s.wrap}><Chip label="Orijinal" selected={!isCutout} onPress={() => { if (!busy) choosePhoto(originalPhoto, false); }} /><Chip label="Temizlenmiş" selected={isCutout && photo !== pressedPhoto} onPress={() => { if (!busy) choosePhoto(cleanedPhoto, true); }} />{pressedPhoto && <Chip label="Ütülenmiş" selected={photo === pressedPhoto} onPress={() => { if (!busy) choosePhoto(pressedPhoto, true); }} />}</View>}
+    {pressedPhoto && <Text style={s.fine}>Ütülenmiş görsel yapay zekâ ile hazırlanır. Küçük yazı, logo ve dikişlerde fark olabilir; orijinaliyle karşılaştır.</Text>}
     <SelectList label="Stüdyo fonu" options={['Krem', 'Taş', 'Şeffaf']} values={[backdrop]} onChange={v => setBackdrop(v[0])} />
     {photo && <Button secondary label="Fırçayla kenarları düzelt" disabled={busy} onPress={() => setBrushOpen(true)} />}
     {brushOpen && photo && <PhotoBrush image={photo} initial={brush} onClose={() => setBrushOpen(false)} onSave={next => { setBrush(next); setBrushOpen(false); }} />}
-    <Text style={s.fine}>Fotoğraf cihazında işlenir. Sonuç uygun değilse orijinali kaydedebilirsin.</Text></View>
-    {photo && <Pressable disabled={busy} onPress={() => { setPhoto(undefined); setOriginalPhoto(undefined); setCleanedPhoto(undefined); setIsCutout(false); setBrush([]); }} accessibilityRole="button" style={s.reject}><Text style={s.meta}>Fotoğrafı kaldır</Text></Pressable>}
+    <Text style={s.fine}>Arka plan temizleme cihazında yapılır. Sonuç uygun değilse orijinali kaydedebilirsin.</Text></View>
+    {photo && <Pressable disabled={busy} onPress={() => { setPhoto(undefined); setOriginalPhoto(undefined); setCleanedPhoto(undefined); setPressedPhoto(undefined); setAskPress(false); setIsCutout(false); setBrush([]); }} accessibilityRole="button" style={s.reject}><Text style={s.meta}>Fotoğrafı kaldır</Text></Pressable>}
     <Text style={s.fieldLabel}>PARÇANIN ADI</Text><TextInput accessibilityLabel="Parçanın adı" value={name} onChangeText={setName} maxLength={60} placeholder="Örn. Mavi bol kesim gömlek" placeholderTextColor={C.muted} style={s.input} />
     <SelectList label="Marka · isteğe bağlı" options={BRANDS} values={brand ? [brand] : []} custom onChange={values => setBrand(values[0] ?? '')} />{!brand && <Text style={s.fine}>Marka: Bilinmiyor · İstersen seçebilir veya boş bırakabilirsin.</Text>}{!!brand && <Pressable accessibilityRole="button" onPress={() => setBrand('')} style={s.reject}><Text style={s.meta}>Markayı temizle</Text></Pressable>}
     <Text style={s.fieldLabel}>KATEGORİ</Text><View style={s.wrap}>{CATEGORIES.map(value => <Chip key={value} label={value} selected={category === value} onPress={() => setCategory(value)} />)}</View>
