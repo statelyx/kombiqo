@@ -14,6 +14,8 @@ const bound = (n: number, low: number, high: number) => Math.max(low, Math.min(h
 function laid(item: Garment, parts: Garment[]): Pose {
   const outer = parts.some(part => part.category === 'Dış giyim'), pose = (x: number, y: number, scale = 1.35): Pose => ({ x, y, scale, angle: 0 });
   if (item.category === 'Dış giyim') return pose(.09, .09);
+  // A shirt worn under a knit lies half behind it.
+  if (item.category === 'Üstler' && parts.find(part => part.category === 'Üstler') !== item) return outer ? pose(.36, .2, 1.05) : pose(.3, .3, 1.15);
   if (item.category === 'Üstler') return outer ? pose(.56, .07, 1.15) : pose(.09, .09);
   if (item.category === 'Elbiseler') return outer ? pose(.56, .09) : pose(.09, .12, 1.4);
   if (item.category === 'Altlar') return outer ? pose(.56, .48, 1.3) : pose(.54, .13, 1.4);

@@ -44,6 +44,7 @@ export const HIS: Garment[] = [
     Lacivert işçi ceketi|Lacivert`),
   ...line('Ayakkabılar', `Beyaz sneaker|Beyaz
     Siyah sneaker|Siyah
+    Gri koşu ayakkabısı|Gri
     Kahve süet loafer|Kahve
     Siyah loafer|Siyah
     Siyah chelsea bot|Siyah
