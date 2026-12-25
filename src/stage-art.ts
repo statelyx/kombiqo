@@ -66,24 +66,32 @@ export async function loadTexture(gl: GL, item: Garment): Promise<Picture> {
   return drawing(gl, artFor(item));
 }
 
-type Line = { points: [number, number][]; width: number; line?: boolean };
+type Line = { points: [number, number][]; width: number };
 // Hanger hook: most of a circle over the line, then the neck.
 const HOOK: [number, number][] = [...Array.from({ length: 15 }, (_, i): [number, number] => { const a = Math.PI * (1.08 - i / 14 * 1.42); return [Math.cos(a) * .04, -.006 + Math.sin(a) * .04]; }), [.022, -.052], [.006, -.07], [0, -.095], [0, -.2]];
-// How a piece hangs: the size of its cloth, where it starts below the line, and what holds it.
-export function hangFor(item: Garment, picture: Pick<Picture, 'aspect' | 'drawn'>): { shape: Shape; strings: Line[] } {
-  const width = Math.min(1, 1.2 * picture.aspect), height = width / picture.aspect;
-  const upper = ['Üstler', 'Dış giyim', 'Elbiseler'].includes(item.category), rigid = ['Ayakkabılar', 'Çantalar'].includes(item.category);
-  const shape = (top: number, stiff = false): Shape => ({ width, height, top, stiff });
-  if (upper && (picture.drawn || item.cutout)) {
+// Shoes, bags and small things stand on a plinth. Only what is worn on the body, or folded over a line, hangs.
+export function stands(item: Pick<Garment, 'category' | 'subtype' | 'name' | 'image'>): boolean {
+  if (item.category === 'Ayakkabılar' || item.category === 'Çantalar') return true;
+  return item.category === 'Aksesuarlar' && !!item.image && !/şal|atkı|eşarp|fular|kravat|kemer|scarf/.test(`${item.subtype ?? ''} ${item.name}`.toLocaleLowerCase('tr'));
+}
+// Empty space under the sole or the base in our own drawings, as a share of the picture's height.
+const UNDER = { shoe: .21, bag: .06 };
+// How a piece hangs or stands: the size of its cloth, where it starts from the line or the plinth, and what holds it.
+export function hangFor(item: Garment, picture: Pick<Picture, 'aspect' | 'drawn'>): { shape: Shape; strings: Line[]; stand?: boolean } {
+  const { aspect } = picture;
+  if (stands(item)) {
+    const width = Math.min(picture.drawn ? .95 : .82, (picture.drawn ? 1.15 : .8) * aspect), height = width / aspect, under = picture.drawn ? item.category === 'Çantalar' ? UNDER.bag : UNDER.shoe : .01;
+    return { shape: { width, height, top: height * (1 - under), stiff: true }, strings: [], stand: true };
+  }
+  const width = Math.min(1, 1.2 * aspect), height = width / aspect, framed = !picture.drawn && !item.cutout;
+  const upper = ['Üstler', 'Dış giyim', 'Elbiseler'].includes(item.category);
+  const shape = (top: number): Shape => ({ width, height, top, stiff: framed });
+  if (upper && !framed) {
     const top = picture.drawn ? -.155 : -.22, reach = item.category === 'Elbiseler' ? .15 : Math.min(.27, width * .32);
     return { shape: shape(top), strings: [{ points: HOOK, width: .009 }, { points: [[-reach, -.33], [-reach * .5, -.27], [0, -.2], [reach * .5, -.27], [reach, -.33]], width: .015 }] };
   }
-  if (picture.drawn && item.category !== 'Altlar') {
-    if (item.category === 'Çantalar') return { shape: shape(.2, true), strings: [] };
-    if (item.category !== 'Ayakkabılar') return { shape: shape(.075), strings: [] };
-    return { shape: shape(.1, true), strings: [{ points: [[.01, 0], [.05, -.36]], width: .007, line: true }, { points: [[-.01, 0], [-.05, -.58]], width: .007, line: true }] };
-  }
+  if (picture.drawn && item.category !== 'Altlar') return { shape: shape(.075), strings: [] };
   // Trousers, skirts and photos with a background hang from two clips.
   const top = picture.drawn ? -.14 : -.2, reach = picture.drawn ? .2 : width * .36;
-  return { shape: shape(top, rigid), strings: [{ points: HOOK, width: .009 }, { points: [[-reach - .05, -.2], [reach + .05, -.2]], width: .013 }, ...[-reach, reach].map(x => ({ points: [[x, -.18], [x, -.255]] as [number, number][], width: .024 }))] };
+  return { shape: shape(top), strings: [{ points: HOOK, width: .009 }, { points: [[-reach - .05, -.2], [reach + .05, -.2]], width: .013 }, ...[-reach, reach].map(x => ({ points: [[x, -.18], [x, -.255]] as [number, number][], width: .024 }))] };
 }

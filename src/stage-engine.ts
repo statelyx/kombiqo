@@ -1,7 +1,7 @@
 import type { ExpoWebGLRenderingContext } from 'expo-gl';
 import { COLS, Cloth, Grab, ROWS, Vec } from './cloth';
 import type { BrushStroke, Garment } from './domain';
-import { hangFor, loadTexture, Picture } from './stage-art';
+import { hangFor, loadTexture, Picture, stands } from './stage-art';
 import type { Theme } from './theme';
 
 type GL = ExpoWebGLRenderingContext;
@@ -10,6 +10,7 @@ const CLOTH_VERTEX = `attribute vec3 position; attribute vec3 normal; attribute 
 void main() { n = normal; t = uv; at = position; gl_Position = vec4(position.x * view.x * view.w, (position.y * view.w) * view.y, 0.0, (view.z - position.z) / view.z); }`;
 const CLOTH_PIXEL = `precision highp float; varying vec3 n; varying vec2 t; varying vec3 at;
 uniform sampler2D art; uniform sampler2D erased; uniform vec3 color; uniform vec4 look; uniform vec4 fit;
+// fit: brush box, aspect, keep the picture when seen from behind
 // look: tint with color, fold strength, rounded card, use erased mask
 void main() {
   vec4 c = texture2D(art, t);
@@ -25,7 +26,7 @@ void main() {
   float light = dot(m, normalize(vec3(-.45, .55, .9)));
   float shade = .56 + .52 * max(light, 0.0) + .1 * pow(max(light, 0.0), 12.0);
   vec3 body = look.x > .5 ? c.rgb * mix(color, vec3(1.0), .04) * 1.06 : c.rgb;
-  body = mix(body, color * .74, back * .82);
+  body = mix(body, color * .74, back * .82 * (1.0 - fit.w));
   gl_FragColor = vec4(min(body * shade, 1.0) * alpha, alpha);
 }`;
 const LINE_VERTEX = `attribute vec3 position; attribute vec2 uv; uniform vec4 view; varying vec2 t;
@@ -119,6 +120,16 @@ export class StageEngine {
     if (this.mode === 'solo') return { x: d * 2.3, y: this.halfHeight * .66 + d * .32, z: -Math.abs(d) * .5 };
     return { x: -.28 + .92 * d, y: this.halfHeight * .5 + .5 * d, z: -1.3 * d };
   }
+  private get floor() { return -this.halfHeight * (this.mode === 'solo' ? .42 : .74); }
+  private get plinth() { return this.mode === 'solo' ? .34 : .36; }
+  // Where a piece is held: on the line, or on top of its plinth.
+  private hold(index: number, stand = stands(this.items[index])): Vec {
+    const at = this.along(index - this.scroll);
+    if (stand) { at.y = this.floor + this.plinth; return at; }
+    at.y -= this.sag(index);
+    return at;
+  }
+  private turned(d: number, stand: boolean) { return stand && this.mode === 'rack' ? this.yaw(d) * .35 : this.yaw(d); }
   private yaw(d: number) { return this.mode === 'solo' ? this.spin : (this.calm ? 0 : .1) - clamp(d, -1, 1.4) * .92; }
 
   // Which piece is under a point given in −1…1 screen coordinates, and where on it.
@@ -184,19 +195,26 @@ export class StageEngine {
     const reach = this.mode === 'solo' ? 1 : 3, first = Math.max(0, Math.ceil(this.scroll - 1.2)), lastSeen = Math.min(this.items.length - 1, Math.floor(this.scroll + reach));
     const dips: Vec[] = []; let lively = 0, waiting = false;
     for (let i = first; i <= lastSeen; i++) {
-      const entry = this.piece(this.items[i]), d = i - this.scroll, hook = this.along(d);
+      const entry = this.piece(this.items[i]), stand = stands(this.items[i]), hook = this.hold(i, stand);
       if (!entry.cloth) { waiting ||= !entry.failed; continue; }
-      hook.y -= this.sag(i);
-      lively = Math.max(lively, entry.cloth.update(dt, hook, this.yaw(d), size, i === index ? this.grab : undefined, this.calm));
-      dips[i] = entry.cloth.dip;
+      lively = Math.max(lively, entry.cloth.update(dt, hook, this.turned(i - this.scroll, stand), size, i === index ? this.grab : undefined, this.calm));
+      if (!stand) dips[i] = entry.cloth.dip;
     }
-    this.line(view, dips);
-    for (let i = lastSeen; i >= first; i--) this.garment(view, this.items[i], i - this.scroll);
+    if (this.items.some(item => !stands(item))) this.line(view, dips);
+    for (let i = lastSeen; i >= first; i--) this.garment(view, this.items[i], i);
     gl.flush(); gl.endFrameEXP();
     this.forgetFar();
     return this.dragging || !!this.grab || lively > .03 || Math.abs(this.goal - this.scroll) > .001 || Math.abs(this.speed) > .002 || Math.abs(this.spinGoal - this.spin) > .002;
   }
-  private sag(position: number) { const part = position - Math.floor(position); return this.stage.sag * 4 * part * (1 - part); }
+  // The line drops between the pieces that hang from it and runs smoothly past those that stand.
+  private sag(position: number) {
+    const end = this.items.length, gap = (i: number) => i > -4 && i < end + 4 && end > 0 && stands(this.items[clamp(i, 0, end - 1)]);
+    let from = Math.floor(position), to = from + 1;
+    while (gap(from)) from--;
+    while (gap(to)) to++;
+    const part = (position - from) / (to - from);
+    return this.stage.sag * 4 * part * (1 - part);
+  }
 
   private line(view: number[], dips: Vec[]) {
     const points: Vec[] = [];
@@ -225,25 +243,37 @@ export class StageEngine {
     this.attribute(this.lines, 'position', 3, 20, 0); this.attribute(this.lines, 'uv', 2, 20, 12);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, data.length / 5);
   }
+  // A round plinth: the side, darker towards the right, then its lit top and the shade of what stands on it.
+  private block(view: number[], at: Vec, radius: number) {
+    const side: number[] = [], top: number[] = [], shade: number[] = [], flat = radius * .16;
+    for (let i = 0; i <= 24; i++) {
+      const a = Math.PI * i / 24, x = -Math.cos(a) * radius, y = -Math.sin(a) * flat, tone = -.1 + i / 24 * .85;
+      side.push(at.x + x, at.y + y, at.z, 0, tone, at.x + x, this.floor + y, at.z, 0, tone);
+      top.push(at.x + x, at.y + y, at.z, 0, -.72, at.x + x, at.y - y, at.z, 0, -.72);
+    }
+    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) shade.push(at.x + x * radius * .86, at.y + y * flat * .8, at.z, x, y);
+    this.strip(view, side, [...rgb(this.stage.plinth), 1], false); this.strip(view, top, [...rgb(this.stage.plinth), 1], false); this.strip(view, shade, [...rgb(this.stage.ink), .4], true);
+  }
   private attribute(owner: WebGLProgram, name: string, count: number, stride = 0, offset = 0) {
     const place = this.gl.getAttribLocation(owner, name);
     this.gl.enableVertexAttribArray(place); this.gl.vertexAttribPointer(place, count, this.gl.FLOAT, false, stride, offset);
   }
 
-  private garment(view: number[], item: Garment, d: number) {
+  private garment(view: number[], item: Garment, index: number) {
     const entry = this.hung.get(item.id);
     if (!entry?.cloth || !entry.picture) return;
-    const { gl } = this, { cloth, picture } = entry, size = this.size, { strings } = hangFor(item, picture), yaw = this.yaw(d);
-    const hook = this.along(d); hook.y -= this.sag(d + this.scroll); hook.x += cloth.dip.x; hook.y += cloth.dip.y; hook.z += cloth.dip.z;
+    const { gl } = this, { cloth, picture } = entry, size = this.size, { strings, stand } = hangFor(item, picture), yaw = this.turned(index - this.scroll, !!stand);
+    const hook = this.hold(index, !!stand), base = { ...hook }; hook.x += cloth.dip.x; hook.y += cloth.dip.y; hook.z += cloth.dip.z;
     const cy = Math.cos(yaw), sy = Math.sin(yaw), cr = Math.cos(cloth.roll), sr = Math.sin(cloth.roll);
     const place = ([x, y]: [number, number]): Vec => { const turned = (x * cr - y * sr) * size; return { x: hook.x + turned * cy, y: hook.y + (x * sr + y * cr) * size, z: hook.z - turned * sy }; };
 
     // The shadow follows the hem and spreads as the piece is lifted.
     const last = (ROWS - 1) * COLS * 3, hem = { x: (cloth.position[last] + cloth.position[last + (COLS - 1) * 3]) / 2, z: (cloth.position[last + 2] + cloth.position[last + (COLS - 1) * 3 + 2]) / 2 };
-    const floor = -this.halfHeight * (this.mode === 'solo' ? .42 : .74), wide = (.16 + .4 * Math.abs(cy)) * size, tall = .075 * size, shadow: number[] = [];
-    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) shadow.push(hem.x + x * wide, floor + y * tall, hem.z, x, y);
+    const floor = this.floor, wide = (.16 + .4 * Math.abs(cy)) * size, tall = .075 * size, shadow: number[] = [];
+    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) shadow.push((stand ? base.x : hem.x) + x * wide * (stand ? 1.3 : 1), floor + y * tall, stand ? base.z : hem.z, x, y);
     this.strip(view, shadow, [...rgb(this.stage.ink), .34], true);
-    for (const string of strings) this.stroke(view, string.points.map(place), string.width * size, string.line ? this.stage.line : this.stage.hanger);
+    if (stand) this.block(view, base, cloth.shape.width * size * .5 + .1);
+    for (const string of strings) this.stroke(view, string.points.map(place), string.width * size, this.stage.hanger);
 
     gl.useProgram(this.cloths);
     gl.uniform4f(this.places.view, view[0], view[1], view[2], view[3]);
@@ -251,7 +281,7 @@ export class StageEngine {
     const framed = !picture.drawn && !item.cutout, box = Math.min(1, 1.2 * picture.aspect);
     gl.uniform4f(this.places.look, picture.drawn ? 1 : 0, cloth.shape.stiff ? 0 : picture.drawn ? .3 : framed ? .1 : .16, framed ? 1 : 0, entry.mask ? 1 : 0);
     // Photo box used by the brush: the photo is centred inside 1000×1200.
-    gl.uniform4f(this.places.fit, box, box / picture.aspect / 1.2, picture.aspect, 0);
+    gl.uniform4f(this.places.fit, box, box / picture.aspect / 1.2, picture.aspect, stand ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, picture.texture); gl.uniform1i(this.places.art, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, entry.mask ?? picture.texture); gl.uniform1i(this.places.erased, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.position); gl.bufferData(gl.ARRAY_BUFFER, cloth.position, gl.DYNAMIC_DRAW); this.attribute(this.cloths, 'position', 3);
