@@ -3,10 +3,13 @@ default_platform(:ios)
 platform :ios do
   # Replaces the screenshots of the version being prepared. Touches no text, build or review state.
   lane :screenshots do
+    # Codemagic hands the key over on one line; OpenSSL needs the PEM line breaks back.
+    body = ENV.fetch("APP_STORE_CONNECT_PRIVATE_KEY").gsub(/-----(BEGIN|END) PRIVATE KEY-----/, "").gsub(/\\n|\s/, "")
+    key = ["-----BEGIN PRIVATE KEY-----", *body.scan(/.{1,64}/), "-----END PRIVATE KEY-----", ""].join("\n")
     app_store_connect_api_key(
       key_id: ENV.fetch("APP_STORE_CONNECT_KEY_IDENTIFIER"),
       issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
-      key_content: ENV.fetch("APP_STORE_CONNECT_PRIVATE_KEY")
+      key_content: key
     )
     upload_to_app_store(
       app_identifier: "com.kombiqo.app",
