@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' }, Image: {} }));
 vi.mock('expo-asset', () => ({ Asset: {} }));
 vi.mock('../src/photos', () => ({ photoUri: (uri: string) => uri }));
-vi.mock('../src/stage-art', () => ({ hangFor: () => ({}), loadTexture: async () => ({}), stands: () => false }));
+vi.mock('../src/stage-art', () => ({ hangFor: () => ({}), loadTexture: async () => ({}), stands: () => false, isFramed: () => false }));
 import { COLS, Cloth, ROWS } from '../src/cloth';
 import { eraseMask } from '../src/stage-engine';
 

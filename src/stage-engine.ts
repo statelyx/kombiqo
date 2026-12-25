@@ -1,7 +1,7 @@
 import type { ExpoWebGLRenderingContext } from 'expo-gl';
 import { COLS, Cloth, Grab, ROWS, Vec } from './cloth';
 import type { BrushStroke, Garment } from './domain';
-import { hangFor, loadTexture, Picture, stands } from './stage-art';
+import { hangFor, isFramed, loadTexture, Picture, stands } from './stage-art';
 import type { Theme } from './theme';
 
 type GL = ExpoWebGLRenderingContext;
@@ -147,7 +147,7 @@ export class StageEngine {
   }
 
   private piece(item: Garment): Hung {
-    const key = [item.image, item.secondImage, item.preferredAngle, item.cutout, item.studio, item.color, item.subtype, item.category, item.brush?.length].join('|');
+    const key = [item.image, item.art, item.secondImage, item.preferredAngle, item.cutout, item.studio, item.color, item.subtype, item.category, item.brush?.length].join('|');
     const known = this.hung.get(item.id);
     if (known?.key === key) return known;
     const entry: Hung = { key };
@@ -278,7 +278,7 @@ export class StageEngine {
     gl.useProgram(this.cloths);
     gl.uniform4f(this.places.view, view[0], view[1], view[2], view[3]);
     gl.uniform3f(this.places.color, ...rgb(item.color));
-    const framed = !picture.drawn && !item.cutout, box = Math.min(1, 1.2 * picture.aspect);
+    const framed = isFramed(item, picture), box = Math.min(1, 1.2 * picture.aspect);
     gl.uniform4f(this.places.look, picture.drawn ? 1 : 0, cloth.shape.stiff ? 0 : picture.drawn ? .3 : framed ? .1 : .16, framed ? 1 : 0, entry.mask ? 1 : 0);
     // Photo box used by the brush: the photo is centred inside 1000×1200.
     gl.uniform4f(this.places.fit, box, box / picture.aspect / 1.2, picture.aspect, stand ? 1 : 0);
