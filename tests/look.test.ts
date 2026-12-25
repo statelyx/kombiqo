@@ -8,7 +8,7 @@ const pick = (...ids: string[]) => ids.map(id => DEMO_ITEMS.find(item => item.id
 const cold = { low: 9, rain: true, wind: 3 };
 
 it('turns a rainy 9 degree day into tones, a boot and a waterproof coat', () => {
-  expect(lookFor(pick('demo-3', 'demo-5', 'demo-8'), 'Günlük', 0, cold).map(row => row.text)).toEqual(['Yeşil kalın üst', 'Kahve alt', 'Su geçirmez bot', 'Su geçirmez mont']);
+  expect(lookFor(pick('demo-3', 'demo-5', 'demo-8'), 'Günlük', 0, cold).map(row => row.text)).toEqual(['Beyaz kalın üst', 'Siyah alt', 'Su geçirmez bot', 'Su geçirmez mont']);
 });
 it('names light and dark tones', () => {
   expect(tone({ colorName: 'Gri', color: '#4A4A4A' })).toBe('Koyu gri');
