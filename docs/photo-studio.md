@@ -34,4 +34,13 @@ Swift/Vision işlemi henüz bu Windows ortamında çalıştırılmadı. Kalite/h
 
 ## Otomatik ürün hazırlama
 
-Desteklenen iPhone’da galeri, kamera ve panodan eklenen fotoğraf otomatik temizlenir. Tek ön plan nesnesi aranır; kişi algılanırsa veya birden fazla nesne bulunursa orijinal korunur ve tek ürün fotoğrafı istenir. Bu işlem kırışıklık gidermez, mankenden düz ürün üretmez; renk/logo/kumaşı yeniden çizmez. Düz ve ütülü sonuç için kaynak fotoğraf da düz ve ütülü ürün olmalıdır. Web/Android otomatik temizlemeyi desteklemez. Swift değişikliği yeni TestFlight derlemesinde cihazda sınanmalıdır.
+Desteklenen iPhone’da galeri, kamera ve panodan eklenen fotoğraf otomatik temizlenir. Tek ön plan nesnesi aranır; kişi algılanırsa veya birden fazla nesne bulunursa orijinal korunur ve tek ürün fotoğrafı istenir. Arka plan temizleme tek başına kırışıklık gidermez; bunun için aşağıdaki “Ütüle” adımı vardır. Web/Android otomatik temizlemeyi desteklemez. Swift değişikliği yeni TestFlight derlemesinde cihazda sınanmalıdır.
+
+## Ütüle
+
+“Ütüle”, kullanıcının izniyle kesilmiş ve en çok 511 piksele küçültülmüş parçayı düz bir fon üzerinde `kombiqo-studio` Worker’ına (`server/studio.mjs`) gönderir. Worker görseli Cloudflare Workers AI üzerindeki FLUX.2 klein 4B modeline iletir ve saklamaz. Fon silme, rengi fotoğrafa sabitleme ve kırpma telefonda yapılır (`GarmentPixels.swift`).
+
+- Ücretsiz plan günde 10.000 nöron verir; bu, bütün kullanıcılar için toplam yaklaşık 80–85 görseldir ve 00:00 UTC’de yenilenir. Kişi başı günlük sınır 20’dir. Sınır dolunca ücret oluşmaz, temizlenmiş fotoğraf kalır.
+- Model büyük marka logolu parçaları reddedebilir.
+- Sonuç yapay zekâ çizimidir: küçük yazı, etiket, ince şerit, kol ve yaka ayrıntısı değişebilir. Orijinal her zaman saklanır ve seçilebilir.
+- Kesimde yarı saydam kalan yerlere fon rengi sızabilir. Vision kesimi gerçek iPhone’da sınanmalıdır.
