@@ -37,6 +37,8 @@ export async function analyzePhoto(source: string, online: boolean, signal: Abor
         // Prefer the sampled garment color and actual on-device label text to a model's guess.
         if (local.colorName) fields.colorName = local.colorName;
         if (local.brand) fields.brand = local.brand;
+        // The name and product type come from the phone, so they must stay with its category.
+        if (local.name) fields.category = local.category;
         result = { fields, source: 'online', fallback: false };
       }
     } catch { /* No raw API errors or credentials reach the UI. */ }

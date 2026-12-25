@@ -7,7 +7,6 @@ import { photoUri } from './photos';
 import { C, T, themed } from './theme';
 
 export function SmartAdd({ photo, disabled, online, onOnline, onApply }: { photo?: string; disabled: boolean; online: boolean; onOnline: (allowed: boolean) => void; onApply: (fields: Analysis) => void }) {
-  const [smart, setSmart] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'review'>('idle');
   const [result, setResult] = useState<AnalysisResult>();
   const motion = useRef(new Animated.Value(0)).current;
@@ -41,15 +40,12 @@ export function SmartAdd({ photo, disabled, online, onOnline, onApply }: { photo
     } finally { clearTimeout(deadline); if (active.current === controller) active.current = null; }
   }
   const fields = result?.fields ?? {};
-  const rows = [['Kategori', fields.category], ['Renk', fields.colorName], ['Marka', fields.brand], ['Tarz önerisi', fields.styles?.join(', ')], ['Kesim', fields.fit], ['Kullanım', fields.occasions?.join(', ')]];
+  const rows = [['Kategori', fields.subtype ?? fields.category], ['Renk', fields.colorName], ['Marka', fields.brand], ['Tarz önerisi', fields.styles?.join(', ')], ['Kesim', fields.fit], ['Kullanım', fields.occasions?.join(', ')]];
   return <View style={s.panel}>
-    <View style={s.row}><Text style={s.title}>Nasıl ekleyelim?</Text><Switch accessibilityLabel="Akıllı ekleme" value={smart} onValueChange={setSmart} disabled={disabled} trackColor={{ true: C.green }} /></View>
-    <Text style={s.body}>{smart ? 'Akıllı ekle · Fotoğrafı incele, bilgileri kontrol et.' : 'Elle ekle · Bilgileri aşağıdan kendin seç.'}</Text>
-    {smart && <>
-      <Text style={s.body}>Önce tek bir kıyafetin göründüğü fotoğraf seç. Renk için kıyafeti ortala; marka için okunaklı etiket kullan.</Text>
-      {onlineAnalysisAvailable ? <View><View style={s.row}><Text style={s.body}>Çevrimiçi incelemeye izin ver</Text><Switch accessibilityLabel="Çevrimiçi fotoğraf incelemesine izin ver" value={online} onValueChange={onOnline} trackColor={{ true: C.green }} /></View><Text style={s.small}>{onlineDisclosure} Seçimini Ayarlar’dan değiştirebilirsin.</Text></View> : <Text style={s.small}>Cihazında incelenir. iPhone sürümünde renk, okunabilir marka etiketi ve desteklenen kıyafet türleri önerilebilir. Bulunamayan bilgileri sen tamamlarsın.</Text>}
-      <Pressable accessibilityRole="button" disabled={!photo || disabled} onPress={() => { void scan(); }} style={[s.button, (!photo || disabled) && { opacity: .4 }]}><Text style={s.white}>Fotoğrafı incele</Text></Pressable>
-    </>}
+    <Text style={s.title}>Daha ayrıntılı incele</Text>
+    <Text style={s.body}>Tarz, kesim ve kullanım önerisi de al.</Text>
+      {onlineAnalysisAvailable ? <View><View style={s.row}><Text style={s.body}>Çevrimiçi incelemeye izin ver</Text><Switch accessibilityLabel="Çevrimiçi fotoğraf incelemesine izin ver" value={online} onValueChange={onOnline} trackColor={{ true: C.green }} /></View><Text style={s.small}>{onlineDisclosure} Seçimini Ayarlar’dan değiştirebilirsin.</Text></View> : null}
+      <Pressable accessibilityRole="button" disabled={!photo || disabled || !online} onPress={() => { void scan(); }} style={[s.button, (!photo || disabled || !online) && { opacity: .4 }]}><Text style={s.white}>Fotoğrafı incele</Text></Pressable>
     <Modal visible={phase !== 'idle'} animationType="fade" onRequestClose={close}>
       <SafePage><ScrollView contentContainerStyle={s.content}>
         <Text style={s.kicker}>AKILLI EKLE</Text><Text style={s.heading}>{phase === 'scanning' ? 'Parçan hazırlanıyor.' : 'Son dokunuş sende.'}</Text>

@@ -1,11 +1,12 @@
 import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 import { Category } from './domain';
+import type { Part } from './cutout-domain';
 import { photoUri } from './photos';
 import { requestPress } from './press-domain';
 type CutoutModule = {
   isSupported(): boolean;
-  removeBackground(image: string, pair: boolean): Promise<string>;
+  removeBackground(image: string, pair: boolean, part: string | null): Promise<string>;
   prepareForPress?(cutout: string): Promise<{ image: string; backdrop: string }>;
   finishPress?(pressed: string, cutout: string): Promise<string>;
 };
@@ -15,9 +16,9 @@ export const pressAvailable = cutoutAvailable && !!native?.prepareForPress && !!
 export const cutoutHint = Platform.OS === 'ios'
   ? 'Temizleme için iOS 17+ ve Kombiqo TestFlight sürümü gerekir. Expo Go desteklemez.'
   : 'Bu sürümde çevrimdışı temizleme iPhone için hazırlandı. Android fotoğraflarını orijinal hâliyle ekleyebilirsin.';
-export async function removeBackground(image: string, pair = false): Promise<string> {
+export async function removeBackground(image: string, pair = false, part?: Part): Promise<string> {
   if (!native || !cutoutAvailable) throw new Error(cutoutHint);
-  return native.removeBackground(photoUri(image), pair);
+  return native.removeBackground(photoUri(image), pair, part ?? null);
 }
 /** Only the already cleaned garment is sent; the original photo never leaves the phone. */
 export async function pressGarment(cutout: string, category: Category): Promise<string> {

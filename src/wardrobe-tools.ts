@@ -1,12 +1,12 @@
 import { AppData, Category, Garment, Outfit, Profile, outfitId } from './domain';
 
 export const SUBTYPES: Record<Category, string[]> = {
-  Üstler: ['Tişört', 'Bluz', 'Gömlek', 'Triko', 'Hırka', 'Tunik'],
-  Altlar: ['Pantolon', 'Jean', 'Etek', 'Şort', 'Tayt'],
+  Üstler: ['Tişört', 'Bluz', 'Gömlek', 'Triko', 'Hırka', 'Sweatshirt', 'Tunik'],
+  Altlar: ['Pantolon', 'Jean', 'Etek', 'Şort', 'Tayt', 'Eşofman altı'],
   'Dış giyim': ['Ceket', 'Blazer', 'Mont', 'Kaban', 'Trençkot'],
   Ayakkabılar: ['Sneaker', 'Topuklu', 'Babet', 'Loafer', 'Bot', 'Sandalet'],
   Elbiseler: ['Elbise', 'Tulum'], Çantalar: ['Omuz çantası', 'Sırt çantası', 'El çantası'],
-  Aksesuarlar: ['Kemer', 'Takı', 'Şal', 'Eşarp', 'Şapka'],
+  Aksesuarlar: ['Kemer', 'Takı', 'Şal', 'Eşarp', 'Şapka', 'Gözlük'],
 };
 export function available(item: Garment, profile?: Profile) {
   return !item.laundry && !(profile?.coverage === 'Daha örtücü' && item.coverage === 'Açık') &&

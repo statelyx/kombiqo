@@ -23,3 +23,17 @@ describe('photo suggestions', () => {
     expect(parseBackup(createBackup(old))).toEqual(old);
   });
 });
+describe('garment kinds', () => {
+  const grey = Array.from({ length: 40 }, (_, i) => [130 + i, 131 + i, 133 + i, 255]).flat();
+  it('names a garment from its colour and its leading kind', () => {
+    expect(fromEvidence({ pixels: grey, kinds: [{ kind: 'sweat', confidence: .5 }, { kind: 'triko', confidence: .2 }, { kind: 'mont', confidence: .1 }] })).toMatchObject({ category: 'Üstler', subtype: 'Sweatshirt', name: 'Gri sweatshirt' });
+    expect(fromEvidence({ kinds: [{ kind: 'sort', confidence: .8 }] }).name).toBe('Şort');
+  });
+  it('falls back to the category, and stays silent when nothing leads', () => {
+    expect(fromEvidence({ pixels: grey, kinds: [{ kind: 'jean', confidence: .26 }, { kind: 'pantolon', confidence: .25 }, { kind: 'tayt', confidence: .24 }] })).toMatchObject({ category: 'Altlar', name: 'Gri alt' });
+    expect(fromEvidence({ pixels: grey, kinds: [{ kind: 'jean', confidence: .3 }, { kind: 'bot', confidence: .3 }, { kind: 'x', confidence: 1 }] })).toEqual({ colorName: 'Gri' });
+  });
+  it.each([[[92, 99, 48], 'Yeşil'], [[78, 74, 40], 'Yeşil'], [[58, 122, 150], 'Mavi'], [[24, 24, 26], 'Siyah'], [[245, 245, 243], 'Beyaz'], [[231, 223, 208], 'Ekru'], [[110, 78, 52], 'Kahve'], [[190, 40, 45], 'Kırmızı'], [[104, 28, 40], 'Bordo'], [[222, 170, 178], 'Pembe'], [[218, 172, 40], 'Sarı'], [[210, 110, 40], 'Turuncu'], [[110, 80, 150], 'Mor']])('reads %j as %s', (rgb, name) => {
+    expect(dominantColor([...rgb, 255])).toBe(name);
+  });
+});

@@ -1,7 +1,7 @@
 import { CATEGORIES, COLORS, STYLES, OCCASIONS, Category, Style, Occasion, Fit } from './domain';
 
-export type Analysis = { category?: Category; colorName?: string; brand?: string; styles?: Style[]; occasions?: Occasion[]; fit?: Fit; name?: string };
-export type Evidence = { labels?: { label: string; confidence: number }[]; text?: string[]; pixels?: number[] };
+export type Analysis = { category?: Category; colorName?: string; brand?: string; styles?: Style[]; occasions?: Occasion[]; fit?: Fit; name?: string; subtype?: string };
+export type Evidence = { labels?: { label: string; confidence: number }[]; text?: string[]; pixels?: number[]; kinds?: { kind: string; confidence: number }[]; person?: boolean };
 const brands = ['Adidas', 'Bershka', 'Beymen', 'Columbia', 'DeFacto', 'Diesel', 'H&M', 'Koton', 'Lacoste', 'LC Waikiki', 'Mango', 'Massimo Dutti', 'New Balance', 'Nike', 'Puma', 'Reebok', 'Skechers', 'Stradivarius', 'The North Face', 'Tommy Hilfiger', 'Under Armour', 'Vakko', 'Zara'];
 const norm = (s: string) => s.normalize('NFKC').toLocaleLowerCase('en').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
@@ -19,28 +19,56 @@ export function sanitizeAnalysis(value: unknown): Analysis {
   return out;
 }
 
+// The garment's middle tone, named by hue. Folds in shadow, highlights and small prints fall outside the middle.
 export function dominantColor(pixels: number[]): string | undefined {
-  const counts = new Map<string, number>();
+  const seen: number[][] = [];
   for (let i = 0; i + 3 < pixels.length; i += 4) {
     const [r, g, b, a] = pixels.slice(i, i + 4);
-    if (![r, g, b, a].every(x => Number.isFinite(x) && x >= 0 && x <= 255) || a < 128) continue;
-    // Center crop is sampled by each platform. Quantization suppresses small highlights.
-    const key = [r, g, b].map(x => Math.min(240, Math.floor(x / 24) * 24 + 12)).join(',');
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    if ([r, g, b, a].every(x => Number.isFinite(x) && x >= 0 && x <= 255) && a >= 128) seen.push([r, g, b]);
   }
-  const top = [...counts].sort((a, b) => b[1] - a[1])[0];
-  if (!top) return undefined;
-  const [r, g, b] = top[0].split(',').map(Number);
-  if (b > r * 1.2 && b >= g && Math.max(r, g, b) < 115) return 'Lacivert';
-  if (Math.max(r, g, b) < 65) return 'Siyah';
-  if (Math.min(r, g, b) > 220) return 'Beyaz';
-  if (Math.max(r, g, b) - Math.min(r, g, b) < 18) return 'Gri';
-  return COLORS.reduce((best, color) => {
-    const rgb = [1, 3, 5].map(i => parseInt(color.hex.slice(i, i + 2), 16));
-    const distance = rgb.reduce((sum, x, i) => sum + (x - [r, g, b][i]) ** 2, 0);
-    return distance < best.distance ? { name: color.name, distance } : best;
-  }, { name: 'Siyah', distance: Infinity }).name;
+  if (!seen.length) return undefined;
+  const light = ([r, g, b]: number[]) => r * .3 + g * .59 + b * .11;
+  seen.sort((a, b) => light(a) - light(b));
+  const kept = seen.slice(Math.floor(seen.length * .25), Math.max(Math.floor(seen.length * .25) + 1, Math.ceil(seen.length * .9)));
+  const [r, g, b] = [0, 1, 2].map(k => kept.map(pixel => pixel[k]).sort((x, y) => x - y)[Math.floor(kept.length / 2)]);
+  const high = Math.max(r, g, b), low = Math.min(r, g, b), span = high - low, rich = high ? span / high : 0;
+  const hue = !span ? 0 : ((high === r ? (g - b) / span : high === g ? 2 + (b - r) / span : 4 + (r - g) / span) * 60 + 360) % 360;
+  const blue = hue >= 170 && hue < 262;
+  if (blue && high < 105 && rich > .22) return 'Lacivert';
+  if (high < 62 || (high < 85 && rich < .2)) return 'Siyah';
+  if (low > 222 && rich < .07) return 'Beyaz';
+  if (rich < .1) return high > 205 ? (r > b + 6 ? 'Ekru' : 'Beyaz') : 'Gri';
+  if (hue >= 18 && hue < 66 && high > 175 && rich < .32) return 'Ekru';
+  if (blue) return 'Mavi';
+  // Dark yellow is what people call olive.
+  if (hue >= (high < 150 ? 48 : 62) && hue < 170) return 'Yeşil';
+  if (hue >= 262 && hue < 318) return 'Mor';
+  if (hue >= 18 && hue < 62) return rich < .5 || high < 150 ? 'Kahve' : hue < 38 ? 'Turuncu' : 'Sarı';
+  if (high > 165 && rich < .5) return 'Pembe';
+  return high < 145 ? 'Bordo' : hue >= 318 && hue < 345 ? 'Pembe' : 'Kırmızı';
 }
+
+// What the garment network can tell apart: category, the noun used in a name, and the matching product type.
+const KINDS: Record<string, [Category, string, string?]> = {
+  tisort: ['Üstler', 'tişört', 'Tişört'], polo: ['Üstler', 'polo tişört', 'Tişört'], gomlek: ['Üstler', 'gömlek', 'Gömlek'], bluz: ['Üstler', 'bluz', 'Bluz'], triko: ['Üstler', 'triko', 'Triko'], hirka: ['Üstler', 'hırka', 'Hırka'], sweat: ['Üstler', 'sweatshirt', 'Sweatshirt'],
+  ceket: ['Dış giyim', 'ceket', 'Ceket'], blazer: ['Dış giyim', 'blazer', 'Blazer'], mont: ['Dış giyim', 'mont', 'Mont'],
+  jean: ['Altlar', 'jean', 'Jean'], pantolon: ['Altlar', 'pantolon', 'Pantolon'], sort: ['Altlar', 'şort', 'Şort'], etek: ['Altlar', 'etek', 'Etek'], esofman: ['Altlar', 'eşofman altı', 'Eşofman altı'], tayt: ['Altlar', 'tayt', 'Tayt'],
+  elbise: ['Elbiseler', 'elbise', 'Elbise'], sneaker: ['Ayakkabılar', 'sneaker', 'Sneaker'], klasik: ['Ayakkabılar', 'klasik ayakkabı'], bot: ['Ayakkabılar', 'bot', 'Bot'], topuklu: ['Ayakkabılar', 'topuklu ayakkabı', 'Topuklu'], sandalet: ['Ayakkabılar', 'sandalet', 'Sandalet'],
+  canta: ['Çantalar', 'çanta'], sirtcanta: ['Çantalar', 'sırt çantası', 'Sırt çantası'], sapka: ['Aksesuarlar', 'şapka', 'Şapka'], gozluk: ['Aksesuarlar', 'gözlük', 'Gözlük'], sal: ['Aksesuarlar', 'şal', 'Şal'], kemer: ['Aksesuarlar', 'kemer', 'Kemer'],
+};
+const PLAIN: Record<Category, string> = { 'Üstler': 'üst', 'Altlar': 'alt', 'Dış giyim': 'dış giyim', 'Ayakkabılar': 'ayakkabı', 'Elbiseler': 'elbise', 'Çantalar': 'çanta', 'Aksesuarlar': 'aksesuar' };
+// The category is the sum of its kinds. The exact kind is named only when it clearly leads within the category.
+function fromKinds(kinds: { kind: string; confidence: number }[]): { category: Category; noun: string; subtype?: string } | undefined {
+  const totals = new Map<Category, number>();
+  for (const { kind, confidence } of kinds) { const known = KINDS[kind]; if (known && Number.isFinite(confidence)) totals.set(known[0], (totals.get(known[0]) ?? 0) + confidence); }
+  const [category, total] = [...totals].sort((a, b) => b[1] - a[1])[0] ?? [];
+  if (!category || !total || total < .45) return undefined;
+  const best = kinds.filter(entry => KINDS[entry.kind]?.[0] === category).sort((a, b) => b.confidence - a.confidence)[0];
+  if (best.confidence < total * .45) return { category, noun: PLAIN[category] };
+  const [, noun, subtype] = KINDS[best.kind];
+  return { category, noun, subtype };
+}
+export const nameFor = (colorName: string | undefined, noun: string) => { const text = colorName ? `${colorName} ${noun}` : noun; return text.charAt(0).toLocaleUpperCase('tr') + text.slice(1); };
 
 export function fromEvidence(e: Evidence): Analysis {
   const out: Analysis = {};
@@ -52,6 +80,9 @@ export function fromEvidence(e: Evidence): Analysis {
   const text = ' ' + norm((e.text ?? []).join(' ')) + ' ';
   out.brand = brands.find(brand => text.includes(' ' + norm(brand) + ' '));
   out.colorName = dominantColor(e.pixels ?? []);
+  const kind = fromKinds(e.kinds ?? []);
+  if (kind) { out.category = kind.category; out.subtype = kind.subtype; }
+  if (out.category) out.name = nameFor(out.colorName, kind?.noun ?? PLAIN[out.category]);
   return out;
 }
 

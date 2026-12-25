@@ -1,0 +1,31 @@
+// Runs on the Mac that builds the app: do the shipped networks give the numbers they gave when they were made?
+import Foundation
+
+let here = URL(fileURLWithPath: CommandLine.arguments[1])
+let expected = try JSONDecoder().decode([String: [Float]].self, from: Data(contentsOf: here.appendingPathComponent("check/expected.json")))
+guard let folder = Bundle(url: here.appendingPathComponent("ios/Models")) else { fatalError("Models folder not found") }
+
+for (name, side, scale) in [(GarmentModels.Name.clothes, 256, Float(1)), (.kinds, 224, Float(255))] {
+  let input = (0..<side * side * 3).map { Float($0 * 37 % 256) / 255 * scale }
+  let result = try GarmentModels.run(name, input, side: side, folder: folder)
+  let wanted = expected[name.rawValue]!
+  let step = name == .clothes ? 997 : 1
+  let worst = wanted.enumerated().map { abs(result[$0.offset * step] - $0.element) }.max()!
+  print("\(name.rawValue): largest difference \(worst)")
+  guard worst < 0.08 else { fatalError("\(name.rawValue) does not match its expected output") }
+}
+
+// A figure in a green top and blue trousers in front of a wall, with a chair beside it.
+let side = GarmentMask.side
+var clothes = [Float](repeating: 0, count: side * side)
+var colours = [SIMD3<Float>](repeating: GarmentPixels.lab(220, 220, 220), count: side * side)
+for y in 60..<240 { for x in 90..<170 { clothes[y * side + x] = 0.95; colours[y * side + x] = y < 150 ? GarmentPixels.lab(40, 140, 60) : GarmentPixels.lab(40, 60, 160) } }
+for y in 200..<212 { for x in 10..<22 { clothes[y * side + x] = 0.9 } }
+func rows(_ part: GarmentMask.Part) -> ClosedRange<Int> {
+  let outline = GarmentMask.outline(clothes: clothes, person: nil, colours: colours, hip: 0.55, part: part)!
+  precondition(outline[205 * side + 15] == 0, "the chair was kept")
+  let filled = (0..<side).filter { outline[$0 * side + 130] > 0.5 }
+  return filled.first!...filled.last!
+}
+precondition(rows(.upper) == 60...149 && rows(.auto) == 60...149 && rows(.lower) == 150...239 && rows(.all) == 60...239, "wrong split")
+print("outline: ok")

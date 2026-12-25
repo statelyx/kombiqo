@@ -1,7 +1,8 @@
+import type { Part } from './cutout-domain';
 import { Evidence } from './analysis-domain';
 
 // Browser preview: color only. No remote request or fabricated classification.
-export async function localEvidence(source: string): Promise<Evidence> {
+export async function localEvidence(source: string, _part?: Part): Promise<Evidence> {
   if (typeof document === 'undefined') return {};
   const image = new window.Image();
   await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = reject; image.src = source; });

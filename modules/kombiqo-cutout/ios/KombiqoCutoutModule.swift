@@ -7,26 +7,10 @@ public class KombiqoCutoutModule: Module {
   public func definition() -> ModuleDefinition {
     Name("KombiqoCutout")
 
-    // No network or downloaded model: Vision's built-in classifier and text recognition.
-    AsyncFunction("analyzeImage") { (source: String) -> [String: Any] in
-      let bytes: Data
-      if source.hasPrefix("data:image/"), let comma = source.firstIndex(of: ","),
-         let decoded = Data(base64Encoded: String(source[source.index(after: comma)...])) {
-        bytes = decoded
-      } else if let url = URL(string: source), url.isFileURL {
-        bytes = try Data(contentsOf: url)
-      } else { throw CutoutError("Fotoğraf okunamadı.") }
-      guard let image = UIImage(data: bytes), image.size.width > 0, image.size.height > 0 else {
-        throw CutoutError("Geçersiz fotoğraf.")
-      }
-      let scale = min(1.0, 1024.0 / max(image.size.width, image.size.height))
-      let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-      let format = UIGraphicsImageRendererFormat(); format.scale = 1
-      let normalized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-        image.draw(in: CGRect(origin: .zero, size: size))
-      }
-      guard let cg = normalized.cgImage else { throw CutoutError("Fotoğraf hazırlanamadı.") }
-      let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+    // No network: the networks shipped with the app, Vision's classifier and text recognition.
+    AsyncFunction("analyzeImage") { (source: String, part: String?) -> [String: Any] in
+      let image = try loadImage(source, longestSide: 1280)
+      let handler = VNImageRequestHandler(cgImage: image, options: [:])
       let classify = VNClassifyImageRequest()
       try? handler.perform([classify])
       let labels: [[String: Any]] = (classify.results ?? []).filter { $0.confidence >= 0.65 }.prefix(12).map {
@@ -40,20 +24,18 @@ public class KombiqoCutoutModule: Module {
         guard let candidate = observation.topCandidates(1).first, candidate.confidence >= 0.7 else { return nil }
         return String(candidate.string.prefix(120))
       }
-      // Sample only the central clothing area. This is a color suggestion, not segmentation.
-      let rect = CGRect(x: Double(cg.width) * 0.3, y: Double(cg.height) * 0.25,
-                        width: Double(cg.width) * 0.4, height: Double(cg.height) * 0.5)
-      var pixels = [UInt8](repeating: 0, count: 24 * 24 * 4)
-      if let crop = cg.cropping(to: rect) {
-        pixels.withUnsafeMutableBytes { raw in
-          if let context = CGContext(data: raw.baseAddress, width: 24, height: 24, bitsPerComponent: 8,
-                                     bytesPerRow: 96, space: CGColorSpaceCreateDeviceRGB(),
-                                     bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue) {
-            context.draw(crop, in: CGRect(x: 0, y: 0, width: 24, height: 24))
-          }
-        }
-      }
-      return ["labels": labels, "text": Array(text.prefix(30)), "pixels": pixels.map { Int($0) }]
+      // Look at the garment only. Without a cutout, take the middle of the photo for the colour and all of it for the kind.
+      let person = hasPerson(handler)
+      var garment: GarmentPixels?
+      if #available(iOS 17.0, *) { garment = try? cutGarment(image, person: person, pair: true, part: GarmentMask.Part(rawValue: part ?? "") ?? .auto) }
+      let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+      let box = garment?.bounds ?? whole
+      let kinds = (try? kindsOfGarment(image, garment: garment, box: box)) ?? []
+      let middle = whole.insetBy(dx: whole.width * 0.3, dy: whole.height * 0.25)
+      var plain = garment
+      if plain == nil { plain = try? pixels(of: image) }
+      let samples = plain?.samples(24, in: garment == nil ? middle : box) ?? []
+      return ["labels": labels, "text": Array(text.prefix(30)), "pixels": samples, "kinds": kinds, "person": person]
     }
 
     Function("isSupported") { () -> Bool in
@@ -62,32 +44,19 @@ public class KombiqoCutoutModule: Module {
     }
 
     // Expo runs synchronous AsyncFunction bodies on a background queue.
-    AsyncFunction("removeBackground") { (source: String, pair: Bool) -> String in
+    AsyncFunction("removeBackground") { (source: String, pair: Bool, part: String?) -> String in
       guard #available(iOS 17.0, *) else {
         throw CutoutError("Arka plan temizleme için iOS 17 veya üzeri gerekir.")
       }
       // Normalize orientation and bound memory use before inference.
-      let cgImage = try loadImage(source, longestSide: 1536)
-      let request = VNGenerateForegroundInstanceMaskRequest()
-      let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-      // A foreground mask also includes a person wearing the garment. Do not present
-      // that as a clean product or invent the hidden parts of the clothing.
-      let people = VNDetectHumanRectanglesRequest()
-      people.upperBodyOnly = false
-      try handler.perform([people])
-      if (people.results ?? []).contains(where: { $0.confidence >= 0.5 }) {
-        throw CutoutError("Fotoğrafta kişi görünüyor. Yalnızca ürünü ayırmak için kıyafetin tek başına, düz zemindeki fotoğrafını seç. Orijinal fotoğrafın korundu.")
+      let photo = try loadImage(source, longestSide: 1536)
+      let person = hasPerson(VNImageRequestHandler(cgImage: photo, options: [:]))
+      // Shoes and bags cannot be told apart from the person carrying them.
+      if person && part == "object" {
+        throw CutoutError("Fotoğrafta kişi görünüyor. Bu ürünü tek başına çekilmiş bir fotoğraftan ekle.")
       }
-      try handler.perform([request])
-      guard let observation = request.results?.first,
-            let instances = garmentInstances(observation, pair: pair) else {
-        throw CutoutError("Ürün ayrılamadı. Kıyafetin tamamının göründüğü daha aydınlık bir fotoğraf dene.")
-      }
-      let buffer = try observation.generateMaskedImage(
-        ofInstances: instances, from: handler, croppedToInstancesExtent: true)
-      let output = CIImage(cvPixelBuffer: buffer)
-      guard let rendered = CIContext().createCGImage(output, from: output.extent),
-            let png = UIImage(cgImage: rendered).pngData() else {
+      let garment = try cutGarment(photo, person: person, pair: pair, part: GarmentMask.Part(rawValue: part ?? "") ?? .auto)
+      guard let trimmed = garment.trimmed(margin: 0), let image = cgImage(from: trimmed), let png = UIImage(cgImage: image).pngData() else {
         throw CutoutError("Temizlenen fotoğraf oluşturulamadı.")
       }
       return "data:image/png;base64," + png.base64EncodedString()
@@ -156,6 +125,165 @@ private func loadImage(_ source: String, longestSide: CGFloat) throws -> CGImage
   }
   guard let result = normalized.cgImage else { throw CutoutError("Fotoğraf hazırlanamadı.") }
   return result
+}
+
+private func hasPerson(_ handler: VNImageRequestHandler) -> Bool {
+  let people = VNDetectHumanRectanglesRequest()
+  people.upperBodyOnly = false
+  try? handler.perform([people])
+  return (people.results ?? []).contains { $0.confidence >= 0.5 }
+}
+
+/// The photo with everything but the garment made transparent.
+@available(iOS 17.0, *)
+private func cutGarment(_ image: CGImage, person: Bool, pair: Bool, part: GarmentMask.Part) throws -> GarmentPixels {
+  if person { return try cutFromPerson(image, part: part) }
+  let request = VNGenerateForegroundInstanceMaskRequest()
+  let handler = VNImageRequestHandler(cgImage: image, options: [:])
+  try handler.perform([request])
+  guard let observation = request.results?.first, let instances = garmentInstances(observation, pair: pair) else {
+    // Other things lie around the garment: keep only what the clothing network recognises.
+    if let garment = try? cutClothes(image, area: CGRect(x: 0, y: 0, width: image.width, height: image.height), part: .all) { return garment }
+    throw CutoutError("Ürün ayrılamadı. Kıyafetin tamamının göründüğü daha aydınlık bir fotoğraf dene.")
+  }
+  let buffer = try observation.generateMaskedImage(ofInstances: instances, from: handler, croppedToInstancesExtent: false)
+  let output = CIImage(cvPixelBuffer: buffer)
+  guard let rendered = CIContext().createCGImage(output, from: output.extent) else {
+    throw CutoutError("Temizlenen fotoğraf oluşturulamadı.")
+  }
+  return try pixels(of: rendered)
+}
+
+/// Takes one garment off the most visible person. Parts hidden behind a hand or a phone stay missing.
+private func cutFromPerson(_ image: CGImage, part: GarmentMask.Part) throws -> GarmentPixels {
+  let failed = CutoutError("Kıyafet kişiden ayrılamadı. Kıyafetin tamamının göründüğü, daha aydınlık bir fotoğraf dene.")
+  let width = CGFloat(image.width), height = CGFloat(image.height), whole = CGRect(x: 0, y: 0, width: width, height: height)
+  let people = VNDetectHumanRectanglesRequest()
+  people.upperBodyOnly = false
+  try VNImageRequestHandler(cgImage: image, options: [:]).perform([people])
+  guard let nearest = (people.results ?? []).filter({ $0.confidence >= 0.5 })
+    .max(by: { $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height })?.boundingBox else { throw failed }
+  // Vision counts from the bottom, pictures from the top.
+  let found = CGRect(x: nearest.minX * width, y: (1 - nearest.maxY) * height, width: nearest.width * width, height: nearest.height * height)
+  let area = found.insetBy(dx: -found.width * 0.14, dy: -found.height * 0.06).intersection(whole).integral
+  guard let garment = try? cutClothes(image, area: area, part: part) else { throw failed }
+  return garment
+}
+
+/// Keeps the clothing inside `area`, which counts from the top. With a part, a person is expected there.
+private func cutClothes(_ image: CGImage, area: CGRect, part: GarmentMask.Part) throws -> GarmentPixels {
+  let failed = CutoutError("Kıyafet ayrılamadı.")
+  guard let crop = image.cropping(to: area) else { throw failed }
+  let outlines = VNGeneratePersonSegmentationRequest()
+  outlines.qualityLevel = .accurate
+  outlines.outputPixelFormat = kCVPixelFormatType_OneComponent8
+  let pose = VNDetectHumanBodyPoseRequest()
+  let handler = VNImageRequestHandler(cgImage: crop, options: [:])
+  try? handler.perform([outlines])
+  try? handler.perform([pose])
+  let hips = [VNHumanBodyPoseObservation.JointName.leftHip, .rightHip]
+    .compactMap { try? pose.results?.first?.recognizedPoint($0) }.filter { $0.confidence > 0.3 }
+  let hip = hips.isEmpty ? nil : Float(1 - hips.map { $0.location.y }.reduce(0, +) / CGFloat(hips.count))
+
+  let side = GarmentMask.side
+  let small = try drawn(crop, width: side, height: side, in: CGRect(x: 0, y: 0, width: side, height: side))
+  var input = [Float](), colours = [SIMD3<Float>]()
+  input.reserveCapacity(side * side * 3); colours.reserveCapacity(side * side)
+  for i in stride(from: 0, to: small.count, by: 4) {
+    for k in 0..<3 { input.append(Float(small[i + k]) / 255) }
+    colours.append(GarmentPixels.lab(small[i], small[i + 1], small[i + 2]))
+  }
+  let clothes = try GarmentModels.run(.clothes, input, side: side, folder: modelFolder)
+  guard let outline = GarmentMask.outline(
+    clothes: clothes, person: part == .all && hip == nil ? nil : outlines.results?.first.map { shares(of: $0.pixelBuffer, side: side) },
+    colours: colours, hip: hip, part: part) else { throw failed }
+
+  // Enlarge the outline smoothly, then sharpen its rim.
+  let gray = outline.map { UInt8(max(0, min(255, $0 * 255))) }
+  guard let provider = CGDataProvider(data: Data(gray) as CFData),
+        let mask = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
+                           space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: 0), provider: provider,
+                           decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { throw failed }
+  let edges = try drawn(mask, width: image.width, height: image.height, in: CGRect(x: area.minX, y: CGFloat(image.height) - area.maxY, width: area.width, height: area.height))
+  var result = try pixels(of: image)
+  for i in stride(from: 0, to: result.rgba.count, by: 4) {
+    let share = max(0, min(1, (Float(edges[i]) / 255 - 0.4) / 0.3))
+    result.rgba[i + 3] = UInt8(share * 255)
+  }
+  return result
+}
+
+/// What the garment inside `box` is, most likely first. Judged on the photo and, when there is one, on the cutout.
+private func kindsOfGarment(_ image: CGImage, garment: GarmentPixels?, box: CGRect) throws -> [[String: Any]] {
+  let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+  let area = box.insetBy(dx: -whole.width * 0.04, dy: -whole.height * 0.04).intersection(whole).integral
+  let sources: [CGImage?] = [image, garment.flatMap { cgImage(from: $0) }]
+  let crops = sources.compactMap { $0?.cropping(to: area) }
+  guard !crops.isEmpty else { return [] }
+  let side = 224, scale = CGFloat(side) / max(area.width, area.height)
+  let size = CGSize(width: area.width * scale, height: area.height * scale)
+  let frame = CGRect(x: (CGFloat(side) - size.width) / 2, y: (CGFloat(side) - size.height) / 2, width: size.width, height: size.height)
+  var total = [Float](repeating: 0, count: GarmentModels.kinds.count)
+  for crop in crops {
+    let bytes = try drawn(crop, width: side, height: side, in: frame, paper: CGColor(srgbRed: 235 / 255, green: 232 / 255, blue: 226 / 255, alpha: 1))
+    var input = [Float]()
+    input.reserveCapacity(side * side * 3)
+    for i in stride(from: 0, to: bytes.count, by: 4) { for k in 0..<3 { input.append(Float(bytes[i + k])) } }
+    let shares = try GarmentModels.run(.kinds, input, side: side, folder: modelFolder)
+    for i in 0..<min(total.count, shares.count) { total[i] += shares[i] / Float(crops.count) }
+  }
+  return zip(GarmentModels.kinds, total).sorted { $0.1 > $1.1 }.map { ["kind": $0.0, "confidence": Double($0.1)] }
+}
+
+private var modelFolder: Bundle { Bundle(for: KombiqoCutoutModule.self) }
+
+/// Draws a picture into plain RGBA bytes. `frame` counts from the bottom, as Core Graphics does.
+private func drawn(_ image: CGImage, width: Int, height: Int, in frame: CGRect, paper: CGColor? = nil) throws -> [UInt8] {
+  var bytes = [UInt8](repeating: 0, count: width * height * 4)
+  let done = bytes.withUnsafeMutableBytes { raw -> Bool in
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let context = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                  bytesPerRow: width * 4, space: space, bitmapInfo: bitmapInfo) else { return false }
+    context.interpolationQuality = .high
+    if let paper { context.setFillColor(paper); context.fill(CGRect(x: 0, y: 0, width: width, height: height)) }
+    context.draw(image, in: frame)
+    return true
+  }
+  guard done else { throw CutoutError("Fotoğraf hazırlanamadı.") }
+  return bytes
+}
+
+/// A one-channel Vision mask, read at the centre of each cell.
+private func shares(of buffer: CVPixelBuffer, side: Int) -> [Float] {
+  CVPixelBufferLockBaseAddress(buffer, .readOnly)
+  defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+  guard let base = CVPixelBufferGetBaseAddress(buffer)?.assumingMemoryBound(to: UInt8.self) else { return [] }
+  let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer), row = CVPixelBufferGetBytesPerRow(buffer)
+  return (0..<side * side).map { i in
+    let x = (2 * (i % side) + 1) * width / (2 * side), y = (2 * (i / side) + 1) * height / (2 * side)
+    return Float(base[y * row + x]) / 255
+  }
+}
+
+private extension GarmentPixels {
+  /// The rectangle around everything visible.
+  var bounds: CGRect? {
+    var left = width, top = height, right = -1, bottom = -1
+    for y in 0..<height { for x in 0..<width where rgba[(y * width + x) * 4 + 3] > 128 {
+      left = min(left, x); right = max(right, x); top = min(top, y); bottom = max(bottom, y)
+    } }
+    return right > left && bottom > top ? CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1) : nil
+  }
+  /// An even grid of colours, as RGBA numbers.
+  func samples(_ count: Int, in area: CGRect) -> [Int] {
+    var out = [Int]()
+    for r in 0..<count { for c in 0..<count {
+      let x = min(width - 1, Int(area.minX + (CGFloat(c) + 0.5) * area.width / CGFloat(count)))
+      let y = min(height - 1, Int(area.minY + (CGFloat(r) + 0.5) * area.height / CGFloat(count)))
+      for k in 0..<4 { out.append(Int(rgba[(y * width + x) * 4 + k])) }
+    } }
+    return out
+  }
 }
 
 /// One garment, even when the room around it was detected as further objects.

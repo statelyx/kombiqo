@@ -22,6 +22,11 @@ workflows:
         script: npm ci
       - name: Validate
         script: npm run check
+      - name: Check the garment networks
+        script: |
+          cd modules/kombiqo-cutout
+          swiftc -O ios/GarmentModels.swift ios/GarmentMask.swift ios/GarmentPixels.swift check/main.swift -o /tmp/garment-check
+          /tmp/garment-check "$PWD"
       - name: Generate iOS project
         script: |
           export BUILD_NUMBER=$((PROJECT_BUILD_NUMBER + 1))
