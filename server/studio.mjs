@@ -2,7 +2,7 @@
 // Runs on Cloudflare Workers Free: when the free daily allocation ends, the model call fails
 // and the app keeps its on-device result. No photo is stored or logged here.
 const MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
-const PER_CLIENT_PER_DAY = 10; // About 85 pictures a day fit the free allocation for everyone together.
+const PER_CLIENT_PER_DAY = 20; // About 85 pictures a day fit the free allocation for everyone together.
 const MAX_BODY = 900000;
 
 // Only these fixed words reach the prompt; the app never sends free text.
@@ -22,7 +22,7 @@ const day = () => new Date().toISOString().slice(0, 10);
 
 // The free Cache API keeps a hashed per-day counter; nothing identifies the visitor afterwards.
 async function counterKey(ip) {
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${day()}:${ip}`));
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`studio-1:${day()}:${ip}`));
   const hex = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
   return `https://studio-limit.invalid/${day()}/${hex}`;
 }

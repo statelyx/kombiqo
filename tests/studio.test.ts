@@ -35,9 +35,9 @@ it('limits each visitor per day and counts only finished pictures', async () => 
   const run = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue({ image: PRESSED });
   const env = { AI: { run } };
   expect((await studio.fetch(post(good), env)).status).toBe(502);
-  for (let i = 0; i < 10; i++) expect((await studio.fetch(post(good), env)).status).toBe(200);
+  for (let i = 0; i < 20; i++) expect((await studio.fetch(post(good), env)).status).toBe(200);
   expect((await studio.fetch(post(good), env)).status).toBe(429);
-  expect(run).toHaveBeenCalledTimes(11);
+  expect(run).toHaveBeenCalledTimes(21);
 });
 it('names the free limit and the model refusal without leaking provider text', async () => {
   const answer = async (message: string) => (await studio.fetch(post(good), { AI: { run: vi.fn().mockRejectedValue(new Error(message)) } })).json();
