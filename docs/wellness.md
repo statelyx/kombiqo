@@ -1,6 +1,6 @@
 # Dengem: kalori, menü ve hedef adımları
 
-Kod: `src/wellness.ts` (hesap), `src/avoid.ts` (yenmeyecekler), `src/food-catalog.ts` (kategoriler ve simgeler), `src/foods.ts` (besinler ve öğünler), `src/wellness-page.tsx` (ekran).
+Kod: `src/wellness.ts` (hesap), `src/avoid.ts` (yenmeyecekler), `src/food-catalog.ts` (kategoriler ve simgeler), `src/foods.ts` (besinler ve öğünler), `src/table.ts` (kişinin kendi sofrası), `src/moves.ts` (antrenmanlar), `src/wellness-setup.tsx` (üç adımlı sorular), `src/wellness-page.tsx` (ekran), `src/wellness-ui.tsx` (ortak parçalar).
 
 ## Hesap
 - Dinlenme enerjisi: Mifflin-St Jeor. Cinsiyet belirtilmezse iki sabitin ortası (-78) kullanılır.
@@ -16,7 +16,20 @@ Bunlar kullanıcının güvenliği ve App Store 1.4.1 için var; kaldırmadan ö
 - Yöntem, kaynaklar ve doktora danışma notu ekranda görünür.
 
 ## Öğünler
-Öğünlerin ayrı bir kalori değeri yoktur, toplamlar her zaman malzemelerden hesaplanır. Menü her gün farklı üçer seçeneğe bakar ve kalori ile protein hedefine en yakın dörtlüyü seçer. Yeni öğün eklerken testler her beslenme biçimi ve tek tek her kısıtlama için en az iki seçenek kaldığını denetler. Çok sayıda kısıtlama birlikte seçilip bir öğün boş kalırsa o öğün atlanır ve ekranda söylenir.
+Öğünlerin ayrı bir kalori değeri yoktur, toplamlar her zaman malzemelerden hesaplanır. Menü her gün farklı beşer seçeneğe bakar ve kalori ile protein hedefine en yakın dörtlüyü seçer. Yeni öğün eklerken testler her beslenme biçimi ve tek tek her kısıtlama için en az iki seçenek kaldığını denetler. Çok sayıda kısıtlama birlikte seçilip bir öğün boş kalırsa o öğün atlanır ve ekranda söylenir.
+
+## Kişinin sofrası
+- Kurulum normal bir günde yenenleri ve evde bulunan yiyecekleri sorar; ikisi de isteğe bağlıdır.
+- Yazılan öğünler gün aşırı menüye girer, porsiyonları kalori hedefine göre ayarlanır. Kalan öğünlerde işaretlenen yiyeceklere en yakın tarifler seçilir.
+- Tatlı, cips, gazlı içecek ve alkol kaydedilir ama menüye konmaz. Yenmeyecekler listesindekiler de konmaz.
+- "Şimdiki düzenin" toplamı yalnızca en az üç öğün yazıldıysa hedefle karşılaştırılır.
+
+## Antrenman ve süre tahmini
+- Antrenmanlar iş saatleriyle çakışmaz; süre 10, 20, 30 veya 45 dakikadır. 18 yaş altına ve özel sağlık durumu olanlara plan verilmez.
+- Yakılan enerji: (MET − 1) × kilo × saat. Dinlenirken zaten harcanan bölüm sayılmaz. MET aralıkları 2024 Adult Compendium'dan gelir.
+- Süre bir aralıktır. Hızlı uç menünün ve yüksek yakımın tam etkisini, yavaş uç menü etkisinin %75'ini ve düşük yakımın %50'sini sayar. Bu paylar bizim varsayımımızdır; vücudun ortalama %28 telafi ettiğini bulan Careau 2021 yön gösterdi. Ekranda da yazar.
+- Haftada 3 gün ve üzeri spor yaptığını söyleyenlerde antrenman süreyi kısaltmaz, çünkü günlük ihtiyaçta zaten sayılmıştır.
+- Süre yalnızca kilo hedefi olanlara gösterilir. "Daha sıkı" hedefi için tarih verilmez.
 
 ## Yenmeyecekler
 - Liste `src/avoid.ts` içindedir. Anahtarlar kullanıcının kaydında saklanır, adları değiştirilmemeli.
