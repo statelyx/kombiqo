@@ -38,9 +38,22 @@ Desteklenen iPhone’da galeri, kamera ve panodan eklenen fotoğraf otomatik tem
 
 ## Ütüle
 
-“Ütüle”, kullanıcının izniyle kesilmiş ve en çok 511 piksele küçültülmüş parçayı düz bir fon üzerinde `kombiqo-studio` Worker’ına (`server/studio.mjs`) gönderir. Worker görseli Cloudflare Workers AI üzerindeki FLUX.2 klein 4B modeline iletir ve saklamaz. Fon silme, rengi fotoğrafa sabitleme ve kırpma telefonda yapılır (`GarmentPixels.swift`).
+“Ütüle”, kullanıcının izniyle kesilmiş ve en çok 511 piksele küçültülmüş parçayı düz bir fon üzerinde `kombiqo-studio` Worker’ına (`server/studio.mjs`) gönderir; türü ve rengi de gider. Worker görseli Cloudflare Workers AI üzerindeki FLUX.2 klein 4B modeline iletir ve saklamaz. Fon silme, rengi fotoğrafa sabitleme, denetim ve kırpma telefonda yapılır (`GarmentPixels.swift`).
 
-- Ücretsiz plan günde 10.000 nöron verir; bu, bütün kullanıcılar için toplam yaklaşık 80–85 görseldir ve 00:00 UTC’de yenilenir. Kişi başı günlük sınır 20’dir. Sınır dolunca ücret oluşmaz, temizlenmiş fotoğraf kalır.
+Hedef, mağaza sitesindeki tek ürün fotoğrafıdır:
+
+- **Kıyafet** gerçek bir askıda, önden, düz ve simetrik durur. Askı görselin parçasıdır; çengelin ucu üst kenarda ve yatayda ortadadır (gerekirse kenara boşluk eklenir). Fiyat ve karton etiketleri silinir.
+- **Ayakkabı** yandan görünür. Parlak deride renkli fon yansıdığı için fon gridir; gri fon renkle silinemez, telefonda Vision ile kesilir.
+- **Kişi üzerindeki parça** (`worn`) boş gösterilir; el, kol veya başka kıyafetin kapattığı yerleri model tamamlar. Bu yerler tahmindir.
+- **Benzeri** (`similar`): servis parçayı reddederse ya da sonuç denetimden geçmezse aynı tür, renk ve kumaşta bir parça istenir ve ekranda “Benzer görsel” diye işaretlenir. Tür ve renk sabit listelerden seçilir, serbest metin kabul edilmez.
+
+`productPicture` zayıf sonucu geri çevirir: kıyafette ince bir çengel ve en az 0,85 simetri, ayakkabıda tek parça hâlinde yatay bir görünüm aranır. Renk tonu fotoğraftan 0,09’dan fazla saparsa sonuç kullanılmaz. Ayrıntı değişimini (kaybolan bir fermuar gibi) denetim göremez.
+
+- Ücretsiz plan günde 10.000 nöron verir; bu, bütün kullanıcılar için toplam yaklaşık 80–85 görseldir ve 00:00 UTC’de yenilenir. Benzeri istenen parça iki görsel harcar. Kişi başı günlük sınır 20’dir. Sınır dolunca ücret oluşmaz, temizlenmiş fotoğraf kalır.
 - Model büyük marka logolu parçaları reddedebilir.
-- Sonuç yapay zekâ çizimidir: küçük yazı, etiket, ince şerit, kol ve yaka ayrıntısı değişebilir. Orijinal her zaman saklanır ve seçilebilir.
+- Sonuç yapay zekâ çizimidir: küçük yazı, etiket, ince şerit, cep, kol ve yaka ayrıntısı değişebilir. Orijinal her zaman saklanır ve seçilebilir.
 - Kesimde yarı saydam kalan yerlere fon rengi sızabilir. Vision kesimi gerçek iPhone’da sınanmalıdır.
+
+## Başlangıç ürünleri
+
+`assets/garments/` içindeki 14 görsel aynı modelle, yalnızca metinden üretildi; gerçek bir ürünün fotoğrafı değildir, marka veya logo taşımaz.
