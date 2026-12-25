@@ -31,6 +31,6 @@ export function OutfitComposition({ parts, onSelect }: { parts: Garment[]; onSel
     </View>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 }}>{parts.filter(item => ['Dış giyim', 'Çantalar', 'Aksesuarlar'].includes(item.category)).map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${item.name}, ek parça`} onPress={() => { setSelected(item.id); setSecond(false); onSelect?.(item); }}><GarmentArt item={item} size={78} /></Pressable>)}</View>
     {detail?.secondImage && <View style={{ alignItems: 'center' }}><GarmentArt item={{ ...detail, preferredAngle: second ? 'second' : 'main' }} size={130} /><Pressable accessibilityRole="button" onPress={() => setSecond(!second)} style={{ padding: 14 }}><Text style={{ color: C.green }}>{second ? 'Yan açıyı göster' : 'Çapraz açıyı göster'}</Text></Pressable></View>}
-    <Text style={{ color: C.muted, fontSize: 11, lineHeight: 18, marginBottom: 12 }}>{detail ? `${detail.name} · ${detail.colorName} · ${detail.fit} kesim` : 'Parçalara dokun, detaylarını gör.'}</Text>
+    <Text style={{ color: C.muted, fontSize: 12, lineHeight: 18, marginBottom: 12 }}>{detail ? `${detail.name} · ${detail.colorName} · ${detail.fit} kesim` : 'Parçalara dokun, detaylarını gör.'}</Text>
   </View>;
 }

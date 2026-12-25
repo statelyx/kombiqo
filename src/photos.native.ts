@@ -1,10 +1,10 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
-const PREFIX = 'kombiqo-photo:';
+export const PHOTO_PREFIX = 'kombiqo-photo:';
 const directory = () => new Directory(Paths.document, 'kombiqo-photos');
 function localFile(image: string): File | undefined {
-  if (!image.startsWith(PREFIX)) return undefined;
-  const name = image.slice(PREFIX.length);
+  if (!image.startsWith(PHOTO_PREFIX)) return undefined;
+  const name = image.slice(PHOTO_PREFIX.length);
   if (!/^[a-zA-Z0-9-]+\.(jpg|png)$/.test(name)) throw new Error('Geçersiz fotoğraf kaydı.');
   return new File(directory(), name);
 }
@@ -20,10 +20,17 @@ export function persistPhoto(image?: string): string | undefined {
   try { file.write(image.slice(image.indexOf(',') + 1), { encoding: 'base64' }); }
   catch (error) { if (file.exists) file.delete(); throw error; }
   // Store a relative reference: iOS may change the sandbox path after an update.
-  return `${PREFIX}${name}`;
+  return `${PHOTO_PREFIX}${name}`;
 }
 
 export function photoUri(image: string): string { return localFile(image)?.uri ?? image; }
+export function photoExists(image: string): boolean {
+  try { return localFile(image)?.exists ?? false; } catch { return false; }
+}
+// Used when restoring: a record may only refer to embedded images or files that are really here.
+export function keepPhoto(image: string): string | undefined {
+  return image.startsWith('data:image/') || photoExists(image) ? image : undefined;
+}
 export function removePhoto(image: string): void {
   const file = localFile(image);
   if (file?.exists) file.delete();

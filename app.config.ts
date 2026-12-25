@@ -1,9 +1,15 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
-export default ({ config }: ConfigContext): ExpoConfig => ({
+import { withEntitlementsPlist } from 'expo/config-plugins';
+import { version } from './package.json';
+// Reminders are local only. Without this, expo-notifications requests the push capability,
+// which the signing profile does not have.
+const withoutPush = (config: ExpoConfig): ExpoConfig => withEntitlementsPlist(config, next => { delete next.modResults['aps-environment']; return next; });
+
+export default ({ config }: ConfigContext): ExpoConfig => withoutPush({
   ...config,
-  name: 'Kombiqo', slug: 'kombiqo', version: '0.3.0', scheme: 'kombiqo',
+  name: 'Kombiqo', slug: 'kombiqo', version, scheme: 'kombiqo',
   orientation: 'portrait', userInterfaceStyle: 'light', icon: './assets/icon.png',
-  ios: { supportsTablet: false, bundleIdentifier: 'com.kombiqo.app', buildNumber: process.env.BUILD_NUMBER || '1', infoPlist: { ITSAppUsesNonExemptEncryption: false } },
+  ios: { supportsTablet: false, bundleIdentifier: 'com.kombiqo.app', buildNumber: process.env.BUILD_NUMBER || '1', infoPlist: { ITSAppUsesNonExemptEncryption: false, CFBundleDevelopmentRegion: 'tr', CFBundleLocalizations: ['tr'] } },
   android: { package: 'com.kombiqo.app', versionCode: Number(process.env.BUILD_NUMBER || 1), adaptiveIcon: { foregroundImage: './assets/android-icon-foreground.png', monochromeImage: './assets/android-icon-monochrome.png', backgroundColor: '#C35F45' } },
   plugins: ['expo-font', 'expo-sharing', ['expo-calendar', { calendarPermission: 'Seçtiğin etkinliği gün planına aktarmak için takvim erişimi gerekir.', remindersPermission: false }], ['expo-file-system', { supportsOpeningDocumentsInPlace: true, enableFileSharing: true }], ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 160, backgroundColor: '#F8F6F1' }], ['expo-image-picker', { photosPermission: 'Kıyafet fotoğraflarını seçerek gardırobuna ekleyebilmen için fotoğraf erişimi gerekir.', cameraPermission: 'Kıyafetlerini fotoğraflayıp gardırobuna eklemek için kamera erişimi gerekir.', microphonePermission: false }]],
   web: { favicon: './assets/favicon.png', name: 'Kombiqo', shortName: 'Kombiqo' },

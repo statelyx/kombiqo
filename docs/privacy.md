@@ -1,4 +1,4 @@
-# Kombiqo 0.3 — veri davranışı
+# Kombiqo — veri davranışı
 
 Bu belge mevcut uygulamanın teknik veri davranışını açıklar; mağaza gizlilik formu hazırlanırken mevcut sürüm esas alınmalıdır.
 
@@ -10,11 +10,11 @@ Bu belge mevcut uygulamanın teknik veri davranışını açıklar; mağaza gizl
 - Uygulamanın silinmesi veya tarayıcı verilerinin temizlenmesi verileri kaybettirebilir. İşletim sisteminin yedekleme davranışı cihaz ayarlarına bağlıdır.
 - TestFlight/Apple'ın kendi tanılama ve dağıtım süreçleri uygulamanın yerel kayıt mekanizmasından ayrıdır.
 
-Herkese açık mağaza yayını öncesinde geliştirici iletişim bilgisi ve yayımlanmış gizlilik politikası adresi eklenmelidir.
+Kullanıcıya dönük metin `docs/gizlilik.html`, destek sayfası `docs/destek.html` dosyasındadır. Uygulama bu sayfalara `src/links.ts` üzerinden bağlanır; mağazaya göndermeden önce bu sayfalar ücretsiz bir adreste yayınlanmalı, destek sayfasına iletişim e-postası eklenmelidir.
 
 ## İsteğe bağlı akıllı ekleme
 
-Cihazdaki Vision ve renk analizi fotoğrafı dışarı göndermez. Sonuçlar kısa süreli bellekte tutulur; kullanıcı kabul etmeden gardırop değiştirilmez. Cloudflare Workers AI çevrimiçi servisi yapılandırılmıştır; gönderim anahtarı varsayılan olarak kapalıdır. Kullanıcı her düzenleme oturumunda açıkça izin verirse yalnızca seçilen küçültülmüş fotoğraf, ekranda belirtilen analiz sağlayıcılarına aracı sunucu üzerinden gönderilir; profil ve gardırop gönderilmez. Aracı sunucu fotoğraf dosyası/gövde logu tutmaz; sonuç önbelleği en fazla bir saattir. Kota kontrolü için güne göre özetlenmiş IP sayacı Cloudflare Durable Object içinde tutulur; ertesi gün yenilenir. Harici sağlayıcının veri işlemesi kendi koşullarına tabidir. Uygulama düzeyinde onay geri alınması sonraki işlemleri durdurur; daha önce gönderilen verilerin sağlayıcıdaki saklanmasını geri almaz.
+Cihazdaki Vision ve renk analizi fotoğrafı dışarı göndermez. Sonuçlar kısa süreli bellekte tutulur; kullanıcı kabul etmeden gardırop değiştirilmez. Cloudflare Workers AI çevrimiçi servisi yapılandırılmıştır; gönderim anahtarı varsayılan olarak kapalıdır. Kullanıcı açıkça izin verirse (seçim cihazda saklanır, Ayarlar'dan kapatılabilir) yalnızca seçilen küçültülmüş fotoğraf, ekranda belirtilen analiz sağlayıcılarına aracı sunucu üzerinden gönderilir; profil ve gardırop gönderilmez. Aracı sunucu fotoğraf dosyası/gövde logu tutmaz; sonuç önbelleği en fazla bir saattir. Kota kontrolü için güne göre özetlenmiş IP sayacı Cloudflare Durable Object içinde tutulur; ertesi gün yenilenir. Harici sağlayıcının veri işlemesi kendi koşullarına tabidir. Uygulama düzeyinde onay geri alınması sonraki işlemleri durdurur; daha önce gönderilen verilerin sağlayıcıdaki saklanmasını geri almaz.
 
 
 ## Gün planı, hava ve paylaşım

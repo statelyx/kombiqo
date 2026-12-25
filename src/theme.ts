@@ -2,8 +2,8 @@ import { Platform } from 'react-native';
 
 // Single source for the Kombiqo palette. Import this instead of repeating hex values.
 export const C = {
-  bg: '#F8F6F1', ink: '#282F29', muted: '#7D8178', line: '#E6E5DD',
-  coral: '#C35F45', pale: '#EEECE3', green: '#65715A', white: '#FFFFFF',
+  bg: '#F8F6F1', ink: '#282F29', muted: '#62665D', line: '#E6E5DD',
+  coral: '#A84A32', pale: '#EEECE3', green: '#5C6852', white: '#FFFFFF',
   warningBg: '#F7E6DF', warningText: '#AF382E',
   warmPanel: '#F0ECE2', accentPanel: '#F0E8DE', softPanel: '#FAF6EE',
   panel: '#F0EFE7', cardPanel: '#F0EDE4', navActive: '#F0E4DA',

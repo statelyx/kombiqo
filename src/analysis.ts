@@ -8,6 +8,7 @@ import { DEFAULT_ANALYSIS_URL, DEFAULT_ANALYSIS_PROVIDERS } from './analysis-con
 const endpoint = process.env.EXPO_PUBLIC_ANALYSIS_URL ?? DEFAULT_ANALYSIS_URL;
 export const analysisRecipients = process.env.EXPO_PUBLIC_ANALYSIS_PROVIDERS ?? DEFAULT_ANALYSIS_PROVIDERS;
 export const onlineAnalysisAvailable = /^https:\/\/[^\s]+\/analyze$/.test(endpoint) && !!analysisRecipients;
+export const onlineDisclosure = `Açıkken incelediğin kıyafet fotoğrafı, yapay zekâ ile incelenmesi için Kombiqo analiz servisine ve ${analysisRecipients} hizmetine gönderilir. Gardırobun ve profilin gönderilmez. Kapalıyken inceleme yalnızca telefonunda yapılır.`;
 export type AnalysisResult = { fields: Analysis; source: 'device' | 'online'; fallback: boolean };
 const cache = new Map<string, AnalysisResult>();
 

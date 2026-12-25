@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-const mock = vi.hoisted(() => ({ getItem: vi.fn(), setItem: vi.fn(), removePhoto: vi.fn() }));
+const mock = vi.hoisted(() => ({ getItem: vi.fn(), setItem: vi.fn(), removePhoto: vi.fn(), getAllKeys: vi.fn(), multiRemove: vi.fn() }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: mock }));
 vi.mock('../src/photos', () => ({ removePhoto: mock.removePhoto }));
-import { loadData, saveData, takeLoadNotice } from '../src/storage';
+import { clearLeftovers, loadData, saveData, takeLoadNotice } from '../src/storage';
 import { emptyData, DEMO_ITEMS, NEWER_VERSION_NOTICE } from '../src/domain';
 beforeEach(() => { vi.clearAllMocks(); mock.setItem.mockResolvedValue(undefined); });
 it('keeps original photos with cutouts and removes both only when no longer referenced', async () => {
@@ -59,4 +59,9 @@ it('retains the old image if wardrobe saving fails, and removes it only after su
   expect(mock.removePhoto).not.toHaveBeenCalled();
   await saveData(emptyData());
   expect(mock.removePhoto).toHaveBeenCalledWith('kombiqo-photo:old.jpg');
+});
+it('clears cached records but leaves the wardrobe and other keys to their owners', async () => {
+  mock.getAllKeys.mockResolvedValueOnce(['kombiqo:wardrobe:v1', 'kombiqo:wardrobe:preserved', 'kombiqo-weather:Ankara', 'other']);
+  await clearLeftovers();
+  expect(mock.multiRemove).toHaveBeenCalledWith(['kombiqo:wardrobe:preserved', 'kombiqo-weather:Ankara']);
 });

@@ -12,7 +12,7 @@ export type Outfit = { id: string; itemIds: string[]; occasion: Occasion; title:
 export type Preferences = { styles: Style[]; exploration: boolean; fits: Fit[] };
 export type Profile = { name: string; age?: number; gender: string; brands: string[]; collections?: string[]; coverage?: string; occasions?: Occasion[] };
 export type Feedback = { id: string; styles: Style[]; liked: boolean; reason?: string };
-export type AppData = { version: 1; items: Garment[]; preferences: Preferences; saved: Outfit[]; rejected: string[]; onboarded: boolean; profile?: Profile; feedback?: Feedback[]; trips?: { id: string; name: string; outfits: Outfit[]; packed?: string[] }[]; plans?: DayPlan[] };
+export type AppData = { version: 1; items: Garment[]; preferences: Preferences; saved: Outfit[]; rejected: string[]; onboarded: boolean; profile?: Profile; feedback?: Feedback[]; trips?: { id: string; name: string; outfits: Outfit[]; packed?: string[] }[]; plans?: DayPlan[]; onlineAnalysis?: boolean; reminderHour?: number };
 export const COLORS = [{ name: 'Ekru', hex: '#E7DFD0' }, { name: 'Lacivert', hex: '#19243B' }, { name: 'Gri', hex: '#858585' }, { name: 'Siyah', hex: '#343432' }, { name: 'Mavi', hex: '#819BAD' }, { name: 'Kahve', hex: '#826652' }, { name: 'Yeşil', hex: '#7B8469' }, { name: 'Beyaz', hex: '#F4F2ED' }, { name: 'Pembe', hex: '#CEA5A1' }, { name: 'Bordo', hex: '#824B52' }];
 export const DEFAULT_PREFERENCES: Preferences = { styles: ['Minimal', 'Sokak stili'], fits: ['Düz', 'Bol'], exploration: true };
 export const DEMO_ITEMS: Garment[] = [
@@ -88,6 +88,13 @@ export function recommend(items: Garment[], preferences: Preferences, occasion: 
   }
   return selected;
 }
+// Editing keeps every outfit the piece belongs to. Only a new category breaks them, because the
+// outfit would no longer be a top, a bottom and shoes.
+export function saveItem(data: AppData, item: Garment): AppData {
+  const previous = data.items.find(entry => entry.id === item.id);
+  const base = previous && previous.category !== item.category ? { ...removeItem(data, item.id), items: data.items } : data;
+  return { ...base, onboarded: true, items: previous ? base.items.map(entry => entry.id === item.id ? item : entry) : [...base.items, item] };
+}
 export function removeItem(data: AppData, id: string): AppData {
   return { ...data, items: data.items.filter(item => item.id !== id), saved: data.saved.filter(outfit => !outfit.itemIds.includes(id)), rejected: [], plans: data.plans?.map(plan => plan.outfit?.itemIds.includes(id) ? { ...plan, outfit: undefined } : plan), trips: data.trips?.map(trip => ({ ...trip, outfits: trip.outfits.filter(outfit => !outfit.itemIds.includes(id)) })) };
 }
@@ -144,6 +151,8 @@ const isStoredData = (data: any, version: number) =>
   Array.isArray(data.rejected) &&
   (data.trips === undefined || (Array.isArray(data.trips) && data.trips.every((trip: any) => typeof trip.id === 'string' && typeof trip.name === 'string' && (trip.packed === undefined || (Array.isArray(trip.packed) && trip.packed.every((id: any) => typeof id === 'string'))) && Array.isArray(trip.outfits) && trip.outfits.every((outfit: any) => Array.isArray(outfit.itemIds) && outfit.itemIds.every((id: any) => typeof id === 'string'))))) &&
   (data.plans === undefined || (Array.isArray(data.plans) && data.plans.every((p: any) => p && ['id','title','date','time','endTime','city','venue'].every(k => typeof p[k] === 'string') && OCCASIONS.includes(p.occasion) && typeof p.outdoors === 'boolean' && (!p.outfit || isOutfit(p.outfit)) && (!p.weather || (Number.isFinite(p.weather.temperature) && Number.isFinite(p.weather.wind) && typeof p.weather.rain === 'boolean' && ['manual','forecast'].includes(p.weather.source)))))) &&
+  (data.onlineAnalysis === undefined || typeof data.onlineAnalysis === 'boolean') &&
+  (data.reminderHour === undefined || (Number.isInteger(data.reminderHour) && data.reminderHour >= 0 && data.reminderHour <= 23)) &&
   (data.profile?.collections === undefined || (Array.isArray(data.profile.collections) && data.profile.collections.every((value: any) => typeof value === 'string')));
 
 export type StoredRead = { data: AppData; notice?: string; preserved?: string };

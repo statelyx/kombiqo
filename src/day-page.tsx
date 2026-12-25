@@ -25,7 +25,7 @@ export function DayPage({ data, onChange, onOpen }: { data: AppData; onChange: R
   }
   function save(outfit?: Outfit) { try { planRange(plan); const saved = { ...plan, title: plan.title.trim() || 'Günün planı', outfit }; onChange(p => ({ ...p, plans: [...(p.plans ?? []).filter(entry => entry.id !== saved.id), saved].slice(-100) })); setPlan(saved); setNotice('Plan cihazında kaydedildi.'); } catch (error) { setNotice((error as Error).message); } }
   return <>
-    <Text style={{ color: C.green, fontSize: 11, letterSpacing: 2, fontWeight: "600", marginBottom: 10 }}>GÜNÜN PLANI, SENİN TARZIN.</Text><Text style={[f.title, { fontSize: 38, marginBottom: 8 }]}>Gününe yakışan bir kombin.</Text><Text style={f.muted}>Bir kahve molası, yoğun bir iş günü, güzel bir akşam… Dolabından sana eşlik edecek parçaları bulalım.</Text>
+    <Text style={{ color: C.green, fontSize: 12, letterSpacing: 2, fontWeight: "600", marginBottom: 10 }}>GÜNÜN PLANI, SENİN TARZIN.</Text><Text style={[f.title, { fontSize: 38, marginBottom: 8 }]}>Gününe yakışan bir kombin.</Text><Text style={f.muted}>Bir kahve molası, yoğun bir iş günü, güzel bir akşam… Dolabından sana eşlik edecek parçaları bulalım.</Text>
     <View style={f.panel}>
       <Text style={f.text}>Bugün aklında ne var?</Text><TextInput style={f.input} placeholderTextColor={C.muted} accessibilityLabel="Etkinlik adı" placeholder="Arkadaşlarla akşam yemeği" maxLength={80} value={plan.title} onChangeText={title => patch({ title })} />
       <Text style={f.text}>Hangi gün?</Text><DayDate value={plan.date} onChange={date => { patch({ date }, true); setEvents([]); }} />

@@ -1,6 +1,6 @@
 {
   "name": "kombiqo",
-  "version": "0.3.0",
+  "version": "1.0.1",
   "main": "index.ts",
   "dependencies": {
     "@expo/metro-runtime": "~57.0.15",
@@ -13,6 +13,7 @@
     "expo-font": "~57.0.4",
     "expo-image-manipulator": "~57.0.17",
     "expo-image-picker": "~57.0.17",
+    "expo-notifications": "~57.0.26",
     "expo-sharing": "~57.0.20",
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",

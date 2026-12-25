@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PREFERENCES, DEMO_ITEMS, emptyData, outfitId, recommend, removeItem, Feedback, Garment, Outfit } from '../src/domain';
+import { DEFAULT_PREFERENCES, DEMO_ITEMS, emptyData, outfitId, recommend, removeItem, saveItem, Feedback, Garment, Outfit } from '../src/domain';
 const run = (items = DEMO_ITEMS) => recommend(items, DEFAULT_PREFERENCES, 'Günlük', [], []);
 
 // Ranking is deterministic; these snapshots prove optimisations never change the result.
@@ -113,5 +113,24 @@ describe('Kombiqo recommendations', () => {
     expect(result.saved).toEqual([]);
     expect(result.items.some(item => item.id === outfit.itemIds[0])).toBe(false);
     expect(data.items).toHaveLength(9);
+  });
+});
+
+describe('editing a garment', () => {
+  const outfit = { id: 'o', itemIds: ['demo-1', 'demo-4', 'demo-7'], occasion: 'Günlük' as const, title: '', reason: '' };
+  const data = { ...emptyData(), items: [...DEMO_ITEMS], saved: [outfit], rejected: ['x'], trips: [{ id: 't', name: 'Gezi', outfits: [outfit] }] };
+  it('keeps saved outfits, trips and hidden ideas when details change', () => {
+    const next = saveItem(data, { ...DEMO_ITEMS[0], laundry: true });
+    expect(next.items[0].laundry).toBe(true);
+    expect(next).toMatchObject({ saved: data.saved, trips: data.trips, rejected: data.rejected });
+  });
+  it('drops outfits that a new category would break', () => {
+    const next = saveItem(data, { ...DEMO_ITEMS[0], category: 'Altlar' });
+    expect(next.items).toHaveLength(DEMO_ITEMS.length);
+    expect(next.saved).toEqual([]);
+    expect(next.trips![0].outfits).toEqual([]);
+  });
+  it('appends a new garment', () => {
+    expect(saveItem(data, { ...DEMO_ITEMS[0], id: 'new' }).items.at(-1)!.id).toBe('new');
   });
 });
