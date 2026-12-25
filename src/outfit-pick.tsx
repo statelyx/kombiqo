@@ -17,7 +17,7 @@ export function OutfitPick({ pieces, onAdd, onSingle }: { pieces: OutfitPiece[];
     <Text style={s.title}>Fotoğrafta {pieces.length} parça buldum</Text>
     <Text style={s.body}>Her biri kendi kategorisine ayrı ayrı eklenecek. İsmini değiştirebilir, istemediğinin işaretini kaldırabilirsin.</Text>
     {found.map(({ item, sure, chosen: on }, index) => <View key={index} style={[s.row, !on && { opacity: .55 }]}>
-      <GarmentArt item={item} size={74} />
+      <GarmentArt item={item} size={74} tile={C.tile} />
       <View style={{ flex: 1 }}>
         <TextInput accessibilityLabel={`${item.category} parçasının adı`} value={item.name} maxLength={60} onChangeText={name => change(index, { item: { ...item, name } })} style={s.name} />
         <Text style={s.meta}>{item.category} · {item.colorName}</Text>
