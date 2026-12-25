@@ -1,5 +1,5 @@
 import { AppData, Garment, Occasion, Outfit, recommend, tastes } from './domain';
-import { DayPlan, Forecast, seasonBonus, settledOutfit, turkeyDate, Weather, weatherForPlan } from './day-planner';
+import { DayPlan, Forecast, planRange, seasonBonus, settledOutfit, turkeyDate, Weather, weatherForPlan } from './day-planner';
 import { Look, lookFor } from './look';
 
 export type DayWeather = { label: string; temperature: string; rain: boolean; low: number; wind: number };
@@ -10,14 +10,14 @@ export const dailyOccasion = (data: AppData): Occasion => data.profile?.occasion
 const DAY = 86400000;
 const two = (value: number) => String(value).padStart(2, '0');
 
-// What the day outside looks like: from now (or 08:00) until the evening, Turkey time.
+// What the day outside looks like: from now (or 08:00) until the evening, Turkey time. Late at night it is the next two hours, past midnight if needed.
 function planFor(data: AppData, date: Date, now: Date): DayPlan {
   const today = turkeyDate(date) === turkeyDate(now);
-  const start = today ? Math.min(21, Math.max(8, new Date(now.getTime() + 10800000).getUTCHours())) : 8;
-  return { id: 'daily', title: '', date: turkeyDate(date), time: `${two(start)}:00`, endTime: `${two(Math.max(20, start + 2))}:00`, city: data.weatherCity ?? '', venue: '', outdoors: true, occasion: dailyOccasion(data) };
+  const start = today ? Math.max(8, new Date(now.getTime() + 10800000).getUTCHours()) : 8;
+  return { id: 'daily', title: '', date: turkeyDate(date), time: `${two(start)}:00`, endTime: `${two(Math.max(20, start + 2) % 24)}:00`, city: data.weatherCity ?? '', venue: '', outdoors: true, occasion: dailyOccasion(data) };
 }
 function describe(forecast: Forecast, plan: DayPlan, { rain, wind }: Weather): DayWeather {
-  const from = Date.parse(`${plan.date}T${plan.time}:00+03:00`) - 3600000, to = Date.parse(`${plan.date}T${plan.endTime}:00+03:00`);
+  const { start, end } = planRange(plan), from = +start - 3600000, to = +end;
   const degrees = forecast.hours.filter(hour => Date.parse(hour.time) >= from && Date.parse(hour.time) <= to).map(hour => hour.temperature);
   const low = Math.round(Math.min(...degrees)), high = Math.round(Math.max(...degrees));
   const temperature = low === high ? `${low}°` : `${low}° / ${high}°`;

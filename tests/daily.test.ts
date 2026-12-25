@@ -30,3 +30,9 @@ it('ignores the forecast until a city is chosen, and does not repeat a passed ou
   expect(dailyOutfits({ ...cold, rejected: [first] }, now, forecast(4, true), 1)[0].outfit.id).not.toBe(first);
 });
 it('returns nothing without a complete outfit', () => { expect(dailyOutfits({ ...data, items: DEMO_ITEMS.slice(0, 3) }, now)).toEqual([]); });
+it('still knows the weather an hour before midnight', () => {
+  const late = new Date('2099-12-25T23:33:00+03:00');
+  const night: Forecast = { fetchedAt: late.toISOString(), expiresAt: '2099-12-25T21:30:00Z', hours: Array.from({ length: 48 }, (_, i) => ({ time: new Date(Date.parse('2099-12-25T23:00:00+03:00') + i * 3600000).toISOString(), temperature: 9, wind: 2, rain: true })) };
+  const [today] = dailyOutfits({ ...data, weatherCity: 'İstanbul' }, late, night, 1);
+  expect(today.weather).toMatchObject({ temperature: '9°', rain: true });
+});
