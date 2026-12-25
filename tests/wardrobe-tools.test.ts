@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBackup, parseBackup, DEMO_ITEMS, emptyData, recommend, removeItem, styleAffinity } from '../src/domain';
-import { available, forgotten, markWorn, packOutfits, replacePiece } from '../src/wardrobe-tools';
+import { available, forgotten, markWorn, packOutfits, replacePiece, typeOf, typesIn } from '../src/wardrobe-tools';
 
 const data = { ...emptyData(), items: DEMO_ITEMS.map(item => ({ ...item })) };
 const ideas = recommend(data.items, data.preferences, 'Günlük', [], []);
@@ -50,5 +50,16 @@ describe('wardrobe tools', () => {
   it('does not infer a style dislike from a color rejection', () => {
     expect(styleAffinity([{ id: 'a', styles: ['Minimal'], liked: false, reason: 'Renk' }]).Minimal).toBe(0);
     expect(forgotten([{ ...DEMO_ITEMS[0], laundry: true }])).toEqual([]);
+  });
+});
+
+describe('product types', () => {
+  const coat = (name: string, subtype?: string) => ({ ...DEMO_ITEMS[0], id: name, name, category: 'Dış giyim' as const, subtype });
+  it('reads the exact type of outerwear and shoes from name and type', () => {
+    expect([coat('Siyah deri ceket', 'Ceket'), coat('Denim ceket', 'Ceket'), coat('Camel yün palto', 'Kaban'), coat('Bej trençkot'), coat('Lacivert ceket', 'Ceket'), coat('Bordo kolej montu', 'Mont')].map(typeOf)).toEqual(['Deri ceket', 'Denim ceket', 'Palto', 'Trençkot', 'Ceket', 'Kolej montu']);
+    expect(typeOf({ name: 'Siyah chelsea bot', category: 'Ayakkabılar', subtype: 'Bot' })).toBe('Chelsea bot');
+  });
+  it('offers only the types that are there, in a fixed order', () => {
+    expect(typesIn([coat('Denim ceket', 'Ceket'), coat('Kaban', 'Kaban'), coat('Mavi denim ceket', 'Ceket')], 'Dış giyim')).toEqual(['Kaban', 'Denim ceket']);
   });
 });
