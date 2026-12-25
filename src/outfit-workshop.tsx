@@ -1,32 +1,39 @@
-import { FreeBoard } from './free-board';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { FullPage } from './page-ui';
-import { AppData, Outfit, outfitId } from './domain';
-import { available, replacePiece } from './wardrobe-tools';
+import { AppData, Category, Garment, Outfit, outfitId } from './domain';
+import { FreeBoard } from './free-board';
 import { GarmentArt } from './garment-art';
-import { C } from './theme';
-import { SelectList } from './profile';
-import { Action, f } from './feature-ui';
+import { Big, FullPage, s, Section } from './page-ui';
+import { C, T } from './theme';
+import { available, replacePiece } from './wardrobe-tools';
+
+// Pieces an outfit can also go without.
+const OPTIONAL: Category[] = ['Dış giyim', 'Çantalar', 'Aksesuarlar'];
 
 export function OutfitWorkshop({ outfit, data, onClose, onSave, onWear }: { outfit: Outfit; data: AppData; onClose: () => void; onSave: (outfit: Outfit) => void; onWear: (outfit: Outfit) => void }) {
-  const [draft, setDraft] = useState(outfit), [notice, setNotice] = useState('');
-  const [selected, setSelected] = useState<string>();
-  const parts = draft.itemIds.map(id => data.items.find(item => item.id === id)).filter(item => !!item);
-  const availableItems = data.items.filter(item => available(item, data.profile) && item.occasions.includes(draft.occasion));
-  const extras = availableItems.filter(item => ['Dış giyim', 'Çantalar', 'Aksesuarlar'].includes(item.category) && !draft.itemIds.includes(item.id));
-  return <FullPage title="Kombini düzenle" onClose={onClose}><View style={{ gap: 12 }}>
-    <Text style={f.muted}>Kendi parçalarını bir arada incele; tek bir parçayı değiştirirken kombinin geri kalanı aynı kalsın.</Text>
-    <FreeBoard parts={parts} outfit={draft} onChange={setDraft} onSelect={setSelected} />
-    {selected && parts.some(item => item.id === selected) && <View style={f.panel}><Text style={f.text}>Bu parça için alternatifler</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>{availableItems.filter(item => item.category === parts.find(part => part.id === selected)?.category).map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`${item.name} ile değiştir`} onPress={() => { setDraft(previous => replacePiece(previous, selected, item, data.items, data.profile)); setSelected(item.id); }} style={{ width: 110, alignItems: 'center' }}><GarmentArt item={item} size={100} tile={C.tile} /><Text style={f.muted}>{item.name}</Text></Pressable>)}</ScrollView></View>}
-    {notice ? <Text accessibilityLiveRegion="polite" style={f.text}>{notice}</Text> : null}
-    <Text style={f.title}>Tek parçayı değiştir</Text>
-    {parts.map(item => <View key={item.id}><SelectList label={item.name} options={availableItems.filter(candidate => candidate.category === item.category).map(candidate => `${candidate.name} · ${candidate.id}`)} values={[`${item.name} · ${item.id}`]} onChange={v => { const replacement = availableItems.find(candidate => candidate.id === v[0].split(' · ').pop()); if (replacement) setDraft(previous => replacePiece(previous, item.id, replacement, data.items, data.profile)); }} />
-      {['Dış giyim', 'Çantalar', 'Aksesuarlar'].includes(item.category) && <Action label="Bu ek parçayı çıkar" onPress={() => setDraft(previous => { const itemIds = previous.itemIds.filter(id => id !== item.id); return { ...previous, itemIds, id: outfitId(itemIds, previous.occasion) }; })} />}
-      {item.category === 'Ayakkabılar' && item.secondImage && <><Text style={f.muted}>İkinci açı</Text><GarmentArt item={{ ...item, preferredAngle: 'second' }} size={110} tile={C.tile} /></>}
-    </View>)}
-    {!!extras.length && <SelectList label="Katman veya aksesuar ekle" options={extras.map(item => `${item.name} · ${item.id}`)} values={[]} onChange={v => { const extra = extras.find(item => item.id === v[0].split(' · ').pop()); if (extra) setDraft(previous => { const retained = previous.itemIds.filter(id => data.items.find(item => item.id === id)?.category !== extra.category); const itemIds = [...retained, extra.id]; return { ...previous, itemIds, id: outfitId(itemIds, previous.occasion), reason: 'Seçtiğin katman ve aksesuarlarla tamamlandı.' }; }); }} />}
-    <Action label="Bu kombini kaydet" onPress={() => onSave(draft)} />
-    <Action label="Bugün giydim" onPress={() => { onWear(draft); setNotice('Bugün giydiklerin kaydedildi. Aynı gün tekrar dokunmak sayıyı artırmaz.'); }} />
-  </View></FullPage>;
+  const [draft, setDraft] = useState(outfit), [selected, setSelected] = useState<string>();
+  const parts = draft.itemIds.flatMap(id => data.items.find(item => item.id === id) ?? []);
+  const fits = data.items.filter(item => available(item, data.profile) && item.occasions.includes(draft.occasion));
+  const needed = parts.filter(item => !OPTIONAL.includes(item.category));
+  const wear = (itemIds: string[]) => setDraft(previous => ({ ...previous, itemIds, id: outfitId(itemIds, previous.occasion), reason: 'Seçtiğin parçalarla düzenlendi.' }));
+  const swap = (old: Garment, item: Garment) => { setDraft(previous => replacePiece(previous, old.id, item, data.items, data.profile)); setSelected(undefined); };
+  const without = (category: Category) => parts.filter(item => item.category !== category).map(item => item.id);
+  return <FullPage title="Kombini düzenle" onClose={onClose} footer={<View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 22, paddingVertical: 10, borderTopWidth: 1, borderColor: C.line }}><Big flex={1} label="Kaydet" icon="bookmark-outline" onPress={() => onSave(draft)} /><Big flex={1} secondary label="Bugün giydim" icon="checkmark" onPress={() => onWear(draft)} /></View>}>
+    <FreeBoard parts={parts} outfit={draft} selected={selected} onChange={setDraft} onSelect={setSelected} />
+    <Section title="Parçaları değiştir" note="Seçtiğin değişir, kombinin geri kalanı aynı kalır.">
+      {needed.map(part => <Rail key={part.category} title={part.category} items={choices(part, fits)} worn={[part.id]} onPick={item => swap(part, item)} />)}
+      {OPTIONAL.map(category => { const now = parts.filter(item => item.category === category), items = choices(now[0], fits.filter(item => item.category === category)); return items.length > 0 && <Rail key={category} title={category} items={items} worn={now.map(item => item.id)} onNone={() => { wear(without(category)); setSelected(undefined); }} onPick={item => { wear([...without(category), item.id]); setSelected(undefined); }} />; })}
+    </Section>
+  </FullPage>;
+}
+/** The piece in use comes first, even when it is in the laundry and would not be offered. */
+const choices = (now: Garment | undefined, items: Garment[]) => now ? [now, ...items.filter(item => item.category === now.category && item.id !== now.id)] : items;
+
+function Rail({ title, items, worn, onPick, onNone }: { title: string; items: Garment[]; worn: string[]; onPick: (item: Garment) => void; onNone?: () => void }) {
+  const tile = (on: boolean) => ({ width: 96, height: 124, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: T.r(16), borderWidth: 2, borderColor: on ? C.ink : 'transparent', backgroundColor: C.panel });
+  return <View style={{ marginTop: 12, gap: 8 }}><Text style={[s.text, { fontWeight: '600' }]}>{title}</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+      {onNone && <Pressable accessibilityRole="button" accessibilityState={{ selected: !worn.length }} accessibilityLabel={`${title} olmasın`} onPress={onNone} style={tile(!worn.length)}><Text style={s.muted}>Olmasın</Text></Pressable>}
+      {items.map(item => { const on = worn.includes(item.id); return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={on ? `${item.name}, kombinde` : `${item.name} ile değiştir`} disabled={on} onPress={() => onPick(item)} style={{ width: 96, gap: 5 }}><View style={tile(on)}><GarmentArt item={item} size={88} tile={C.tile} /></View><Text numberOfLines={1} style={[s.muted, { textAlign: 'center' }]}>{item.name}</Text></Pressable>; })}
+    </ScrollView></View>;
 }
