@@ -57,7 +57,7 @@ it('hangs clothes only when the app asks, and never shoes', async () => {
   const run = vi.fn().mockResolvedValue({ image: PRESSED });
   expect((await studio.fetch(post({ ...good, hanger: 'free text' }), { AI: { run } })).status).toBe(200);
   const sent = await new Response(run.mock.calls[0][1].multipart.body, { headers: { 'Content-Type': run.mock.calls[0][1].multipart.contentType } }).formData();
-  expect(sent.get('prompt')).toBe(studioPrompt('top', 'green'));
+  expect((sent as unknown as { get(name: string): unknown }).get('prompt')).toBe(studioPrompt('top', 'green'));
 });
 it('turns service answers into a picture or a plain Turkish message', async () => {
   const signal = new AbortController().signal;
