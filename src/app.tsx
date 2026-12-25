@@ -357,7 +357,7 @@ function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAllowed, o
     if (!item) {
       latest.current++; setPerson(false); setReading(''); setPhotoError('');
       const pieces = await readOutfit(next).catch(() => []);
-      if (pieces.length > 1) { setOutfit(pieces); return; }
+      if (pieces.length > 1) { setOutfit(pieces); setReading(`${pieces.length} parça algılandı`); return; }
     }
     await readPhoto(next, 'auto');
   }

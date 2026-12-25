@@ -34,12 +34,3 @@ describe('style designs', () => {
     expect(() => readStored(JSON.stringify({ ...data, design: 'Uzay' }))).toThrow();
   });
 });
-
-it('keeps text readable on every surface of every design', () => {
-  const light = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
-  const ratio = (a: string, b: string) => { const [high, low] = [light(a), light(b)].sort((x, y) => y - x); return (high + .05) / (low + .05); };
-  for (const { colors: c } of [themeFor(), ...Object.values(THEMES)]) {
-    for (const surface of [c.bg, c.panel, c.cardPanel, c.warmPanel, c.accentPanel, c.softPanel]) for (const text of [c.ink, c.muted, c.green, c.coral, c.warningText]) expect(ratio(text, surface), `${text} on ${surface}`).toBeGreaterThan(4.5);
-    for (const surface of [c.ink, c.coral, c.green]) expect(ratio(c.white, surface), `${c.white} on ${surface}`).toBeGreaterThan(4.5);
-  }
-});

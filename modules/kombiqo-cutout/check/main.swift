@@ -45,4 +45,8 @@ var pair = GarmentPixels(rgba: [UInt8](repeating: 0, count: 100 * 4), width: 100
 pair.rgba[3] = 255; pair.rgba[99 * 4 + 3] = 255
 let joined = pair.closingGap()
 precondition(joined.width == 7 && joined.rgba[3] == 255 && joined.rgba[6 * 4 + 3] == 255, "the gap was kept")
+var leg = GarmentPixels(rgba: [UInt8](repeating: 255, count: 10 * 4), width: 1, height: 10), foot = GarmentPixels(rgba: [UInt8](repeating: 0, count: 10 * 4), width: 1, height: 10)
+foot.rgba[6 * 4 + 3] = 255
+leg.removeShoes(foot)
+precondition((0..<10).filter { leg.rgba[$0 * 4 + 3] > 0 } == [0, 1, 2, 3], "the shoe stayed on the leg")
 print("shoes: ok")

@@ -289,6 +289,7 @@ private func readOutfit(_ image: CGImage) throws -> [[String: Any]] {
           let kinds = try? kindsOfGarment(image, garment: garment, box: box) else { return nil }
     return (garment, kinds)
   }
+  let shoes = cutShoes(image, figure: figure)
   var found = [[String: Any]?]()
   // The kinds come most likely first.
   if worn.hip != nil, let all = cut(.all), let first = all.kinds.first,
@@ -297,11 +298,12 @@ private func readOutfit(_ image: CGImage) throws -> [[String: Any]] {
   } else {
     if let upper = cut(.upper) { found.append(piece("upper", upper.garment, upper.kinds)) }
     // Without a knee in the picture only a strip of the lower garment would be visible.
-    if worn.hip != nil, figure.joints[.leftKnee] != nil || figure.joints[.rightKnee] != nil, let lower = cut(.lower) {
+    if worn.hip != nil, figure.joints[.leftKnee] != nil || figure.joints[.rightKnee] != nil, var lower = cut(.lower) {
+      if let shoes { lower.garment.removeShoes(shoes.garment) }
       found.append(piece("lower", lower.garment, lower.kinds))
     }
   }
-  if let shoes = cutShoes(image, figure: figure) { found.append(piece("shoes", shoes.garment, shoes.kinds)) }
+  if let shoes { found.append(piece("shoes", shoes.garment, shoes.kinds)) }
   return found.compactMap { $0 }
 }
 

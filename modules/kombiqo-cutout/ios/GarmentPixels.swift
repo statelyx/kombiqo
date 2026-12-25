@@ -180,6 +180,15 @@ struct GarmentPixels {
     return drift
   }
 
+  /// Takes the shoes off a trouser leg: in every column, everything from the top of the shoe down. Both cover the same photo.
+  mutating func removeShoes(_ shoes: GarmentPixels) {
+    guard shoes.width == width, shoes.height == height else { return }
+    for x in 0..<width {
+      guard let top = (0..<height).first(where: { shoes.rgba[($0 * width + x) * 4 + 3] > 100 }) else { continue }
+      for y in max(0, top - 2)..<height { rgba[(y * width + x) * 4 + 3] = 0 }
+    }
+  }
+
   /// Moves two shoes that stand far apart next to each other.
   func closingGap() -> GarmentPixels {
     let limit = max(3, width / 20)
