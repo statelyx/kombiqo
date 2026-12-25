@@ -30,7 +30,9 @@ export type WeekOptions = { /** Also dress the days with pieces the person is th
 // the same week and no top is worn two days in a row, as long as the wardrobe allows it.
 function planDays(data: AppData, now: Date, forecast: Forecast | undefined, days: number, { wanted }: WeekOptions = {}): Day[] {
   const hidden = [...data.rejected, ...data.saved.map(entry => entry.id)], occasion = dailyOccasion(data), lists = new Map<string, Outfit[]>();
-  const ideasFor = (date: string, weather?: Weather) => {
+  const ideasFor = (date: string, real?: Weather) => {
+    // Days within a degree or two share one list, which keeps a whole week quick on the phone.
+    const weather = real && { ...real, temperature: Math.round(real.temperature / 3) * 3 };
     const key = weather ? `${weather.temperature}|${weather.rain}|${weather.wind >= 8}|${date.slice(0, 7)}` : date.slice(0, 7);
     if (!lists.has(key)) {
       const season = seasonBonus(date, weather?.temperature);

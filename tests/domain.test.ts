@@ -39,8 +39,8 @@ describe('Kombiqo recommendations', () => {
     expect(outfitId(['a', 'b'], 'İş')).not.toBe(outfitId(['a', 'b'], 'Günlük'));
   });
   it('changes its first suggestion with different style preferences', () => {
-    const street = recommend(DEMO_ITEMS, { styles: ['Sokak stili'], fits: ['Bol'], exploration: false }, 'Günlük', [], []);
-    const classic = recommend(DEMO_ITEMS, { styles: ['Klasik'], fits: ['Düz'], exploration: false }, 'Günlük', [], []);
+    const street = recommend(DEMO_ITEMS, { styles: ['Sokak stili'], fits: ['Bol'], exploration: false }, 'Günlük', [], [], [], [], { date: new Date('2026-04-10T12:00:00') });
+    const classic = recommend(DEMO_ITEMS, { styles: ['Klasik'], fits: ['Düz'], exploration: false }, 'Günlük', [], [], [], [], { date: new Date('2026-04-10T12:00:00') });
     expect(street[0].id).not.toBe(classic[0].id);
   });
   it('cleans saved outfits when a referenced garment is removed', () => {
