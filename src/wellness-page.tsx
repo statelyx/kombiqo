@@ -157,7 +157,7 @@ function AddFood({ avoid, onClose, onAdd }: { avoid: AvoidId[]; onClose: () => v
   return <Sheet title="Ne yedin?" onClose={onClose} footer={footer}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 6, borderRadius: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.white }}>
       <MaterialCommunityIcons name="silverware-fork-knife" size={20} color={C.green} />
-      <TextInput accessibilityLabel="Yediklerini yaz" placeholder="Örneğin kuru fasulye, pilav" placeholderTextColor={C.muted} value={text} onChangeText={value => { setText(value); setError(''); }} returnKeyType="done" submitBehavior="blurAndSubmit" multiline rows={Platform.OS === 'web' ? 1 : undefined} maxLength={300} style={{ flex: 1, minHeight: 52, maxHeight: 110, paddingTop: 16, paddingBottom: 14, fontSize: 16, color: C.ink }} />
+      <TextInput accessibilityLabel="Yediklerini yaz" placeholder="Örneğin kuru fasulye, pilav" placeholderTextColor={C.muted} value={text} onChangeText={value => { setText(value); setError(''); }} returnKeyType="done" submitBehavior="blurAndSubmit" multiline {...(Platform.OS === 'web' ? { rows: 1 } : {})} maxLength={300} style={{ flex: 1, minHeight: 52, maxHeight: 110, paddingTop: 16, paddingBottom: 14, fontSize: 16, color: C.ink }} />
       {!!text && <Pressable accessibilityRole="button" accessibilityLabel="Yazdıklarımı temizle" onPress={() => setText('')} style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close-circle" size={20} color={C.rail} /></Pressable>}
     </View>
     {read.unknown.length > 0 && <View style={{ gap: 8 }}>
