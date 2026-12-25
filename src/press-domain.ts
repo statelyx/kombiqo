@@ -8,7 +8,12 @@ const MESSAGES: Record<string, string> = {
   'personal-limit': 'Bugünlük ütüleme hakkını kullandın. Temizlenmiş fotoğrafınla devam edebilir, yarın tekrar deneyebilirsin.',
   refused: 'Servis bu görseli ütülemedi. Bu genelde büyük marka logolarında olur. Temizlenmiş fotoğrafınla devam edebilirsin.',
 };
-export class PressError extends Error {}
+export class PressError extends Error {
+  /** The service would not draw this very item, mostly because of a large logo. A lookalike may still work. */
+  constructor(message: string, readonly refused = false) { super(message); }
+}
+/** What a lookalike must share with the item when an exact picture is not possible. */
+export type Similar = { subtype?: string; colorName: string };
 
 /** Sends one cleaned garment picture and returns the pressed JPEG as a data URL. */
 export async function requestPress(image: string, backdrop: string, category: Category, signal: AbortSignal, request: typeof fetch = fetch): Promise<string> {
@@ -18,7 +23,7 @@ export async function requestPress(image: string, backdrop: string, category: Ca
     value = await response.json();
   } catch { throw new PressError('Ütüleme servisine ulaşılamadı. İnternetini kontrol edip tekrar dene.'); }
   if (!response.ok || typeof value?.image !== 'string' || !/^[A-Za-z0-9+/]{100,}={0,2}$/.test(value.image)) {
-    throw new PressError(MESSAGES[String(value?.error)] ?? 'Ütüleme şu an yapılamadı. Biraz sonra tekrar dene.');
+    throw new PressError(MESSAGES[String(value?.error)] ?? 'Ütüleme şu an yapılamadı. Biraz sonra tekrar dene.', value?.error === 'refused');
   }
   return `data:image/jpeg;base64,${value.image}`;
 }
