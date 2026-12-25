@@ -147,7 +147,7 @@ export class StageEngine {
   }
 
   private piece(item: Garment): Hung {
-    const key = [item.image, item.secondImage, item.preferredAngle, item.cutout, item.color, item.subtype, item.category, item.brush?.length].join('|');
+    const key = [item.image, item.secondImage, item.preferredAngle, item.cutout, item.studio, item.color, item.subtype, item.category, item.brush?.length].join('|');
     const known = this.hung.get(item.id);
     if (known?.key === key) return known;
     const entry: Hung = { key };

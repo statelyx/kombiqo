@@ -26,7 +26,7 @@ export async function readOutfit(image: string): Promise<OutfitPiece[]> {
   return cutoutAvailable && native?.readOutfit ? native.readOutfit(photoUri(image)) : [];
 }
 /** Only the already cleaned garment is sent; the original photo never leaves the phone. */
-export async function pressGarment(cutout: string, category: Category): Promise<string> {
+export async function pressGarment(cutout: string, category: Category, _worn = false): Promise<string> {
   if (!native?.prepareForPress || !native.finishPress || !pressAvailable) throw new Error(cutoutHint);
   const source = photoUri(cutout);
   const prepared = await native.prepareForPress(source);

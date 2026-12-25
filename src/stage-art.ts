@@ -60,7 +60,7 @@ function drawing(gl: GL, name: Art): Promise<Picture> {
   return picture;
 }
 export async function loadTexture(gl: GL, item: Garment): Promise<Picture> {
-  const photo = item.category === 'Ayakkabılar' && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image;
+  const photo = item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image;
   // A photo that cannot be read must not leave a gap on the line.
   if (photo) { try { return await upload(gl, photoUri(photo), false); } catch { /* fall back to the drawing */ } }
   return drawing(gl, artFor(item));
@@ -82,6 +82,11 @@ export function hangFor(item: Garment, picture: Pick<Picture, 'aspect' | 'drawn'
   if (stands(item)) {
     const width = Math.min(picture.drawn ? .95 : .82, (picture.drawn ? 1.15 : .8) * aspect), height = width / aspect, under = picture.drawn ? item.category === 'Çantalar' ? UNDER.bag : UNDER.shoe : .01;
     return { shape: { width, height, top: height * (1 - under), stiff: true }, strings: [], stand: true };
+  }
+  // A studio picture brings its own hanger: the top of its hook, in the middle of the picture, goes over the line.
+  if (item.studio && !picture.drawn) {
+    const width = Math.min(1.05, 1.34 * aspect);
+    return { shape: { width, height: width / aspect, top: .03, stiff: false }, strings: [] };
   }
   const width = Math.min(1, 1.2 * aspect), height = width / aspect, framed = !picture.drawn && !item.cutout;
   const upper = ['Üstler', 'Dış giyim', 'Elbiseler'].includes(item.category);
