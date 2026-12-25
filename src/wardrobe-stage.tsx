@@ -4,7 +4,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { GLView, ExpoWebGLRenderingContext } from 'expo-gl';
 import type { Garment } from './domain';
 import { GarmentArt } from './garment-art';
+import { kindOf } from './kinds';
 import { StageBackdrop } from './stage-backdrop';
+import { stands } from './stage-art';
 import { StageEngine } from './stage-engine';
 import { T, Theme } from './theme';
 
@@ -108,7 +110,7 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
     {width > 0 && !failed && <GLView style={StyleSheet.absoluteFill} onContextCreate={create} />}
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityRole="adjustable" accessibilityLabel="Askıdaki kıyafetlerin" accessibilityValue={{ text: item ? `${item.name}, ${index + 1} / ${items.length}` : '' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'activate') { if (item) onOpen(item); } else go(index + (nativeEvent.actionName === 'increment' ? 1 : -1)); }} />
     {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18 + (full?.top ?? 0), right: '34%' }}>
-      <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{item.wanted ? 'ALMAK İSTİYORUM' : item.category.toLocaleUpperCase('tr')}</Text>
+      <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{item.wanted ? 'ALMAK İSTİYORUM' : (item.category === 'Dış giyim' ? kindOf(item) : item.category).toLocaleUpperCase('tr')}</Text>
       <Text numberOfLines={3} style={{ ...T.title(27), color: stage.ink }}>{item.name}</Text>
     </View>}
     {onFull && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="expand-outline" label="Gardırobu tam ekran aç" color={stage.ink} onPress={onFull} /></View>}
@@ -120,6 +122,9 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
   </View>;
 }
 
+// How far a solid piece turns: beyond this the picture has nothing left to show.
+export const TURN = .5, TILT = .22;
+const eased = (value: number, limit: number) => limit * Math.tanh(value / limit);
 const between = (touches: { pageX: number; pageY: number }[]) => Math.hypot(touches[0].pageX - touches[1].pageX, touches[0].pageY - touches[1].pageY);
 // One piece, large. Pull the fabric, turn it from the empty area below, pinch to look closer.
 export function GarmentStage({ item, items, stage, height, onShow, onHold }: { item: Garment; items: Garment[]; stage: Theme['stage']; height: number; onShow: (item: Garment) => void; onHold: (holding: boolean) => void }) {
@@ -128,6 +133,14 @@ export function GarmentStage({ item, items, stage, height, onShow, onHold }: { i
   const live = useRef(area); live.current = area;
   // The page around the stage must not scroll while a finger is on the fabric.
   const holding = useRef(onHold); holding.current = onHold;
+  const tour = useRef<ReturnType<typeof setTimeout>[]>([]), solid = useRef(false);
+  const stopTour = () => { tour.current.forEach(clearTimeout); tour.current = []; };
+  /** Looks at a solid piece from both sides and comes back to the front. */
+  const lookAround = () => { stopTour(); [TURN * .9, -TURN * .9, 0].forEach((goal, i) => tour.current.push(setTimeout(() => { if (engine.current) { engine.current.spinGoal = goal; wake(); } }, i * 620))); };
+  useEffect(() => stopTour, []);
+  // A piece with a body shows it once by itself, so the person knows it can be turned.
+  const shown = items[index]?.id;
+  useEffect(() => { tour.current.push(setTimeout(() => { const e = engine.current; if (e && !e.calm && e.spinGoal === 0 && e.solid(Math.round(e.goal))) lookAround(); }, 1100)); return stopTour; }, [shown]);
   const held = useRef<{ u: number; v: number } | undefined>(undefined), base = useRef({ spin: 0, zoom: 1, pinch: 0 });
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false,
@@ -135,7 +148,8 @@ export function GarmentStage({ item, items, stage, height, onShow, onHold }: { i
       holding.current(true);
       const e = engine.current; if (!e) return;
       const { locationX: x, locationY: y } = event.nativeEvent;
-      held.current = e.pick(x / live.current.width * 2 - 1, 1 - y / live.current.height * 2);
+      stopTour(); solid.current = e.solid(Math.round(e.goal));
+      held.current = solid.current ? undefined : e.pick(x / live.current.width * 2 - 1, 1 - y / live.current.height * 2);
       base.current = { spin: e.spinGoal, zoom: e.zoom, pinch: 0 };
     },
     onPanResponderMove: (event, g) => {
@@ -148,28 +162,30 @@ export function GarmentStage({ item, items, stage, height, onShow, onHold }: { i
       } else if (held.current) {
         const unit = 2 / live.current.width / e.zoom, x = g.dx * unit, y = -g.dy * unit, far = Math.hypot(x, y), soft = far > 0 ? Math.min(far, .75 * (1 - Math.exp(-far / .75))) / far : 0;
         e.grab = { ...held.current, pull: { x: x * soft, y: y * soft, z: Math.min(.3, far * .45) } };
-      } else if (!base.current.pinch) e.spinGoal = base.current.spin + g.dx / live.current.width * Math.PI * 1.4;
+      } else if (!base.current.pinch && solid.current) { e.spinGoal = eased(g.dx / live.current.width * 1.9, TURN); e.tiltGoal = eased(g.dy / live.current.height * 1.1, TILT); }
+      else if (!base.current.pinch) e.spinGoal = base.current.spin + g.dx / live.current.width * Math.PI * 1.4;
       wake();
     },
     onPanResponderRelease: (_, g) => {
       holding.current(false);
       const e = engine.current; if (!e) return;
+      if (solid.current) { e.spinGoal = 0; e.tiltGoal = 0; wake(); return; }
       // Settle on the front or the back, whichever the turn was heading to.
       if (!held.current && !base.current.pinch) e.spinGoal = Math.round((e.spinGoal + g.vx * .9) / Math.PI) * Math.PI;
       e.grab = undefined; held.current = undefined; wake();
     },
-    onPanResponderTerminate: () => { holding.current(false); const e = engine.current; if (e) { e.grab = undefined; e.spinGoal = Math.round(e.spinGoal / Math.PI) * Math.PI; wake(); } },
+    onPanResponderTerminate: () => { holding.current(false); const e = engine.current; if (e) { e.grab = undefined; e.tiltGoal = 0; e.spinGoal = solid.current ? 0 : Math.round(e.spinGoal / Math.PI) * Math.PI; wake(); } },
   }), []);
   const [plain, setPlain] = useState<number>();
   const at = failed ? plain ?? index : index, current = items[at] ?? item;
-  function show(next: number) { const e = engine.current; if (failed) setPlain(next); if (e) { e.zoom = 1; e.spinGoal = Math.round(e.spinGoal / Math.PI / 2) * Math.PI * 2; } go(next); }
+  function show(next: number) { const e = engine.current; if (failed) setPlain(next); stopTour(); if (e) { e.zoom = 1; e.tiltGoal = 0; e.spinGoal = Math.round(e.spinGoal / Math.PI / 2) * Math.PI * 2; } go(next); }
   useEffect(() => { if (current.id !== item.id) onShow(current); }, [current.id]);
   return <View style={{ height, borderRadius: T.r(26), overflow: 'hidden', backgroundColor: stage.wall }} onLayout={event => setArea(event.nativeEvent.layout)}>
     <StageBackdrop stage={stage} width={area.width} height={area.height} />
     {failed && <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><GarmentArt item={current} size={height * .72} hanger /></View>}
     {area.width > 0 && !failed && <GLView style={StyleSheet.absoluteFill} onContextCreate={create} />}
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityLabel={`${current.name}, ${current.colorName}, ${current.fit} kesim`} />
-    {!failed && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="sync-outline" label="Ön ve arka yüzü çevir" color={stage.ink} onPress={() => { if (engine.current) { engine.current.spinGoal += Math.PI; wake(); } }} /></View>}
+    {!failed && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="sync-outline" label={stands(current) ? 'Etrafından bak' : 'Ön ve arka yüzü çevir'} color={stage.ink} onPress={() => { if (engine.current?.solid(at)) lookAround(); else if (engine.current) { engine.current.spinGoal += Math.PI; wake(); } }} /></View>}
     {items.length > 1 && <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: 14, bottom: 14, flexDirection: 'row', justifyContent: 'space-between' }}><Arrow icon="chevron-back" label="Önceki parça" color={stage.ink} disabled={at <= 0} onPress={() => show(at - 1)} /><Arrow icon="chevron-forward" label="Sonraki parça" color={stage.ink} disabled={at >= items.length - 1} onPress={() => show(at + 1)} /></View>}
   </View>;
 }
