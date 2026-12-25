@@ -29,6 +29,7 @@ export function OutfitRack({ parts, height, onSelect, label, plain }: { parts: G
   const standing = floor.map((item, index) => { const own = index ? size * .62 : size; return { item, size: own, left: long ? width * .97 - size - index * own * .3 : width * .05 + (index ? size * .9 + (index - 1) * own * .8 : 0), top: height * .965 - own * (item.category === 'Ayakkabılar' ? .92 : 1.16) }; });
   return <View accessible={!onSelect} accessibilityLabel={onSelect ? undefined : label ?? parts.map(item => item.name).join(', ')} onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height, borderRadius: T.r(Math.min(24, height / 7)), overflow: 'hidden', backgroundColor: plain ? 'transparent' : STAGE.wall }}>
     {!plain && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '27%', backgroundColor: STAGE.floor }} />}
+    {hung.length > 0 && <View style={{ position: 'absolute', left: 0, right: 0, top: height * .045 + 3, height: 2, backgroundColor: STAGE.ink, opacity: .28 }} />}
     {width > 0 && [...places, ...standing].map(place => <Pressable key={place.item.id} disabled={!onSelect} accessibilityRole={onSelect ? 'button' : undefined} accessibilityLabel={onSelect ? `${place.item.name}, parçayı aç` : undefined} onPress={() => onSelect?.(place.item)} style={{ position: 'absolute', left: place.left, top: place.top }}><GarmentArt item={{ ...place.item, backdrop: place.item.cutout ? 'Şeffaf' : place.item.backdrop }} size={place.size} /></Pressable>)}
   </View>;
 }

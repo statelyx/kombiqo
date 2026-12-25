@@ -24,7 +24,7 @@ export function PlanEditor({ data, plan: saved, date, onClose, onSave, onDelete,
   const [manual, setManual] = useState(saved?.weather?.source === 'manual'), [temperature, setTemperature] = useState(saved?.weather?.source === 'manual' ? String(saved.weather.temperature) : ''), [rain, setRain] = useState(!!saved?.weather?.rain);
   const [forecast, setForecast] = useState<Forecast>();
   useEffect(() => { let active = true; setForecast(undefined); if (known(plan.city)) fetchWeather(plan.city).then(found => { if (active) setForecast(found); }).catch(() => {}); return () => { active = false; }; }, [plan.city]);
-  const { start, end } = planRange(plan), all = hoursFrom(forecast, Date.now(), 72), ahead = all.filter(hour => hour.time >= +start - 7200000 && hour.time <= +end + 7200000);
+  const { start, end } = planRange(plan), all = hoursFrom(forecast, Date.now(), 240), ahead = all.filter(hour => hour.time >= +start - 7200000 && hour.time <= +end + 7200000);
   const revision = useRef(0);
   // A changed plan needs new suggestions; the outfit already chosen stays until another one is picked.
   function patch(values: Partial<DayPlan>) { revision.current++; setPlan(previous => ({ ...previous, ...values })); setIdeas(undefined); setNotice(''); }

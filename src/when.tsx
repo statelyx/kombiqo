@@ -12,11 +12,12 @@ import { dayLabel, dayName } from './place-sheet';
 import { C, T } from './theme';
 
 export type When = { date: string; time: string; endTime: string };
-/** The next full hour, for three hours: a new plan starts from now, not from noon. */
+/** The next full hour, for three hours: a new plan starts from now, not from noon. Late at night it is for tomorrow. */
 export function nextHours(date: string, now = new Date()): When {
   const today = turkeyDate(now), hour = new Date(now.getTime() + 10800000).getUTCHours() + 1;
   if (date !== today) return { date, time: '10:00', endTime: '13:00' };
-  return { date: hour > 23 ? addDays(today, 1) : today, time: toTime(hour % 24 * 60), endTime: toTime((hour + 3) % 24 * 60) };
+  if (hour > 22) return { date: addDays(today, 1), time: '10:00', endTime: '13:00' };
+  return { date: today, time: toTime(hour * 60), endTime: toTime((hour + 3) % 24 * 60) };
 }
 const CELL = 58, month = (date: string, options: Intl.DateTimeFormatOptions = { month: 'long', year: 'numeric' }) => new Date(`${date}T12:00:00Z`).toLocaleDateString('tr-TR', { ...options, timeZone: 'UTC' });
 
