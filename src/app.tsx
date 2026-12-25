@@ -143,7 +143,7 @@ function Main() {
   // Makes product pictures one after the other. A piece whose picture fails stays in the list with its own photo.
   async function makeStudio(items: Garment[]) {
     if (studio) return;
-    let made = 0, problem = '';
+    let made = 0, failed = 0, problem = '';
     for (const [index, item] of items.entries()) {
       setStudio(`Stüdyo görselin hazırlanıyor · ${index + 1}/${items.length}`);
       try {
@@ -151,17 +151,18 @@ function Main() {
         setData(previous => ({ ...previous, items: previous.items.map(entry => entry.id === item.id && entry.image === item.image ? { ...entry, image, originalImage: entry.originalImage ?? item.image, cutout: true, studio: true, brush: [] } : entry) }));
         made++;
       } catch (error) {
+        failed++;
         problem = plainMessage(error, 'Stüdyo görseli hazırlanamadı.');
         if (/^Bugün/.test(problem)) break;
       }
     }
     setStudio('');
-    setNotice(!problem ? `${made} parça askıda yerini aldı.` : `${made ? `${made} parça hazır. ` : ''}${problem}`);
+    setNotice(!problem ? `${made} parça askıda yerini aldı.` : `${made ? `${made} parça hazır, ${failed} parça olmadı. ` : ''}${problem}`);
   }
   function askStudio(items: Garment[]) {
     if (!pressAvailable || !items.length) return;
     if (data.onlinePress) { void makeStudio(items); return; }
-    setConfirm({ title: 'Mağaza görünümü hazırlansın mı?', label: 'İzin ver ve hazırla', body: `${pressDisclosure} Fotoğrafta görünmeyen yerleri yapay zekâ tamamlar, bu yerler gerçeğinden farklı olabilir.`, action: () => { setData(previous => ({ ...previous, onlinePress: true })); void makeStudio(items); } });
+    setConfirm({ title: 'Mağaza görünümü hazırlansın mı?', label: 'İzin ver ve hazırla', body: `${pressDisclosure.replace(/^Ütüle dediğinde/, 'Onaylarsan')} Fotoğrafta görünmeyen yerleri yapay zekâ tamamlar, bu yerler gerçeğinden farklı olabilir.`, action: () => { setData(previous => ({ ...previous, onlinePress: true })); void makeStudio(items); } });
   }
   const openEditor = useCallback((item: Garment) => setEditor(item), []);
   function openSettings() { if (tab !== 'settings') setSettingsFrom(tab); changeTab('settings'); }
