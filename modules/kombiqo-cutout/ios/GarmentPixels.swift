@@ -72,6 +72,47 @@ struct GarmentPixels {
     for i in stride(from: 3, to: rgba.count, by: 4) { rgba[i] = UInt8(max(0, min(255, (Int(rgba[i]) - 40) * 3))) }
   }
 
+  /// An object cutout can leave white leather half transparent, or take a patch of it for the grey backdrop.
+  /// Everything more than three pixels away from a real opening becomes solid; the soft rim and openings such as
+  /// sandal straps stay as they are. `picture` is the same picture before it was cut.
+  mutating func fillInside(from picture: GarmentPixels) {
+    guard picture.width == width, picture.height == height else { return }
+    let count = width * height
+    let at = { (p: Int) in Self.lab(picture.rgba[p * 4], picture.rgba[p * 4 + 1], picture.rgba[p * 4 + 2]) }
+    let edge = stride(from: 0, to: width, by: 3).flatMap { [at($0), at(count - width + $0)] }
+    let grey = SIMD3(edge.map(\.x).sorted()[edge.count / 2], edge.map(\.y).sorted()[edge.count / 2], edge.map(\.z).sorted()[edge.count / 2])
+
+    var seen = [Bool](repeating: false, count: count), stack = [Int]()
+    for start in 0..<count where !seen[start] && rgba[start * 4 + 3] <= 40 {
+      var hole = [Int](), enclosed = true, sum = SIMD3<Float>(repeating: 0)
+      seen[start] = true; stack.append(start)
+      while let p = stack.popLast() {
+        hole.append(p); sum += at(p)
+        let x = p % width, y = p / width
+        if x == 0 || y == 0 || x == width - 1 || y == height - 1 { enclosed = false }
+        for n in [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]
+        where n >= 0 && n < count && !seen[n] && rgba[n * 4 + 3] <= 40 { seen[n] = true; stack.append(n) }
+      }
+      // Shadow makes the backdrop darker, never lighter or coloured: such a hole is part of the shoe.
+      let mean = sum / Float(hole.count)
+      guard enclosed, mean.x > grey.x + 0.05 || hypotf(mean.y - grey.y, mean.z - grey.z) > 0.04 else { continue }
+      for p in hole {
+        for c in 0..<3 { rgba[p * 4 + c] = picture.rgba[p * 4 + c] }
+        rgba[p * 4 + 3] = 255
+      }
+    }
+
+    var beside = [Bool](repeating: false, count: count)
+    for y in 0..<height { for x in 0..<width {
+      let open = rgba[(y * width + x) * 4 + 3] <= 40
+      guard open || x == 0 || y == 0 || x == width - 1 || y == height - 1 else { continue }
+      for ny in max(0, y - 3)...min(height - 1, y + 3) {
+        for nx in max(0, x - 3)...min(width - 1, x + 3) { beside[ny * width + nx] = true }
+      }
+    } }
+    for p in 0..<count where !beside[p] { rgba[p * 4 + 3] = 255 }
+  }
+
   /// Removes the flat studio backdrop. Returns false when no clean, single garment remains.
   mutating func removeBackdrop() -> Bool {
     // The model does not hit the requested colour exactly, so measure it along the border.
