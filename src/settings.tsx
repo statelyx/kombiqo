@@ -26,7 +26,7 @@ export function Settings(props: Props) {
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel="Geri dön" onPress={props.onBack} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, alignSelf: 'flex-start' }}><Ionicons name="chevron-back" size={20} color={C.green} /><Text style={[f.text, { color: C.green }]}>Geri</Text></Pressable>
     <Text accessibilityRole="header" style={[f.title, T.title(32)]}>Ayarlar</Text>
-    <View style={f.panel}><Text style={f.title}>Profil</Text><Text style={f.muted}>Adın, markaların ve öneri tercihlerin.</Text><Action label="Profilimi düzenle" onPress={props.onProfile} /></View>
+    <View style={f.panel}><Text style={f.title}>Profil</Text><Text style={f.muted}>Adın, yaşın ve cinsiyetin. Öneri tercihlerin Profil sekmesinde.</Text><Action label="Kişisel bilgilerimi düzenle" onPress={props.onProfile} /></View>
     <View style={f.panel}><Text style={f.title}>Günün kombini</Text><Text style={f.muted}>Şehrini seçersen günün kombini hava tahminine göre hazırlanır. Tahmin için yalnızca şehrin adı gönderilir.</Text>
       <SelectList label="Hangi şehirdesin?" options={[NO_WEATHER, ...CITIES.map(city => city.name)]} values={props.city === undefined ? [] : [props.city || NO_WEATHER]} onChange={values => props.onCity(values[0] === NO_WEATHER ? '' : values[0])} />
       {widgetsAvailable && <Text style={f.muted}>iPhone’unun ana ekranına veya kilit ekranına Kombiqo araç takımını eklersen kombinini uygulamayı açmadan görürsün. Tahmin, uygulamayı her açtığında yenilenir.</Text>}</View>

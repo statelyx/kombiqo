@@ -8,7 +8,9 @@ import { SafePage } from './safe-page';
 import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
-import { ProfileEditor, Welcome, SelectList, BRANDS } from './profile';
+import { ProfileEditor, SelectList, BRANDS } from './profile';
+import { ProfilePage } from './profile-page';
+import { Answers, Start, Welcome } from './welcome';
 import { Chip } from './feature-ui';
 import { Settings } from './settings';
 import { dailyLooks, dailyOccasion, dailyOutfits } from './daily';
@@ -17,7 +19,7 @@ import { syncWidget } from './widget';
 import { onReminderOpened, requestReminderPermission, syncReminder } from './reminders';
 import { OutfitComposition } from './outfit-composition';
 import { SwipeCard } from './swipe-card';
-import { rateOutfit, styleAffinity } from './domain';
+import { rateOutfit } from './domain';
 import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { AppData, CATEGORIES, Category, COLORS, DEMO_ITEMS, Fit, Garment, OCCASIONS, Occasion, Outfit, STYLES, Style, createBackup, emptyData, parseBackup, recommend, removeItem, saveItem, tastes, toggleValue } from './domain';
@@ -32,18 +34,16 @@ import { pressDisclosure } from './press-domain';
 import { useFonts } from 'expo-font';
 import * as SystemUI from 'expo-system-ui';
 import { FONTS } from './fonts';
-import { StylePicker } from './style-picker';
 import { GarmentStage, WardrobeStage } from './wardrobe-stage';
 import { C, T, applyTheme, themed } from './theme';
 import { PhotoBrush } from './photo-brush';
 import { SUBTYPES, markWorn } from './wardrobe-tools';
-import { WardrobeHub } from './wardrobe-hub';
 import { OutfitWorkshop } from './outfit-workshop';
 import { SmartAdd } from './smart-add';
 
 type Tab = 'wardrobe' | 'ideas' | 'saved' | 'profile' | 'day' | 'wellness' | 'settings';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
-const NAV: { id: Tab; label: string; icon: IconName }[] = [{ id: 'wardrobe', label: 'Gardırobum', icon: 'grid-outline' }, { id: 'ideas', label: 'Kombinler', icon: 'sparkles-outline' }, { id: 'day', label: 'Günüm', icon: 'calendar-outline' }, { id: 'wellness', label: 'Dengem', icon: 'nutrition-outline' }, { id: 'saved', label: 'Kayıtlar', icon: 'bookmark-outline' }, { id: 'profile', label: 'Tarzım', icon: 'options-outline' }];
+const NAV: { id: Tab; label: string; icon: IconName }[] = [{ id: 'wardrobe', label: 'Gardırobum', icon: 'grid-outline' }, { id: 'ideas', label: 'Kombinler', icon: 'sparkles-outline' }, { id: 'day', label: 'Günüm', icon: 'calendar-outline' }, { id: 'wellness', label: 'Dengem', icon: 'nutrition-outline' }, { id: 'saved', label: 'Kayıtlar', icon: 'bookmark-outline' }, { id: 'profile', label: 'Profil', icon: 'person-outline' }];
 function Icon({ name, size = 22, color = C.ink }: { name: IconName; size?: number; color?: string }) { return <Ionicons name={name} size={size} color={color} />; }
 function Button({ label, onPress, secondary = false, icon, disabled = false }: { label: string; onPress: () => void; secondary?: boolean; icon?: IconName; disabled?: boolean }) {
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [s.button, secondary && s.secondary, { opacity: disabled ? 0.45 : pressed ? 0.75 : 1 }]}>{icon && <Icon name={icon} color={secondary ? C.ink : C.white} size={18} />}<Text style={[s.buttonText, secondary && { color: C.ink }]}>{label}</Text></Pressable>;
@@ -80,6 +80,8 @@ function Main() {
   const [working, setWorking] = useState('');
   const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; action: () => void } | null>(null);
   const [editProfile, setEditProfile] = useState(false);
+  const [restoreError, setRestoreError] = useState('');
+  const [again, setAgain] = useState(false);
   const [undo, setUndo] = useState<Pick<AppData, 'saved' | 'rejected' | 'feedback'> | null>(null);
   const [workshopPlan, setWorkshopPlan] = useState<DayPlan>();
   const [workshop, setWorkshop] = useState<Outfit | null>(null);
@@ -147,10 +149,29 @@ function Main() {
     if (reminderHour !== undefined && !await requestReminderPermission().catch(() => false)) { setNotice('Bildirim izni verilmedi. Telefonunun Ayarlar bölümünden izin verebilirsin.'); return; }
     setData(previous => ({ ...previous, reminderHour }));
   }
-  function saveProfile(profile: NonNullable<AppData['profile']>, styles: Style[]) {
-    setData(previous => ({ ...previous, profile, preferences: { ...previous.preferences, styles } }));
-    if (!data.profile && profile.occasions?.[0]) setOccasion(profile.occasions[0]);
-    setEditProfile(false);
+  function finishWelcome({ name, collections, fits, occasions, city }: Answers, start?: Start) {
+    const first = !data.profile;
+    setData(previous => ({ ...previous,
+      profile: { gender: 'Belirtmek istemiyorum', brands: [], ...previous.profile, name, collections, occasions },
+      preferences: { ...previous.preferences, fits: fits.length ? fits : previous.preferences.fits, styles: first && previous.design ? [previous.design] : previous.preferences.styles },
+      weatherCity: city ?? previous.weatherCity,
+      ...(start === 'demo' ? { items: [...DEMO_ITEMS], onboarded: true } : {}),
+    }));
+    if (first && occasions[0]) setOccasion(occasions[0]);
+    setAgain(false);
+    if (start === 'wellness') changeTab('wellness');
+    // Let the welcome screen close first: the editor opens as another modal.
+    if (start === 'add') setTimeout(() => setEditor('new'), 500);
+  }
+  // On first launch there is nothing to replace yet, so the backup is loaded without asking again.
+  async function restoreFirst() {
+    try {
+      const picked = await pickBackup();
+      if (!picked) return;
+      const { data: restored, missing } = await picked.restore();
+      setData({ ...restored, profile: restored.profile ?? { name: '', gender: 'Belirtmek istemiyorum', brands: [] } });
+      setNotice(missing ? `Yedekten geri yüklendi. ${missing} fotoğraf yedekte bulunamadı.` : 'Yedekten geri yüklendi.');
+    } catch (error) { setRestoreError(error instanceof Error ? error.message : 'Yedek dosyası açılamadı.'); }
   }
   function deleteEverything() {
     setPinned(undefined);
@@ -236,15 +257,7 @@ function Main() {
       </>}
       {tab === 'day' && <DayPage data={data} onChange={setData} onOpen={(outfit, plan) => { setWorkshopPlan(plan); setWorkshop(outfit); }} />}
       {tab === 'wellness' && <WellnessPage value={data.wellness} age={data.profile?.age} onChange={change => setData(previous => ({ ...previous, wellness: change(previous.wellness) }))} onConfirm={setConfirm} onNotice={setNotice} onSportOutfit={() => { setOccasion('Spor'); setPinned(undefined); changeTab('ideas'); }} />}
-      {tab === 'profile' && <>
-        <Text style={s.eyebrow}>BİR KALIBA SIĞMAK ZORUNDA DEĞİLSİN.</Text><Text style={s.title}>Tarzın, senin kuralların.</Text><Text style={s.body}>Bugün sade, yarın biraz daha cesur. Uygulama da sana uyar.</Text>
-        <View style={{ marginTop: 26 }}><Text style={s.sectionTitle}>Genelde nasıl giyinirsin?</Text><Text style={s.meta}>Seçtiğin tarz renkleri, yazıları ve askını değiştirir.</Text><StylePicker value={data.design} onChange={design => setData(previous => ({ ...previous, design }))} /></View>
-        <View style={s.panel}><Text style={s.sectionTitle}>{data.profile?.name ? `Merhaba ${data.profile.name}` : 'Kişisel profilin'}</Text><Text style={s.body}>{data.profile?.brands.length ? data.profile.brands.join(' · ') : 'Markalarını seçerek başlayabilirsin.'}</Text><Button secondary label="Profilimi düzenle" onPress={() => setEditProfile(true)} /><Text style={s.meta}>{(data.feedback ?? []).length} değerlendirme · Beğenilerinde öne çıkan: {Object.entries(styleAffinity(data.feedback)).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([style]) => style).join(' / ') || 'Henüz keşfediyoruz'}</Text>{!!data.feedback?.length && <Button secondary label="Öğrenilen tercihleri sıfırla" onPress={() => { setData(previous => ({ ...previous, feedback: [] })); setUndo(null); }} />}</View>
-        <View style={s.panel}><Text style={s.sectionTitle}>Başka hangi tarzlar sana yakın?</Text><Text style={s.meta}>Önerilerini etkiler. En az bir tarz seç.</Text><View style={s.wrap}>{STYLES.map(value => <Chip key={value} label={value} selected={data.preferences.styles.includes(value)} onPress={() => { const styles = toggleValue(data.preferences.styles, value); if (styles.length) setData(previous => ({ ...previous, preferences: { ...previous.preferences, styles } })); }} />)}</View></View>
-        <View style={s.panel}><Text style={s.sectionTitle}>Nasıl bir kesim?</Text><Text style={s.meta}>Rahat hissettiğin seçenekler öne çıksın.</Text><View style={s.wrap}>{(['Dar', 'Düz', 'Bol'] as Fit[]).map(value => <Chip key={value} label={value} selected={data.preferences.fits.includes(value)} onPress={() => { const fits = toggleValue(data.preferences.fits, value); if (fits.length) setData(previous => ({ ...previous, preferences: { ...previous.preferences, fits } })); }} />)}</View></View>
-        <View style={[s.panel, s.row]}><View style={{ flex: 1 }}><Text style={s.sectionTitle}>Biraz şaşırt beni</Text><Text style={s.body}>Tarzına yakın önerilerin yanına farklı eşleşmeler de ekle.</Text></View><Switch accessibilityLabel="Yeni tarzlar keşfet" value={data.preferences.exploration} onValueChange={exploration => setData(previous => ({ ...previous, preferences: { ...previous.preferences, exploration } }))} trackColor={{ true: C.green, false: C.line }} thumbColor={C.white} /></View>
-        <WardrobeHub data={data} onChange={setData} onSelect={item => { setPinned(item.id); changeTab('ideas'); }} />
-      </>}
+      {tab === 'profile' && <ProfilePage data={data} stage={theme.stage} onChange={setData} onEdit={() => setEditProfile(true)} onAgain={() => setAgain(true)} onWellness={() => changeTab('wellness')} onSettings={openSettings} onSaved={() => changeTab('saved')} onSelect={item => { setPinned(item.id); changeTab('ideas'); }} onResetLearned={() => { setData(previous => ({ ...previous, feedback: [] })); setUndo(null); setNotice('Öğrenilen beğeniler sıfırlandı.'); }} />}
       {tab === 'settings' && <Settings press={!!data.onlinePress} onPress={onlinePress => setData(previous => ({ ...previous, onlinePress }))} city={data.weatherCity} onCity={weatherCity => setData(previous => ({ ...previous, weatherCity }))} online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => changeTab(settingsFrom)} onProfile={() => setEditProfile(true)} onNotice={setNotice}
         onExport={exportBackup} onRestoreFile={restoreFromFile} onCopy={copyBackup} onRestoreClipboard={restoreFromClipboard}
         onRestoreHidden={() => { setData(previous => ({ ...previous, rejected: [] })); setNotice('Gizlenen öneriler geri getirildi.'); }}
@@ -254,8 +267,8 @@ function Main() {
     {notice ? <Pressable onPress={() => setNotice('')} accessibilityRole="button" accessibilityLabel="Bildirimi kapat" style={s.toast}><Text accessibilityLiveRegion="polite" style={s.toastText}>{notice}</Text><Icon name="close" color={C.white} size={18} /></Pressable> : null}
     <View style={s.nav}>{NAV.map(entry => <Pressable key={entry.id} onPress={() => changeTab(entry.id)} accessibilityRole="tab" accessibilityState={{ selected: tab === entry.id }} style={s.navItem}><View style={[s.navIcon, tab === entry.id && s.navIconActive]}><Icon name={entry.icon} color={tab === entry.id ? C.coral : C.muted} size={22} /></View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[s.navText, tab === entry.id && { color: C.coral }]}>{entry.label}</Text></Pressable>)}</View>
   </View>
-  {!data.profile && <Welcome preferences={data.preferences} design={data.design} onDesign={design => setData(previous => ({ ...previous, design }))} onSave={saveProfile} />}
-  {data.profile && editProfile && <ProfileEditor profile={data.profile} preferences={data.preferences} onSave={saveProfile} onClose={() => setEditProfile(false)} />}
+  {(!data.profile || again) && <Welcome data={data} stage={theme.stage} again={again} restoreError={restoreError} onDesign={design => setData(previous => ({ ...previous, design }))} onFinish={finishWelcome} onClose={() => setAgain(false)} onRestore={backupFilesAvailable ? restoreFirst : undefined} />}
+  {data.profile && editProfile && <ProfileEditor profile={data.profile} onSave={values => { setData(previous => ({ ...previous, profile: { brands: [], ...previous.profile, ...values } })); setEditProfile(false); }} onClose={() => setEditProfile(false)} />}
   {workshop && <OutfitWorkshop outfit={workshop} data={data} onClose={() => { setWorkshop(null); setWorkshopPlan(undefined); }} onSave={outfit => { setData(previous => ({ ...previous, saved: [outfit, ...previous.saved.filter(entry => entry.id !== outfit.id)], plans: workshopPlan ? [...(previous.plans ?? []).filter(p => p.id !== workshopPlan.id), { ...workshopPlan, title: workshopPlan.title.trim() || 'Günün planı', outfit }].slice(-100) : previous.plans, rejected: previous.rejected.filter(id => id !== outfit.id) })); setNotice(workshopPlan ? 'Kombin gün planına ve kayıtlara eklendi.' : 'Kombin kaydedildi.'); setWorkshop(null); setWorkshopPlan(undefined); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Bugün giydiklerin kaydedildi.'); }} />}
   {held && <GarmentStage item={held} items={rails.line} stage={theme.stage} onClose={() => setHeld(null)} onEdit={item => { setHeld(null); setTimeout(() => setEditor(item), 400); }} onCombine={item => { setHeld(null); setPinned(item.id); changeTab('ideas'); }} />}
   {editor && <GarmentEditor online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} pressAllowed={!!data.onlinePress} onPressAllowed={onlinePress => setData(previous => ({ ...previous, onlinePress }))} item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={item => { const known = data.items.find(entry => entry.id === item.id); setData(previous => saveItem(previous, item)); setEditor(null); setNotice(!known ? 'Parçan gardıroba eklendi.' : known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
