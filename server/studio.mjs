@@ -9,12 +9,17 @@ const MAX_BODY = 900000;
 const GARMENTS = { top: 'top', bottom: 'pair of trousers, shorts or skirt', outerwear: 'jacket or coat', dress: 'dress', shoes: 'pair of shoes', bag: 'bag', accessory: 'accessory' };
 // The app removes this flat colour afterwards (modules/kombiqo-cutout/ios/GarmentPixels.swift).
 const BACKDROPS = { green: 'chroma key green #00c850', blue: 'chroma key blue #1e50e6', magenta: 'chroma key magenta #e628c8' };
-export function studioPrompt(kind, backdrop) {
-  const soft = !['shoes', 'bag', 'accessory'].includes(kind);
+// How a shop would hang each kind. Shoes, bags and accessories are never hung.
+const HANGERS = { top: 'a slim wooden shop hanger that is inside it and narrower than its shoulders: the shoulders cover both hanger arms completely, and only the metal hook and the middle of the hanger show in the neck opening', bottom: 'a real shop trouser hanger: two metal clips hold the waistband and the metal hook is above it' };
+HANGERS.outerwear = HANGERS.dress = HANGERS.top;
+// `hanger` is opt-in, so app versions that draw their own hanger keep getting a picture without one.
+export function studioPrompt(kind, backdrop, hanger = false) {
+  const soft = !['shoes', 'bag', 'accessory'].includes(kind), hung = hanger && Object.hasOwn(HANGERS, kind);
   return `${soft ? 'Iron' : 'Clean and tidy'} this ${GARMENTS[kind]}. Keep it the very same item: identical colour, identical pattern, print, text, logo, `
-    + `${soft ? 'neckline, collar, buttons, pockets, sleeve length and hem' : 'shape, material, stitching and details'}. Do not add details that are not in the photo. `
+    + `${soft ? 'neckline, collar, buttons, pockets, sleeve length and hem' : 'shape, material, stitching and details'}. Do not add details that are not in the photo. ${hung ? 'Remove any price tag, paper swing tag or barcode sticker and show the plain fabric under it; keep sewn-in labels. ' : ''}`
     + (soft ? 'Only remove the wrinkles, creases and folds, straighten it so it hangs upright and symmetrical, front view, with soft even light. ' : 'Only remove dust and marks, same viewing angle, with soft even light. ')
-    + `The background is one flat uniform ${BACKDROPS[backdrop]}, without shadow, and does not tint the item. Whole item visible and centred. No person, no hanger.`;
+    + `The background is one flat uniform ${BACKDROPS[backdrop]}, without shadow, and does not tint the item. Whole item${hung ? ' and the whole hook' : ''} visible and centred. `
+    + (hung ? `It hangs on ${HANGERS[kind]}. No person.` : 'No person, no hanger.');
 }
 
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -41,12 +46,12 @@ export default {
     if (!request.headers.get('Content-Type')?.startsWith('application/json')) return new Response('Unsupported format', { status: 415 });
     if (!(Number(request.headers.get('Content-Length')) <= MAX_BODY)) return new Response('Too large', { status: 413 });
 
-    let bytes, kind, backdrop;
+    let bytes, kind, backdrop, hanger;
     try {
       const text = await request.text();
       if (text.length > MAX_BODY) return new Response('Too large', { status: 413 });
       const body = JSON.parse(text);
-      kind = body.kind; backdrop = body.backdrop;
+      kind = body.kind; backdrop = body.backdrop; hanger = body.hanger === true;
       if (!Object.hasOwn(GARMENTS, kind) || !Object.hasOwn(BACKDROPS, backdrop) || typeof body.image !== 'string') throw new Error('invalid');
       bytes = Uint8Array.from(atob(body.image), c => c.charCodeAt(0));
       if (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error('invalid');
@@ -58,7 +63,7 @@ export default {
 
     try {
       const form = new FormData();
-      form.append('prompt', studioPrompt(kind, backdrop));
+      form.append('prompt', studioPrompt(kind, backdrop, hanger));
       form.append('input_image_0', new Blob([bytes], { type: 'image/jpeg' }), 'garment.jpg');
       form.append('width', '832');
       form.append('height', '1024');
