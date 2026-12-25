@@ -4,6 +4,7 @@ import { Image, Platform } from 'react-native';
 import type { Shape } from './cloth';
 import type { Garment } from './domain';
 import { photoUri } from './photos';
+import { starterFor } from './starters';
 
 const ART = {
   tisort: require('../assets/garments/tisort.png'), cizgili: require('../assets/garments/cizgili.png'), gomlek: require('../assets/garments/gomlek.png'), triko: require('../assets/garments/triko.png'),
@@ -60,9 +61,14 @@ function drawing(gl: GL, name: Art): Promise<Picture> {
   return picture;
 }
 export async function loadTexture(gl: GL, item: Garment): Promise<Picture> {
-  const photo = item.category === 'Ayakkabılar' && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image;
+  const photo = item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image;
   // A photo that cannot be read must not leave a gap on the line.
   if (photo) { try { return await upload(gl, photoUri(photo), false); } catch { /* fall back to the drawing */ } }
+  const starter = starterFor(item);
+  if (starter !== undefined) {
+    const asset = await Asset.fromModule(starter).downloadAsync();
+    return upload(gl, asset.localUri ?? asset.uri, false, asset.width && asset.height ? { width: asset.width, height: asset.height } : undefined);
+  }
   return drawing(gl, artFor(item));
 }
 
@@ -76,6 +82,8 @@ export function stands(item: Pick<Garment, 'category' | 'subtype' | 'name' | 'im
 }
 // Empty space under the sole or the base in our own drawings, as a share of the picture's height.
 const UNDER = { shoe: .21, bag: .06 };
+/** A photo that still has its background hangs like a print. */
+export const isFramed = (item: Garment, picture: Pick<Picture, 'drawn'>) => !picture.drawn && !item.cutout && starterFor(item) === undefined;
 // How a piece hangs or stands: the size of its cloth, where it starts from the line or the plinth, and what holds it.
 export function hangFor(item: Garment, picture: Pick<Picture, 'aspect' | 'drawn'>): { shape: Shape; strings: Line[]; stand?: boolean } {
   const { aspect } = picture;
@@ -83,7 +91,12 @@ export function hangFor(item: Garment, picture: Pick<Picture, 'aspect' | 'drawn'
     const width = Math.min(picture.drawn ? .95 : .82, (picture.drawn ? 1.15 : .8) * aspect), height = width / aspect, under = picture.drawn ? item.category === 'Çantalar' ? UNDER.bag : UNDER.shoe : .01;
     return { shape: { width, height, top: height * (1 - under), stiff: true }, strings: [], stand: true };
   }
-  const width = Math.min(1, 1.2 * aspect), height = width / aspect, framed = !picture.drawn && !item.cutout;
+  // A studio picture brings its own hanger: the top of its hook, in the middle of the picture, goes over the line.
+  if ((item.studio || starterFor(item) !== undefined) && !picture.drawn) {
+    const width = Math.min(1.05, 1.34 * aspect);
+    return { shape: { width, height: width / aspect, top: .03, stiff: false }, strings: [] };
+  }
+  const width = Math.min(1, 1.2 * aspect), height = width / aspect, framed = isFramed(item, picture);
   const upper = ['Üstler', 'Dış giyim', 'Elbiseler'].includes(item.category);
   const shape = (top: number): Shape => ({ width, height, top, stiff: framed });
   if (upper && !framed) {

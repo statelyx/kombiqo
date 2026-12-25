@@ -1,8 +1,9 @@
 import React, { useId } from 'react';
 import { View } from 'react-native';
-import Svg, { Path, Line, Ellipse, Defs, LinearGradient, Stop } from 'react-native-svg';
+import Svg, { Image as SvgImage, Path, Line, Ellipse, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Garment } from './domain';
 import { ProductImage } from './product-image';
+import { starterFor } from './starters';
 function ProductHanger({ category }: { category: Garment['category'] }) {
   if (['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(category)) return null;
   return <><Path d="M75 14 C75 4 88 5 87 13 C87 18 80 18 80 25 L80 29" fill="none" stroke="#AB8B67" strokeWidth="2" />
@@ -14,10 +15,11 @@ function GarmentArtBase({ item, size = 130, hanger = false, tile }: { item: Garm
   if (item.image) return <View accessible accessibilityLabel={item.name} style={{ width: size, height: size * 1.2, backgroundColor: item.backdrop === 'Taş' ? '#E0DFDB' : item.backdrop === 'Krem' ? '#F2EDE3' : tile, borderRadius: 16 }}>
     {item.cutout && <Svg width={size} height={size * 1.2} viewBox="0 0 160 192" style={{ position: 'absolute' }}>
       <Ellipse cx="80" cy="179" rx="43" ry="5" fill="#30251C" opacity="0.09" />
-      {hanger && <ProductHanger category={item.category} />}
-    </Svg>}
-    <View style={{ marginTop: item.cutout && hanger ? size * .21 : 0, alignItems: 'center' }}><ProductImage image={item.category === 'Ayakkabılar' && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image} strokes={item.preferredAngle === 'second' ? [] : item.brush} width={item.cutout && hanger ? size * .8 : size} height={item.cutout && hanger ? size * .96 : size * 1.2} /></View>
+      </Svg>}
+    <View style={{ alignItems: 'center' }}><ProductImage image={item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image} strokes={item.preferredAngle === 'second' ? [] : item.brush} width={size} height={size * 1.2} /></View>
   </View>;
+  const starter = starterFor(item);
+  if (starter !== undefined) return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Svg width={size} height={size * 1.2} viewBox="0 0 1000 1200"><SvgImage href={starter} width="1000" height="1200" preserveAspectRatio={['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(item.category) ? 'xMidYMid meet' : 'xMidYMin meet'} /></Svg></View>;
   return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Svg width={size} height={size * 1.2} viewBox="0 0 160 192">
     <Defs><LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={item.color} /><Stop offset="1" stopColor={item.color} stopOpacity="0.78" /></LinearGradient></Defs>
     <Ellipse cx="80" cy="181" rx="42" ry="4" fill="#30251C" opacity="0.06" />
