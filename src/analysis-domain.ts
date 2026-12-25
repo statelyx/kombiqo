@@ -1,4 +1,5 @@
 import { OutfitPiece, WORN } from './cutout-domain';
+import { habits } from './habits';
 import { CATEGORIES, COLORS, STYLES, OCCASIONS, Category, Garment, Style, Occasion, Fit } from './domain';
 
 export type Analysis = { category?: Category; colorName?: string; brand?: string; styles?: Style[]; occasions?: Occasion[]; fit?: Fit; name?: string; subtype?: string };
@@ -21,13 +22,18 @@ export function sanitizeAnalysis(value: unknown): Analysis {
 }
 
 // The garment's middle tone, named by hue. Folds in shadow, highlights and small prints fall outside the middle.
-export function dominantColor(pixels: number[]): string | undefined {
-  const seen: number[][] = [];
+// A shoe is named after its upper: a pale sole, stripe or laces do not count while a good part of it has another colour.
+export function dominantColor(pixels: number[], shoe = false): string | undefined {
+  let seen: number[][] = [];
   for (let i = 0; i + 3 < pixels.length; i += 4) {
     const [r, g, b, a] = pixels.slice(i, i + 4);
     if ([r, g, b, a].every(x => Number.isFinite(x) && x >= 0 && x <= 255) && a >= 128) seen.push([r, g, b]);
   }
   if (!seen.length) return undefined;
+  if (shoe) {
+    const upper = seen.filter(([r, g, b]) => { const high = Math.max(r, g, b); return high < 150 || (high - Math.min(r, g, b)) / high > .2; });
+    if (upper.length >= seen.length * .3) seen = upper;
+  }
   const light = ([r, g, b]: number[]) => r * .3 + g * .59 + b * .11;
   seen.sort((a, b) => light(a) - light(b));
   const kept = seen.slice(Math.floor(seen.length * .25), Math.max(Math.floor(seen.length * .25) + 1, Math.ceil(seen.length * .9)));
@@ -57,7 +63,7 @@ const KINDS: Record<string, [Category, string, string?]> = {
   elbise: ['Elbiseler', 'elbise', 'Elbise'], sneaker: ['Ayakkabılar', 'sneaker', 'Sneaker'], klasik: ['Ayakkabılar', 'klasik ayakkabı'], bot: ['Ayakkabılar', 'bot', 'Bot'], topuklu: ['Ayakkabılar', 'topuklu ayakkabı', 'Topuklu'], sandalet: ['Ayakkabılar', 'sandalet', 'Sandalet'],
   canta: ['Çantalar', 'çanta'], sirtcanta: ['Çantalar', 'sırt çantası', 'Sırt çantası'], sapka: ['Aksesuarlar', 'şapka', 'Şapka'], gozluk: ['Aksesuarlar', 'gözlük', 'Gözlük'], sal: ['Aksesuarlar', 'şal', 'Şal'], kemer: ['Aksesuarlar', 'kemer', 'Kemer'],
 };
-const PLAIN: Record<Category, string> = { 'Üstler': 'üst', 'Altlar': 'alt', 'Dış giyim': 'dış giyim', 'Ayakkabılar': 'ayakkabı', 'Elbiseler': 'elbise', 'Çantalar': 'çanta', 'Aksesuarlar': 'aksesuar' };
+export const PLAIN: Record<Category, string> = { 'Üstler': 'üst', 'Altlar': 'alt', 'Dış giyim': 'dış giyim', 'Ayakkabılar': 'ayakkabı', 'Elbiseler': 'elbise', 'Çantalar': 'çanta', 'Aksesuarlar': 'aksesuar' };
 // The category is the sum of its kinds. The exact kind is named only when it clearly leads within the category.
 function fromKinds(kinds: { kind: string; confidence: number }[]): { category: Category; noun: string; subtype?: string } | undefined {
   const totals = new Map<Category, number>();
@@ -86,8 +92,8 @@ export function fromEvidence(e: Evidence): Analysis {
   }
   const text = ' ' + norm((e.text ?? []).join(' ')) + ' ';
   out.brand = brands.find(brand => text.includes(' ' + norm(brand) + ' '));
-  out.colorName = dominantColor(e.pixels ?? []);
   const kind = fromKinds(e.kinds ?? []);
+  out.colorName = dominantColor(e.pixels ?? [], (kind?.category ?? out.category) === 'Ayakkabılar');
   if (kind) { out.category = kind.category; out.subtype = kind.subtype; }
   if (out.category) out.name = nameFor(out.colorName, kind?.noun ?? PLAIN[out.category]);
   return out;
@@ -102,9 +108,9 @@ export function fromPiece(piece: OutfitPiece): Garment & { sure: boolean } {
   const kinds = (piece.kinds ?? []).filter(entry => allowed.includes(KINDS[entry.kind]?.[0]) && Number.isFinite(entry.confidence));
   const total = kinds.reduce((sum, entry) => sum + entry.confidence, 0);
   const found = total > 0 ? fromKinds(kinds.map(entry => ({ ...entry, confidence: entry.confidence / total }))) : undefined;
-  const category = found?.category ?? allowed[0], colorName = dominantColor(piece.pixels ?? []);
+  const category = found?.category ?? allowed[0], colorName = dominantColor(piece.pixels ?? [], category === 'Ayakkabılar');
   const color = COLORS.find(entry => entry.name === colorName) ?? COLORS[0];
-  return { id: '', name: nameFor(colorName, found?.noun ?? PLAIN[category]), category, subtype: found?.subtype, color: color.hex, colorName: color.name, fit: 'Düz', styles: ['Minimal'], occasions: ['Günlük'], image: piece.image, cutout: true, worn: true, sure: total >= .35 };
+  return { id: '', name: nameFor(colorName, found?.noun ?? PLAIN[category]), category, subtype: found?.subtype, color: color.hex, colorName: color.name, fit: 'Düz', ...habits(found?.subtype), image: piece.image, cutout: true, worn: true, sure: total >= .35 };
 }
 
 export function hasAnalysis(a: Analysis) { return Object.values(a).some(v => v !== undefined && (!Array.isArray(v) || v.length > 0)); }

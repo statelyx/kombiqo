@@ -1,16 +1,19 @@
 import { Category } from './domain';
 
 export const STUDIO_URL = 'https://kombiqo-studio.statelyx.workers.dev/studio';
-export const pressDisclosure = 'Ütüle dediğinde kıyafetin arka planı silinmiş, küçültülmüş görseli, türü ve rengi Kombiqo stüdyo servisine ve Cloudflare Workers AI üzerinde çalışan Black Forest Labs FLUX.2 yapay zekâ modeline gönderilir. Odan, gardırobun ve profilin gönderilmez. Kombiqo görseli saklamaz.';
+export const pressDisclosure = 'İzin verirsen eklediğin kıyafetlerin arka planı silinmiş, küçültülmüş görselleri, türü ve rengi Kombiqo stüdyo servisine ve Cloudflare Workers AI üzerinde çalışan Black Forest Labs FLUX.2 yapay zekâ modeline gönderilir; mağaza görünümü orada hazırlanır. Odan, gardırobun ve profilin gönderilmez. Kombiqo görseli saklamaz.';
 const KINDS: Record<Category, string> = { 'Üstler': 'top', 'Altlar': 'bottom', 'Dış giyim': 'outerwear', 'Elbiseler': 'dress', 'Ayakkabılar': 'shoes', 'Çantalar': 'bag', 'Aksesuarlar': 'accessory' };
 const MESSAGES: Record<string, string> = {
-  'daily-limit': 'Bugünkü ücretsiz ütüleme hakkı doldu. Temizlenmiş fotoğrafınla devam edebilir, yarın tekrar deneyebilirsin.',
-  'personal-limit': 'Bugünlük ütüleme hakkını kullandın. Temizlenmiş fotoğrafınla devam edebilir, yarın tekrar deneyebilirsin.',
-  refused: 'Servis bu görseli ütülemedi. Bu genelde büyük marka logolarında olur. Temizlenmiş fotoğrafınla devam edebilirsin.',
+  'daily-limit': 'Bugünkü ücretsiz görsel hakkı doldu. Parçanı kaydet; mağaza görünümü hak yenilenince kendiliğinden hazırlanacak.',
+  'personal-limit': 'Bugünlük görsel hakkını kullandın. Parçanı kaydet; mağaza görünümü hak yenilenince kendiliğinden hazırlanacak.',
+  refused: 'Servis bu ürünün görselini hazırlamadı. Bu genelde büyük marka logolarında olur.',
 };
 export class PressError extends Error {
-  /** The service would not draw this very item, mostly because of a large logo. A lookalike may still work. */
-  constructor(message: string, readonly refused = false) { super(message); }
+  /**
+   * refused: the service would not draw this very item, mostly because of a large logo. A lookalike may still work.
+   * spent: the free pictures of the day are used up. Any other error is worth another try later.
+   */
+  constructor(message: string, readonly refused = false, readonly spent = false) { super(message); }
 }
 /** What a lookalike must share with the item when an exact picture is not possible. */
 export type Similar = { subtype?: string; colorName: string };
@@ -25,9 +28,9 @@ export async function requestPress({ image, backdrop, category, worn = false, si
   try {
     response = await request(STUDIO_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: KINDS[category], backdrop, image, shop: true, worn, ...(similar && { similar: { type: similar.subtype, colour: similar.colorName } }) }), signal });
     value = await response.json();
-  } catch { throw new PressError('Ütüleme servisine ulaşılamadı. İnternetini kontrol edip tekrar dene.'); }
+  } catch { throw new PressError('Stüdyoya ulaşılamadı. Parçanı kaydedebilirsin; bağlantı gelince mağaza görünümü hazırlanır.'); }
   if (!response.ok || typeof value?.image !== 'string' || !/^[A-Za-z0-9+/]{100,}={0,2}$/.test(value.image)) {
-    throw new PressError(MESSAGES[String(value?.error)] ?? 'Ütüleme şu an yapılamadı. Biraz sonra tekrar dene.', value?.error === 'refused');
+    throw new PressError(MESSAGES[String(value?.error)] ?? 'Mağaza görünümü şu an hazırlanamadı. Parçanı kaydedebilirsin; sonra yeniden denenir.', value?.error === 'refused', /-limit$/.test(String(value?.error)));
   }
   return `data:image/jpeg;base64,${value.image}`;
 }

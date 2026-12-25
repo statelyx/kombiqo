@@ -32,9 +32,23 @@ TestFlight'ta iOS 17+ cihazla, uçak modunda:
 
 Swift/Vision işlemi henüz bu Windows ortamında çalıştırılmadı. Kalite/hız garantisi yok; gerçek cihaz sonucu ölçülmeli.
 
-## Otomatik ürün hazırlama
+## Ekleme akışı
 
-Desteklenen iPhone’da galeri, kamera ve panodan eklenen fotoğraf otomatik temizlenir. Tek ön plan nesnesi aranır; kişi algılanırsa veya birden fazla nesne bulunursa orijinal korunur ve tek ürün fotoğrafı istenir. Arka plan temizleme tek başına kırışıklık gidermez; bunun için aşağıdaki “Ütüle” adımı vardır. Web/Android otomatik temizlemeyi desteklemez. Swift değişikliği yeni TestFlight derlemesinde cihazda sınanmalıdır.
+Ekran `src/garment-editor.tsx`. Kişi bir görsel verir (galeri, kamera, yapıştırma veya ürün linki), gerisi kendiliğinden yürür:
+
+1. Telefon türü, rengi ve markayı okur. Ayakkabıda renk, açık taban ve şerit sayılmadan üst yüzeyden belirlenir. Tarz ve kullanım alanı `src/habits.ts` içindeki alışılmış değerlerle dolar.
+2. `productPicture`: düz fonlu, kişisiz bir mağaza görseliyse (ayakkabı, çanta veya askıdaki kıyafet) yalnızca kesilir, yeniden çizilmez.
+3. Değilse arka plan silinir ve izin varsa mağaza görünümü hazırlanır (aşağıdaki “Ütüle”).
+
+Sonuç tek ekranda görünür; diğer alanlar kapalı “Ayrıntılar” bölümündedir. Tür seçilemezse sorulur. İyi bir görsel çıkmazsa ürünün mağaza sitesindeki görseli rica edilir. Günlük hak dolduysa veya bağlantı yoksa parça kaydedilir ve bekler.
+
+İzin bir kez verildikten sonra bekleyen parçalar uygulama açıkken kendiliğinden hazırlanır (`waiting`): günde bir kez, en çok iki deneme. İki denemede olmayan parça için gardıropta daha net görsel istenir (`stuck`). Gün UTC’ye göre sayılır, çünkü hak o saatte yenilenir.
+
+## Ürün linki
+
+`src/link-page.tsx` mağazanın sayfasını uygulama içinde, kişinin gözü önünde açar (`react-native-webview`). `src/product-link.ts` sayfanın arama motorları için yayımladığı ürün bilgisini (JSON-LD, `og:` etiketleri) okur; kişi görseli seçer, telefon indirir. Sunucumuz karışmaz. Mağaza engellerse veya sayfada bilgi yoksa basılı tutup kopyalama yolu gösterilir; engeli aşmaya çalışılmaz.
+
+Durum (25 Aralık 2026): buluttaki tarayıcıda Boyner’in bir ürün sayfası bir kez okundu, sonraki denemeler reddedildi; Zara reddetti; Mavi yurt dışı sitesine yönlendirdi. Üçü de gerçek iPhone’da henüz denenmedi.
 
 ## Ütüle
 

@@ -8,7 +8,7 @@ export type Style = typeof STYLES[number];
 export type Occasion = typeof OCCASIONS[number];
 export type Fit = 'Dar' | 'Düz' | 'Bol';
 export type BrushStroke = { points: string; width: number; restore: boolean };
-export type Garment = { id: string; name: string; category: Category; color: string; colorName: string; fit: Fit; styles: Style[]; occasions: Occasion[]; art?: string; image?: string; originalImage?: string; cutout?: boolean; studio?: boolean; similar?: boolean; worn?: boolean; demo?: boolean; brand?: string; subtype?: string; collection?: string; coverage?: string; secondImage?: string; secondOriginal?: string; secondCutout?: boolean; preferredAngle?: 'main' | 'second'; backdrop?: string; brush?: BrushStroke[]; laundry?: boolean; lastWorn?: string; wearCount?: number; warmth?: 'Hafif' | 'Orta' | 'Sıcak'; seasons?: string[]; rainReady?: boolean; /** Not owned yet: a piece the person is thinking of buying. */ wanted?: boolean };
+export type Garment = { id: string; name: string; category: Category; color: string; colorName: string; fit: Fit; styles: Style[]; occasions: Occasion[]; art?: string; image?: string; originalImage?: string; cutout?: boolean; studio?: boolean; similar?: boolean; worn?: boolean; /** Product pictures that were tried and not good enough, and the UTC day of the last try. */ studioTries?: number; studioTried?: string; demo?: boolean; brand?: string; subtype?: string; collection?: string; coverage?: string; secondImage?: string; secondOriginal?: string; secondCutout?: boolean; preferredAngle?: 'main' | 'second'; backdrop?: string; brush?: BrushStroke[]; laundry?: boolean; lastWorn?: string; wearCount?: number; warmth?: 'Hafif' | 'Orta' | 'Sıcak'; seasons?: string[]; rainReady?: boolean; /** Not owned yet: a piece the person is thinking of buying. */ wanted?: boolean };
 export type Outfit = { id: string; itemIds: string[]; occasion: Occasion; title: string; reason: string; direction?: string; layout?: Record<string, { x: number; y: number; scale: number; angle: number }> };
 export type Preferences = { styles: Style[]; exploration: boolean; fits: Fit[]; /** Looks the person picked by name, ids from DIRECTIONS in stylist.ts. */ directions?: string[] };
 export type Profile = { name: string; age?: number; gender: string; brands: string[]; collections?: string[]; coverage?: string; occasions?: Occasion[] };
@@ -96,6 +96,7 @@ const isGarment = (item: any) =>
   (item.seasons === undefined || (Array.isArray(item.seasons) && item.seasons.every((s: any) => ['İlkbahar', 'Yaz', 'Sonbahar', 'Kış'].includes(s)))) &&
   (item.rainReady === undefined || typeof item.rainReady === 'boolean') &&
   (item.wanted === undefined || typeof item.wanted === 'boolean') &&
+  (item.studioTries === undefined || Number.isInteger(item.studioTries)) && (item.studioTried === undefined || typeof item.studioTried === 'string') &&
   (item.laundry === undefined || typeof item.laundry === 'boolean') &&
   (item.lastWorn === undefined || (typeof item.lastWorn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.lastWorn))) &&
   (item.wearCount === undefined || (Number.isInteger(item.wearCount) && item.wearCount >= 0));
