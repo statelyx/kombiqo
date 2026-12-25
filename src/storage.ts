@@ -36,3 +36,8 @@ export function saveData(data: AppData) {
   pending = write;
   return write;
 }
+// Everything except the wardrobe record itself: cached forecasts and records kept from newer versions.
+export async function clearLeftovers() {
+  const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith('kombiqo') && key !== KEY);
+  await AsyncStorage.multiRemove(keys);
+}

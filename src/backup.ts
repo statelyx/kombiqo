@@ -13,3 +13,5 @@ export async function shareBackupFile(_data: AppData, _stamp: string): Promise<{
 export async function pickBackup(): Promise<PickedBackup | null> {
   throw new Error('Tarayıcı önizlemesinde yedek dosyası seçilemez. Panodaki yedekle geri yükleyebilirsin.');
 }
+
+export function clearBackupFiles(): void {}

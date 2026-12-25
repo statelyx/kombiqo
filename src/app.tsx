@@ -6,7 +6,9 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
-import { ProfileEditor, SelectList, BRANDS } from './profile';
+import { ProfileEditor, Welcome, SelectList, BRANDS } from './profile';
+import { Chip } from './feature-ui';
+import { Settings } from './settings';
 import { OutfitComposition } from './outfit-composition';
 import { SwipeCard } from './swipe-card';
 import { rateOutfit, styleAffinity } from './domain';
@@ -15,11 +17,10 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import { AppData, CATEGORIES, Category, COLORS, DEMO_ITEMS, Fit, Garment, OCCASIONS, Occasion, Outfit, STYLES, Style, createBackup, emptyData, parseBackup, recommend, removeItem, saveItem, toggleValue } from './domain';
 import { GarmentArt } from './garment-art';
 import { ErrorBoundary } from './error-boundary';
-import { loadData, saveData, takeLoadNotice } from './storage';
+import { clearLeftovers, loadData, saveData, takeLoadNotice } from './storage';
 import { keepPhoto, persistPhoto } from './photos';
 import { replacePhotos } from './backup-format';
-import { version } from '../package.json';
-import { backupFilesAvailable, pickBackup, shareBackupFile } from './backup';
+import { backupFilesAvailable, clearBackupFiles, pickBackup, shareBackupFile } from './backup';
 import { cutoutAvailable, cutoutHint, removeBackground } from './cutout';
 import { C, SERIF } from './theme';
 import { PhotoBrush } from './photo-brush';
@@ -28,14 +29,13 @@ import { WardrobeHub } from './wardrobe-hub';
 import { OutfitWorkshop } from './outfit-workshop';
 import { SmartAdd } from './smart-add';
 
-type Tab = 'wardrobe' | 'ideas' | 'saved' | 'profile' | 'day';
+type Tab = 'wardrobe' | 'ideas' | 'saved' | 'profile' | 'day' | 'settings';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const NAV: { id: Tab; label: string; icon: IconName }[] = [{ id: 'wardrobe', label: 'Gardırobum', icon: 'grid-outline' }, { id: 'ideas', label: 'Kombinler', icon: 'sparkles-outline' }, { id: 'day', label: 'Günüm', icon: 'calendar-outline' }, { id: 'saved', label: 'Kayıtlar', icon: 'bookmark-outline' }, { id: 'profile', label: 'Tarzım', icon: 'options-outline' }];
 function Icon({ name, size = 22, color = C.ink }: { name: IconName; size?: number; color?: string }) { return <Ionicons name={name} size={size} color={color} />; }
 function Button({ label, onPress, secondary = false, icon, disabled = false }: { label: string; onPress: () => void; secondary?: boolean; icon?: IconName; disabled?: boolean }) {
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [s.button, secondary && s.secondary, { opacity: disabled ? 0.45 : pressed ? 0.75 : 1 }]}>{icon && <Icon name={icon} color={secondary ? C.ink : C.white} size={18} />}<Text style={[s.buttonText, secondary && { color: C.ink }]}>{label}</Text></Pressable>;
 }
-function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) { return <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[s.chip, selected && s.chipSelected]}><Text style={[s.chipText, selected && s.chipTextSelected]}>{label}</Text></Pressable>; }
 function Empty({ title, body, action, onPress, icon = 'shirt-outline' }: { title: string; body: string; action?: string; onPress?: () => void; icon?: IconName }) { return <View style={s.empty}><View style={s.emptyIcon}><Icon name={icon} size={32} color={C.green} /></View><Text style={s.sectionTitle}>{title}</Text><Text style={[s.body, { textAlign: 'center' }]}>{body}</Text>{action && onPress && <Button label={action} onPress={onPress} />}</View>; }
 const GarmentCard = React.memo(function GarmentCard({ item, onSelect }: { item: Garment; onSelect: (item: Garment) => void }) {
   const motion = useRef(new Animated.Value(0)).current;
@@ -49,6 +49,7 @@ function Main() {
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [tab, setTab] = useState<Tab>('wardrobe');
+  const [settingsFrom, setSettingsFrom] = useState<Tab>('wardrobe');
   const [filter, setFilter] = useState<Category | 'Tümü'>('Tümü');
   const [query, setQuery] = useState('');
   const [occasion, setOccasion] = useState<Occasion>('Günlük');
@@ -90,6 +91,7 @@ function Main() {
   }, [data.items, filter, query]);
   const demo = data.items.some(item => item.demo);
   const openEditor = useCallback((item: Garment) => setEditor(item), []);
+  function openSettings() { if (tab !== 'settings') setSettingsFrom(tab); changeTab('settings'); }
   function changeTab(next: Tab) { setTab(next); setOffset(0); setUndo(null); }
   function vote(outfit: Outfit, liked: boolean) {
     setUndo({ saved: data.saved, rejected: data.rejected, feedback: data.feedback });
@@ -100,6 +102,20 @@ function Main() {
     const exists = data.saved.some(entry => entry.id === outfit.id);
     setData(previous => ({ ...previous, saved: exists ? previous.saved.filter(entry => entry.id !== outfit.id) : [outfit, ...previous.saved], feedback: (previous.feedback ?? []).filter(entry => entry.id !== outfit.id) }));
     setNotice(exists ? 'Kombin kaydedilenlerden çıkarıldı.' : 'Kombin kaydedildi. Tercihlerin sonraki önerilere yansıyacak.');
+  }
+  function saveProfile(profile: NonNullable<AppData['profile']>, styles: Style[]) {
+    setData(previous => ({ ...previous, profile, preferences: { ...previous.preferences, styles } }));
+    if (!data.profile && profile.occasions?.[0]) setOccasion(profile.occasions[0]);
+    setEditProfile(false);
+  }
+  function deleteEverything() {
+    setPinned(undefined);
+    // Let the confirmation close first: the welcome screen opens as another modal.
+    setTimeout(() => {
+      setData(emptyData()); changeTab('wardrobe');
+      try { clearBackupFiles(); } catch { /* The system also clears temporary files. */ }
+      clearLeftovers().catch(() => {});
+    }, 500);
   }
   async function copyBackup() {
     try { await Clipboard.setStringAsync(createBackup(data)); setNotice(backupFilesAvailable ? 'Bilgilerin fotoğrafsız olarak panoya kopyalandı.' : 'Yedek panoya kopyalandı. Güvenli bir yere kaydet.'); }
@@ -136,7 +152,7 @@ function Main() {
   if (loadError) return <SafeAreaView style={s.safe}><Empty title="Gardırobunu açamadık" body="Kayıtlı verilerin üzerine yazmadık. Uygulamayı kapatıp tekrar açmayı dene." icon="cloud-offline-outline" /></SafeAreaView>;
   if (!ready) return <SafeAreaView style={[s.safe, { justifyContent: 'center' }]}><ActivityIndicator color={C.coral} /><Text style={[s.body, { textAlign: 'center', marginTop: 15 }]}>Gardırobun hazırlanıyor…</Text></SafeAreaView>;
   return <SafeAreaView style={s.safe} edges={['top', 'left', 'right', 'bottom']}><StatusBar style="dark" /><View style={s.app}>
-    <View style={s.header}><Pressable onPress={() => changeTab('wardrobe')} accessibilityRole="button" accessibilityLabel="Kombiqo, gardıroba dön"><Text style={s.brand}>kombiqo<Text style={{ color: C.coral }}>.</Text></Text></Pressable><View style={s.headerRight}><View style={s.localBadge}><View style={s.dot} /><Text style={s.localText}>SANA ÖZEL</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Tarz tercihlerini aç" onPress={() => changeTab('profile')} style={s.avatar}><Text style={s.avatarText}>k.</Text></Pressable></View></View>
+    <View style={s.header}><Pressable onPress={() => changeTab('wardrobe')} accessibilityRole="button" accessibilityLabel="Kombiqo, gardıroba dön"><Text style={s.brand}>kombiqo<Text style={{ color: C.coral }}>.</Text></Text></Pressable><View style={s.headerRight}><View style={s.localBadge}><View style={s.dot} /><Text style={s.localText}>SANA ÖZEL</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Ayarları aç" onPress={openSettings} hitSlop={6} style={s.avatar}><Icon name="settings-outline" size={18} color={C.green} /></Pressable></View></View>
     {loadWarning ? <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>{loadWarning}</Text><Button secondary label="Anladım" onPress={() => setLoadWarning('')} /></View> : null}
     {saveError && <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>Değişiklikler cihazına kaydedilemedi. Boş alanı kontrol et ve uygulamayı kapatmadan yeniden dene.</Text><Button secondary label="Kaydetmeyi yeniden dene" onPress={() => setSaveAttempt(value => value + 1)} /></View>}
     <ScrollView ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -170,22 +186,24 @@ function Main() {
       </>}
       {tab === 'day' && <DayPage data={data} onChange={setData} onOpen={(outfit, plan) => { setWorkshopPlan(plan); setWorkshop(outfit); }} />}
       {tab === 'profile' && <>
-        <WardrobeHub data={data} onChange={setData} onSelect={item => { setPinned(item.id); changeTab('ideas'); }} />
         <Text style={s.eyebrow}>BİR KALIBA SIĞMAK ZORUNDA DEĞİLSİN.</Text><Text style={s.title}>Tarzın, senin kuralların.</Text><Text style={s.body}>Bugün sade, yarın biraz daha cesur. Birden fazla tarz seçebilirsin.</Text>
         <View style={s.panel}><Text style={s.sectionTitle}>{data.profile?.name ? `Merhaba ${data.profile.name}` : 'Kişisel profilin'}</Text><Text style={s.body}>{data.profile?.brands.length ? data.profile.brands.join(' · ') : 'Markalarını seçerek başlayabilirsin.'}</Text><Button secondary label="Profilimi düzenle" onPress={() => setEditProfile(true)} /><Text style={s.meta}>{(data.feedback ?? []).length} değerlendirme · Beğenilerinde öne çıkan: {Object.entries(styleAffinity(data.feedback)).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([style]) => style).join(' / ') || 'Henüz keşfediyoruz'}</Text>{!!data.feedback?.length && <Button secondary label="Öğrenilen tercihleri sıfırla" onPress={() => { setData(previous => ({ ...previous, feedback: [] })); setUndo(null); }} />}</View>
         <View style={s.panel}><Text style={s.sectionTitle}>Sana yakın olanlar</Text><Text style={s.meta}>En az bir tarz seç.</Text><View style={s.wrap}>{STYLES.map(value => <Chip key={value} label={value} selected={data.preferences.styles.includes(value)} onPress={() => { const styles = toggleValue(data.preferences.styles, value); if (styles.length) setData(previous => ({ ...previous, preferences: { ...previous.preferences, styles } })); }} />)}</View></View>
         <View style={s.panel}><Text style={s.sectionTitle}>Nasıl bir kesim?</Text><Text style={s.meta}>Rahat hissettiğin seçenekler öne çıksın.</Text><View style={s.wrap}>{(['Dar', 'Düz', 'Bol'] as Fit[]).map(value => <Chip key={value} label={value} selected={data.preferences.fits.includes(value)} onPress={() => { const fits = toggleValue(data.preferences.fits, value); if (fits.length) setData(previous => ({ ...previous, preferences: { ...previous.preferences, fits } })); }} />)}</View></View>
         <View style={[s.panel, s.row]}><View style={{ flex: 1 }}><Text style={s.sectionTitle}>Biraz şaşırt beni</Text><Text style={s.body}>Tarzına yakın önerilerin yanına farklı eşleşmeler de ekle.</Text></View><Switch accessibilityLabel="Yeni tarzlar keşfet" value={data.preferences.exploration} onValueChange={exploration => setData(previous => ({ ...previous, preferences: { ...previous.preferences, exploration } }))} trackColor={{ true: C.green, false: C.line }} thumbColor={C.white} /></View>
-        <View style={s.panel}><View style={s.row}><Icon name="lock-closed-outline" color={C.green} /><Text style={s.sectionTitle}>Gardırobun sende kalsın.</Text></View><Text style={s.body}>Fotoğrafların, yalnızca çevrimiçi incelemeye izin verirsen analiz servisine gönderilir. Kayıtlar bu cihazdadır; uygulamayı silersen kaybolabilir.</Text><Text style={s.fine}>Kombiqo {version} · Kişisel gardırobun</Text></View>
-        <View style={s.panel}><View style={s.row}><Icon name="shield-checkmark-outline" color={C.green} /><Text style={s.sectionTitle}>Yedekleme</Text></View><Text style={s.body}>Kayıtların yalnızca bu cihazda. Telefon değiştirmeden veya uygulamayı silmeden önce yedek alman iyi olur.</Text>{backupFilesAvailable ? <><Button secondary label="Fotoğraflarla yedekle" icon="download-outline" onPress={exportBackup} /><Button secondary label="Yedek dosyasından geri yükle" icon="folder-open-outline" onPress={restoreFromFile} /></> : null}<Button secondary label={backupFilesAvailable ? 'Fotoğrafsız kopyala' : 'Yedeği panoya kopyala'} icon="copy-outline" onPress={copyBackup} /><Button secondary label="Panodaki yedeği geri yükle" icon="clipboard-outline" onPress={restoreFromClipboard} /><Text style={s.fine}>{backupFilesAvailable ? 'Yedek dosyası kıyafetlerini, fotoğraflarını, kombinlerini ve planlarını içerir. Panoya kopyalanan yedekte fotoğraf bulunmaz. ' : ''}Geri yükleme mevcut gardırobunun yerini alır; önce yedek almanı öneririz.</Text></View>
-        {data.rejected.length > 0 && <Button secondary label={`${data.rejected.length} gizlenen öneriyi geri getir`} onPress={() => { setData(previous => ({ ...previous, rejected: [] })); setNotice('Gizlenen öneriler geri getirildi.'); }} />}
-        {demo && <Button secondary label="Örnek parçaları kaldır" onPress={() => setConfirm({ title: 'Örnek gardırop kaldırılsın mı?', label: 'Kaldır', body: 'Kendi eklediğin parçalar kalacak. Örnek parçaları içeren kayıtlı kombinler de kaldırılacak.', action: () => setData(previous => ({ ...previous, items: previous.items.filter(item => !item.demo), saved: previous.saved.filter(outfit => outfit.itemIds.every(id => !previous.items.find(item => item.id === id)?.demo)), rejected: [] })) })} />}
+        <WardrobeHub data={data} onChange={setData} onSelect={item => { setPinned(item.id); changeTab('ideas'); }} />
       </>}
+      {tab === 'settings' && <Settings filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => changeTab(settingsFrom)} onProfile={() => setEditProfile(true)} onNotice={setNotice}
+        onExport={exportBackup} onRestoreFile={restoreFromFile} onCopy={copyBackup} onRestoreClipboard={restoreFromClipboard}
+        onRestoreHidden={() => { setData(previous => ({ ...previous, rejected: [] })); setNotice('Gizlenen öneriler geri getirildi.'); }}
+        onRemoveDemo={() => setConfirm({ title: 'Örnek gardırop kaldırılsın mı?', label: 'Kaldır', body: 'Kendi eklediğin parçalar kalacak. Örnek parçaları içeren kayıtlı kombinler de kaldırılacak.', action: () => setData(previous => previous.items.filter(item => item.demo).reduce((next, item) => removeItem(next, item.id), previous)) })}
+        onDeleteAll={() => setConfirm({ title: 'Tüm verilerin silinsin mi?', label: 'Kalıcı olarak sil', body: 'Kıyafetlerin, fotoğrafların, kombinlerin, planların ve profilin bu cihazdan silinecek. Paylaştığın yedek dosyaları etkilenmez. Bu işlem geri alınamaz.', action: deleteEverything })} />}
     </ScrollView>
     {notice ? <Pressable onPress={() => setNotice('')} accessibilityRole="button" accessibilityLabel="Bildirimi kapat" style={s.toast}><Text accessibilityLiveRegion="polite" style={s.toastText}>{notice}</Text><Icon name="close" color={C.white} size={18} /></Pressable> : null}
     <View style={s.nav}>{NAV.map(entry => <Pressable key={entry.id} onPress={() => changeTab(entry.id)} accessibilityRole="tab" accessibilityState={{ selected: tab === entry.id }} style={s.navItem}><View style={[s.navIcon, tab === entry.id && s.navIconActive]}><Icon name={entry.icon} color={tab === entry.id ? C.coral : C.muted} size={22} /></View><Text style={[s.navText, tab === entry.id && { color: C.coral }]}>{entry.label}</Text></Pressable>)}</View>
   </View>
-  {(!data.profile || editProfile) && <ProfileEditor profile={data.profile} preferences={data.preferences} onSave={(profile, styles) => { setData(previous => ({ ...previous, profile, preferences: { ...previous.preferences, styles } })); setEditProfile(false); }} />}
+  {!data.profile && <Welcome preferences={data.preferences} onSave={saveProfile} />}
+  {data.profile && editProfile && <ProfileEditor profile={data.profile} preferences={data.preferences} onSave={saveProfile} onClose={() => setEditProfile(false)} />}
   {workshop && <OutfitWorkshop outfit={workshop} data={data} onClose={() => { setWorkshop(null); setWorkshopPlan(undefined); }} onSave={outfit => { setData(previous => ({ ...previous, saved: [outfit, ...previous.saved.filter(entry => entry.id !== outfit.id)], plans: workshopPlan ? [...(previous.plans ?? []).filter(p => p.id !== workshopPlan.id), { ...workshopPlan, title: workshopPlan.title.trim() || 'Günün planı', outfit }].slice(-100) : previous.plans, rejected: previous.rejected.filter(id => id !== outfit.id) })); setNotice(workshopPlan ? 'Kombin gün planına ve kayıtlara eklendi.' : 'Kombin kaydedildi.'); setWorkshop(null); setWorkshopPlan(undefined); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Bugün giydiklerin kaydedildi.'); }} />}
   {editor && <GarmentEditor item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={item => { const known = data.items.find(entry => entry.id === item.id); setData(previous => saveItem(previous, item)); setEditor(null); setNotice(!known ? 'Parçan gardıroba eklendi.' : known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
   <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => setConfirm(null)}><View style={s.backdrop}><View style={s.confirm}><Text style={s.sectionTitle}>{confirm?.title}</Text><Text style={s.body}>{confirm?.body}</Text><Button label={confirm?.label ?? ''} onPress={() => { confirm?.action(); setConfirm(null); }} /><Button secondary label="Vazgeç" onPress={() => setConfirm(null)} /></View></View></Modal>
@@ -333,11 +351,11 @@ function GarmentEditor({ item, onClose, onSave, onDelete }: { item?: Garment; on
 const s = StyleSheet.create({
   saveError: { backgroundColor: C.warningBg, padding: 14, marginHorizontal: 24, borderRadius: 14 },
   safe: { flex: 1, backgroundColor: C.bg }, app: { flex: 1, width: '100%', maxWidth: 760, alignSelf: 'center' },
-  header: { paddingHorizontal: 24, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: C.line }, brand: { fontSize: 31, fontWeight: '800', letterSpacing: -1.5, color: C.ink }, headerRight: { flexDirection: 'row', alignItems: 'center', gap: 14 }, localBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 }, dot: { width: 5, height: 5, backgroundColor: C.green, borderRadius: 3 }, localText: { fontSize: 11, letterSpacing: 1.2, color: C.green, fontWeight: '700' }, avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' }, avatarText: { fontFamily: SERIF, fontSize: 23, color: C.green },
+  header: { paddingHorizontal: 24, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: C.line }, brand: { fontSize: 31, fontWeight: '800', letterSpacing: -1.5, color: C.ink }, headerRight: { flexDirection: 'row', alignItems: 'center', gap: 14 }, localBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 }, dot: { width: 5, height: 5, backgroundColor: C.green, borderRadius: 3 }, localText: { fontSize: 11, letterSpacing: 1.2, color: C.green, fontWeight: '700' }, avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 24, paddingBottom: 34 }, headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 24 }, eyebrow: { color: C.green, fontSize: 11, letterSpacing: 1.7, fontWeight: '700', marginBottom: 9 }, title: { fontFamily: SERIF, fontSize: 32, lineHeight: 40, letterSpacing: -1, color: C.ink, marginBottom: 8 }, body: { color: C.muted, fontSize: 14, lineHeight: 22 }, meta: { fontSize: 12, color: C.muted, lineHeight: 18 }, fine: { fontSize: 12, lineHeight: 18, color: C.muted, marginTop: 12 },
   addButton: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.coral, justifyContent: 'center', alignItems: 'center' }, row: { flexDirection: 'row', alignItems: 'center', gap: 12 }, button: { minHeight: 49, paddingHorizontal: 18, paddingVertical: 13, borderRadius: 15, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 9, marginTop: 10 }, secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line }, buttonText: { color: C.white, fontSize: 14, fontWeight: '600' },
   welcome: { backgroundColor: C.warmPanel, borderRadius: 25, padding: 23, marginBottom: 20 }, cardLabel: { fontSize: 11, letterSpacing: 1.5, color: C.coral, fontWeight: '700' }, welcomeTitle: { fontFamily: SERIF, fontSize: 38, lineHeight: 44, color: C.ink, marginTop: 22, marginBottom: 14 }, welcomeArt: { flexDirection: 'row', justifyContent: 'center', marginVertical: 12 }, inspiration: { flexDirection: 'row', gap: 14, alignItems: 'center', backgroundColor: C.accentPanel, padding: 19, borderRadius: 18, marginBottom: 23 }, inspirationTitle: { color: C.ink, fontFamily: SERIF, fontSize: 22, lineHeight: 28, marginBottom: 5 }, roundArrow: { width: 36, height: 36, backgroundColor: C.softPanel, borderRadius: 18, justifyContent: 'center', alignItems: 'center' },
-  search: { flexDirection: 'row', gap: 9, alignItems: 'center', borderBottomWidth: 1, borderColor: C.line, paddingBottom: 12, marginBottom: 17 }, searchInput: { flex: 1, fontSize: 14, color: C.ink, paddingVertical: 5 }, chips: { flexDirection: 'row', gap: 8, paddingBottom: 8 }, chip: { paddingHorizontal: 16, paddingVertical: 11, borderRadius: 24, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg }, chipSelected: { backgroundColor: C.ink, borderColor: C.ink }, chipText: { color: C.muted, fontSize: 12 }, chipTextSelected: { color: C.white }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  search: { flexDirection: 'row', gap: 9, alignItems: 'center', borderBottomWidth: 1, borderColor: C.line, paddingBottom: 12, marginBottom: 17 }, searchInput: { flex: 1, fontSize: 14, color: C.ink, paddingVertical: 5 }, chips: { flexDirection: 'row', gap: 8, paddingBottom: 8 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   demoBanner: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 14 }, demoText: { flex: 1, color: C.green, fontSize: 11, lineHeight: 16 }, railSection: { marginTop: 28 }, sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginVertical: 12 }, sectionTitle: { color: C.ink, fontSize: 18, fontWeight: '600', lineHeight: 25 }, count: { fontSize: 12, color: C.muted }, railLine: { height: 1, backgroundColor: C.rail, position: 'absolute', top: 65, left: 0, right: 0 }, rail: { gap: 8, paddingTop: 2, paddingBottom: 7 }, garmentCard: { width: 154, alignItems: 'center' }, itemName: { width: '100%', fontSize: 12, fontWeight: '500', color: C.ink, marginTop: 9, textAlign: 'center' }, footerNote: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 35 },
   nav: { flexDirection: 'row', justifyContent: 'space-around', paddingTop: 9, paddingBottom: 9, borderTopWidth: 1, borderColor: C.line, backgroundColor: C.bg }, navItem: { flex: 1, alignItems: 'center', gap: 4, minHeight: 53 }, navIcon: { paddingHorizontal: 15, paddingVertical: 5, borderRadius: 16 }, navIconActive: { backgroundColor: C.navActive }, navText: { fontSize: 11, color: C.muted, fontWeight: '500' },
   empty: { alignItems: 'center', paddingVertical: 38, paddingHorizontal: 10, gap: 12 }, emptyIcon: { width: 70, height: 70, borderRadius: 35, backgroundColor: C.pale, justifyContent: 'center', alignItems: 'center', marginBottom: 6 }, panel: { backgroundColor: C.panel, borderRadius: 18, padding: 20, marginTop: 22, gap: 8 }, outfitCard: { borderRadius: 23, padding: 20, backgroundColor: C.cardPanel, marginTop: 20 }, outfitArt: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', minHeight: 160, paddingVertical: 12 }, palette: { flexDirection: 'row', gap: 5, marginBottom: 14 }, paletteDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: C.hairline }, outfitTitle: { fontFamily: SERIF, fontSize: 28, color: C.ink, marginBottom: 9 }, outfitParts: { fontSize: 12, lineHeight: 19, color: C.green, marginTop: 15 }, reject: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 7, paddingVertical: 14, marginTop: 7 }, iconButton: { padding: 10, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

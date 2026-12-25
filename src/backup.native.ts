@@ -63,3 +63,11 @@ async function restoreWithPhotos(file: File, data: AppData, photos: number) {
     throw error;
   } finally { handle.close(); }
 }
+
+// The second folder was used by versions before 1.0.
+export function clearBackupFiles(): void {
+  for (const parent of [Paths.cache, Paths.document]) {
+    const folder = new Directory(parent, 'kombiqo-yedekler');
+    if (folder.exists) folder.delete();
+  }
+}

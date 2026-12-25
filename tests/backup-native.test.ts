@@ -24,7 +24,7 @@ vi.mock('expo-file-system', () => {
   }
   return { Directory, File, FileMode: { ReadOnly: 'r' }, Paths: { document: 'file:///documents', cache: 'file:///cache' } };
 });
-import { pickBackup, shareBackupFile } from '../src/backup.native';
+import { clearBackupFiles, pickBackup, shareBackupFile } from '../src/backup.native';
 import { photoUri } from '../src/photos.native';
 import { DEMO_ITEMS, createBackup, emptyData } from '../src/domain';
 
@@ -71,4 +71,11 @@ it('still opens older backups, keeping photos that exist and dropping broken ref
 it('rejects a file that is not a backup', async () => {
   state.files.set('picked', '{"photos":2}\n'); state.picked = 'picked';
   await expect(pickBackup()).rejects.toThrow();
+});
+it('clears every local backup copy without touching wardrobe photos', async () => {
+  await backupText();
+  state.files.set('file:///documents/kombiqo-yedekler/old.json', '{}');
+  clearBackupFiles();
+  expect([...state.files.keys()].filter(key => key.includes('yedek'))).toEqual([]);
+  expect(photoFiles()).toHaveLength(2);
 });

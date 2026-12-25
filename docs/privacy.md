@@ -1,4 +1,4 @@
-# Kombiqo 0.3 — veri davranışı
+# Kombiqo — veri davranışı
 
 Bu belge mevcut uygulamanın teknik veri davranışını açıklar; mağaza gizlilik formu hazırlanırken mevcut sürüm esas alınmalıdır.
 
@@ -10,7 +10,7 @@ Bu belge mevcut uygulamanın teknik veri davranışını açıklar; mağaza gizl
 - Uygulamanın silinmesi veya tarayıcı verilerinin temizlenmesi verileri kaybettirebilir. İşletim sisteminin yedekleme davranışı cihaz ayarlarına bağlıdır.
 - TestFlight/Apple'ın kendi tanılama ve dağıtım süreçleri uygulamanın yerel kayıt mekanizmasından ayrıdır.
 
-Herkese açık mağaza yayını öncesinde geliştirici iletişim bilgisi ve yayımlanmış gizlilik politikası adresi eklenmelidir.
+Kullanıcıya dönük metin `docs/gizlilik.html`, destek sayfası `docs/destek.html` dosyasındadır. Uygulama bu sayfalara `src/links.ts` üzerinden bağlanır; mağazaya göndermeden önce GitHub Pages açılmalı (main dalı, /docs), taslak bölüm tamamlanmalı ve destek sayfasına iletişim e-postası eklenmelidir.
 
 ## İsteğe bağlı akıllı ekleme
 
