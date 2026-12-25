@@ -95,7 +95,8 @@ public class KombiqoCutoutModule: Module {
 
     // Small JPEG of the cleaned garment on a flat backdrop. Nothing of the room leaves the phone.
     AsyncFunction("prepareForPress") { (cutout: String) -> [String: String] in
-      let garment = try pixels(of: loadImage(cutout, longestSide: 1024))
+      var garment = try pixels(of: loadImage(cutout, longestSide: 1024))
+      garment.solidify()
       let name = garment.safestBackdrop()
       guard let rgb = GarmentPixels.backdrops.first(where: { $0.name == name })?.rgb,
             let image = cgImage(from: garment) else { throw CutoutError("Fotoğraf hazırlanamadı.") }
@@ -118,7 +119,8 @@ public class KombiqoCutoutModule: Module {
 
     // Cuts the pressed picture out of its backdrop and returns it to the garment's own colour.
     AsyncFunction("finishPress") { (pressed: String, cutout: String) -> String in
-      let photo = try pixels(of: loadImage(cutout, longestSide: 768))
+      var photo = try pixels(of: loadImage(cutout, longestSide: 768))
+      photo.solidify()
       var result = try pixels(of: loadImage(pressed, longestSide: 1024))
       guard result.removeBackdrop(), result.lockColour(to: photo) < GarmentPixels.maximumDrift,
             let trimmed = result.trimmed(), let image = cgImage(from: trimmed),

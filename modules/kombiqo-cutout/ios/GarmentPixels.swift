@@ -60,6 +60,11 @@ struct GarmentPixels {
     return Self.backdrops[near.firstIndex(of: near.min()!)!].name
   }
 
+  /// Half-transparent fabric would let the studio backdrop shine through and change its colour.
+  mutating func solidify() {
+    for i in stride(from: 3, to: rgba.count, by: 4) { rgba[i] = UInt8(max(0, min(255, (Int(rgba[i]) - 40) * 3))) }
+  }
+
   /// Removes the flat studio backdrop. Returns false when no clean, single garment remains.
   mutating func removeBackdrop() -> Bool {
     // The model does not hit the requested colour exactly, so measure it along the border.
