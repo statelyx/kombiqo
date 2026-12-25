@@ -3,16 +3,18 @@ import React, { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { AppData, Garment, CATEGORIES, Category, COLORS, OCCASIONS, Occasion, recommend, tastes } from './domain';
+import { AppData, Garment, Outfit, CATEGORIES, Category, COLORS, OCCASIONS, Occasion, recommend, tastes } from './domain';
 import { forgotten, packOutfits } from './wardrobe-tools';
 import { SelectList } from './profile';
 import { GarmentArt } from './garment-art';
 import { Action, f } from './feature-ui';
 import { C } from './theme';
+import { CapsulePage } from './capsule-page';
 import { StatsView } from './stats-view';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 const TOOLS = [
+  { id: 'capsules', title: 'Mevsim kapsülleri', body: 'Dört mevsim için hazır kombinler' },
   { id: 'inspiration', title: 'İlhamdan dolabına', body: 'Beğendiğin görünümü kendi parçalarınla kur' },
   { id: 'stats', title: 'Gardırop istatistikleri', body: 'En çok giydiklerin, renkler ve kategoriler' },
   { id: 'forgotten', title: 'Dolabını yeniden keşfet', body: 'Uzun süredir giymediklerin ve çamaşırdakiler' },
@@ -21,7 +23,7 @@ const TOOLS = [
 ] as const;
 type Tool = typeof TOOLS[number]['id'];
 
-export function WardrobeHub({ data, onChange, onSelect }: { data: AppData; onChange: React.Dispatch<React.SetStateAction<AppData>>; onSelect: (item: Garment) => void }) {
+export function WardrobeHub({ data, onChange, onSelect, onOpen }: { data: AppData; onOpen: (outfit: Outfit) => void; onChange: React.Dispatch<React.SetStateAction<AppData>>; onSelect: (item: Garment) => void }) {
   const [open, setOpen] = useState<Tool>();
   const [days, setDays] = useState('3'), [tripName, setTripName] = useState('Kısa seyahat'), [occasion, setOccasion] = useState<Occasion>('Günlük');
   const [shopping, setShopping] = useState(false), [photo, setPhoto] = useState<string>(), [category, setCategory] = useState<Category>('Üstler'), [color, setColor] = useState('Ekru'), [notice, setNotice] = useState('');
@@ -38,6 +40,7 @@ export function WardrobeHub({ data, onChange, onSelect }: { data: AppData; onCha
   }
   // Each tool renders under its own row, so the page stays short until one is needed.
   const panels: Record<Tool, React.ReactNode> = {
+    capsules: <CapsulePage data={data} onChange={onChange} onOpen={onOpen} />,
     inspiration: <Inspiration data={data} onSelect={onSelect} />,
     stats: <StatsView items={data.items} onSelect={onSelect} />,
     forgotten: <View style={f.panel}><Text style={f.title}>Dolabını yeniden keşfet</Text><Text style={f.muted}>Önce hiç giyildi olarak işaretlenmeyen, sonra en uzun süredir seçilmeyen parçalar.</Text>

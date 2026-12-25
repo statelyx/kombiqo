@@ -2,7 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CITIES } from './day-planner';
-import { AppData, Fit, Garment, OCCASIONS, Occasion, Profile, STYLES, Style, styleAffinity } from './domain';
+import { AppData, Fit, Garment, OCCASIONS, Occasion, Outfit, Profile, STYLES, Style, styleAffinity } from './domain';
 import { BRANDS, SelectList } from './profile';
 import { StylePicker } from './style-picker';
 import { C, T, Theme, themed } from './theme';
@@ -12,10 +12,10 @@ import { GOALS, currentWeight, guided, targets, tr } from './wellness';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const NO_CITY = 'Havayı kullanma';
-type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onAgain: () => void; onWellness: () => void; onSettings: () => void; onSaved: () => void; onSelect: (item: Garment) => void; onResetLearned: () => void };
+type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onAgain: () => void; onWellness: () => void; onSettings: () => void; onSaved: () => void; onSelect: (item: Garment) => void; onOpen: (outfit: Outfit) => void; onResetLearned: () => void };
 
 // Who the person is, how the app should look, what suggestions listen to, then tools and settings.
-export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onWellness, onSettings, onSaved, onSelect, onResetLearned }: Props) {
+export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onWellness, onSettings, onSaved, onSelect, onOpen, onResetLearned }: Props) {
   const { profile, preferences, wellness } = data, name = profile?.name, worn = data.items.reduce((sum, item) => sum + (item.wearCount ?? 0), 0);
   const learned = Object.entries(styleAffinity(data.feedback)).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([style]) => style).join(', ');
   const change = (values: Partial<Profile>) => onChange(previous => ({ ...previous, profile: { name: '', gender: 'Belirtmek istemiyorum', brands: [], ...previous.profile, ...values } }));
@@ -50,7 +50,7 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onWellness
       {!!data.feedback?.length && <Text style={[s.muted, { marginTop: 12 }]}>{data.feedback.length} kombin değerlendirdin.{learned ? ` En çok beğendiğin: ${learned}.` : ''}</Text>}
     </Section>
 
-    <WardrobeHub data={data} onChange={onChange} onSelect={onSelect} />
+    <WardrobeHub data={data} onChange={onChange} onSelect={onSelect} onOpen={onOpen} />
 
     <Section title="Bilgilerim ve ayarlar"><View style={s.list}>
       <Row icon="person-outline" label="Kişisel bilgilerim" onPress={onEdit} />
