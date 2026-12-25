@@ -25,7 +25,7 @@ export function OutfitComposition({ parts, onSelect }: { parts: Garment[]; onSel
         const left = shoe ? width * .55 : bottom ? width * .53 : width * .06;
         const top = shoe ? height - size * 1.2 - 10 : bottom ? unit * .26 : unit * .12;
         return <Animated.View key={item.id} style={{ position: 'absolute', left: long && shoe ? width * .59 : left, top, shadowColor: C.shadow, shadowOpacity: .12, shadowRadius: 9, shadowOffset: { width: 3, height: 7 }, transform: [{ translateX: motion ? motion.interpolate({ inputRange: [-300, 0, 300], outputRange: [-(i + 1) * 3, 0, (i + 1) * 3], extrapolate: 'clamp' }) : 0 }, { rotate: shoe ? '-10deg' : bottom ? '5deg' : '-5deg' }] }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}, kombin parçasını incele`} accessibilityState={{ selected: selected === item.id }} onPress={() => { setSelected(selected === item.id ? undefined : item.id); setSecond(false); onSelect?.(item); }} style={{ padding: 3, borderRadius: T.r(12), borderWidth: 1, borderColor: selected === item.id ? C.green : 'transparent' }}><GarmentArt item={item} size={size} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}, kombin parçasını incele`} accessibilityState={{ selected: selected === item.id }} onPress={() => { setSelected(selected === item.id ? undefined : item.id); setSecond(false); onSelect?.(item); }} style={{ padding: 3, borderRadius: T.r(12), borderWidth: 1, borderColor: selected === item.id ? C.shadow : 'transparent' }}><GarmentArt item={item} size={size} /></Pressable>
         </Animated.View>;
       })}
     </View>
