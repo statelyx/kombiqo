@@ -1,4 +1,4 @@
-// Public pages served from docs/. They must be live before a store build is submitted.
-const SITE = 'https://statelyx.github.io/kombiqo';
+// Public pages served by the free Cloudflare Worker that scripts/build-site.mjs generates from docs/.
+const SITE = 'https://kombiqo.statelyx.workers.dev';
 export const PRIVACY_URL = `${SITE}/gizlilik.html`;
 export const SUPPORT_URL = `${SITE}/destek.html`;

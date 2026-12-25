@@ -6,6 +6,8 @@
 - Apple uygulama ID: `6812286879`
 - Codemagic uygulama ID: `6aa90dcbfad5fddd5263af51`
 - Sertifika referansı: `kombiqo-distribution`
+- Bileşen Bundle ID: `com.kombiqo.app.widget`, uygulama grubu: `group.com.kombiqo.app`
+- Profil referansları: `kombiqo-app-store-groups`, `kombiqo-widget-app-store`
 - Profil referansı: `kombiqo-app-store-profile` (Apple adı: Kombiqo App Store)
 - İş akışı: `ios-testflight`, dal: `main`
 - Doğrulanan sürüm: `0.2.0 (4)`, Xcode 26.6
