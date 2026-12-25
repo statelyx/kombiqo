@@ -9,6 +9,8 @@ import * as Clipboard from 'expo-clipboard';
 import { ProfileEditor, Welcome, SelectList, BRANDS } from './profile';
 import { Chip } from './feature-ui';
 import { Settings } from './settings';
+import { dailyOffset } from './daily';
+import { syncWidget } from './widget';
 import { onReminderOpened, requestReminderPermission, syncReminder } from './reminders';
 import { OutfitComposition } from './outfit-composition';
 import { SwipeCard } from './swipe-card';
@@ -66,7 +68,7 @@ function Main() {
   const [workshopPlan, setWorkshopPlan] = useState<DayPlan>();
   const [workshop, setWorkshop] = useState<Outfit | null>(null);
   const [pinned, setPinned] = useState<string>();
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useState(() => dailyOffset(new Date()));
   const scroll = useRef<ScrollView>(null);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; loadData().then(value => { if (!mounted.current) return; setData(value); if (value.profile?.occasions?.[0]) setOccasion(value.profile.occasions[0]); setReady(true); const message = takeLoadNotice(); if (message) setLoadWarning(message); }).catch(() => { if (mounted.current) setLoadError(true); }); return () => { mounted.current = false; }; }, []);
@@ -76,6 +78,8 @@ function Main() {
     return () => { active = false; };
   }, [data, ready, saveAttempt]);
   useEffect(() => { if (ready) syncReminder(data.reminderHour).catch(() => setNotice('Hatırlatma ayarlanamadı. Ayarlar’dan yeniden dene.')); }, [ready, data.reminderHour]);
+  // The widget is a convenience: a failed refresh must not interrupt the app.
+  useEffect(() => { if (!ready) return; const timer = setTimeout(() => { syncWidget(data).catch(() => {}); }, 800); return () => clearTimeout(timer); }, [ready, data]);
   useEffect(() => ready ? onReminderOpened(() => changeTab('day')) : undefined, [ready]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
@@ -95,11 +99,11 @@ function Main() {
   const demo = data.items.some(item => item.demo);
   const openEditor = useCallback((item: Garment) => setEditor(item), []);
   function openSettings() { if (tab !== 'settings') setSettingsFrom(tab); changeTab('settings'); }
-  function changeTab(next: Tab) { setTab(next); setOffset(0); setUndo(null); }
+  function changeTab(next: Tab) { setTab(next); setOffset(dailyOffset(new Date())); setUndo(null); }
   function vote(outfit: Outfit, liked: boolean) {
     setUndo({ saved: data.saved, rejected: data.rejected, feedback: data.feedback });
     setData(previous => rateOutfit(previous, outfit, liked));
-    setOffset(0);
+    setOffset(dailyOffset(new Date()));
   }
   function saveOutfit(outfit: Outfit) {
     const exists = data.saved.some(entry => entry.id === outfit.id);
@@ -140,7 +144,7 @@ function Main() {
     setConfirm({ title: 'Yedekten geri yüklensin mi?', label: 'Geri yükle', body: `${found.items.length} parça ve ${found.saved.length} kayıtlı kombin yüklenecek. Şu anki gardırobun bu yedekle değiştirilecek.`, action: () => {
       setWorking('Gardırobun geri yükleniyor…');
       restore().then(({ data: restored, missing }) => {
-        setData(restored); setUndo(null); setOffset(0); setPinned(undefined);
+        setData(restored); setUndo(null); setOffset(dailyOffset(new Date())); setPinned(undefined);
         setNotice(missing ? `Yedekten geri yüklendi. ${missing} fotoğraf yedekte bulunamadı.` : 'Yedekten geri yüklendi.');
       }).catch(error => setNotice(error instanceof Error ? error.message : 'Yedek geri yüklenemedi. Gardırobun değiştirilmedi.')).finally(() => setWorking(''));
     } });
@@ -177,13 +181,13 @@ function Main() {
         </>}
       </>}
       {tab === 'ideas' && <>
-        <SelectList label="Bu parçayla kombin yap" options={['Serbest', ...data.items.filter(item => !item.laundry).map(item => `${item.name} · ${item.id}`)]} values={[pinned ? `${data.items.find(item => item.id === pinned)?.name} · ${pinned}` : 'Serbest']} onChange={v => { setPinned(v[0] === 'Serbest' ? undefined : v[0].split(' · ').pop()); setOffset(0); }} />
+        <SelectList label="Bu parçayla kombin yap" options={['Serbest', ...data.items.filter(item => !item.laundry).map(item => `${item.name} · ${item.id}`)]} values={[pinned ? `${data.items.find(item => item.id === pinned)?.name} · ${pinned}` : 'Serbest']} onChange={v => { setPinned(v[0] === 'Serbest' ? undefined : v[0].split(' · ').pop()); setOffset(dailyOffset(new Date())); }} />
         <Text style={[s.eyebrow, { marginTop: 28 }]}>BİRAZ İLHAM, TAMAMEN SEN.</Text><Text style={s.title}>Bugünün olasılıkları.</Text><Text style={s.body}>Sağa kaydır, kaydet. Sola kaydır, geç. Beğenilerin sonraki eşleşmeleri şekillendirsin.</Text>
-        <View style={[s.wrap, { marginTop: 24 }]}>{OCCASIONS.map(value => <Chip key={value} label={value} selected={occasion === value} onPress={() => { setOccasion(value); setOffset(0); }} />)}</View>
+        <View style={[s.wrap, { marginTop: 24 }]}>{OCCASIONS.map(value => <Chip key={value} label={value} selected={occasion === value} onPress={() => { setOccasion(value); setOffset(dailyOffset(new Date())); }} />)}</View>
         <View style={s.sectionRow}><Text style={s.meta}>{ideas.length} eşleşme · {data.preferences.styles.join(' / ')}</Text><Pressable accessibilityRole="button" accessibilityLabel="Farklı kombinler göster" onPress={() => setOffset(value => value + 1)}><Icon name="shuffle-outline" color={C.coral} /></Pressable></View>
         {!visibleIdeas.length && <Empty title={data.rejected.length ? 'Yeni bir başlangıç yapalım' : data.saved.length ? 'Bu tur tamamlandı' : 'Birkaç parça daha lazım'} body={`${occasion} için işaretlenmiş bir üst, bir alt (veya elbise) ve ayakkabı ekle. Kıyafetlerin kullanım alanlarını da düzenleyebilirsin.`} action={data.rejected.length ? 'Gizlenen önerileri geri getir' : 'Gardırobuma git'} onPress={() => data.rejected.length ? setData(previous => ({ ...previous, rejected: [] })) : changeTab('wardrobe')} icon="sparkles-outline" />}
         {visibleIdeas[0] && <SwipeCard key={visibleIdeas[0].id} onRate={liked => vote(visibleIdeas[0], liked)}><OutfitCard outfit={visibleIdeas[0]} items={data.items} index={0} saved={false} onOpen={() => setWorkshop(visibleIdeas[0])} onSave={() => vote(visibleIdeas[0], true)} /></SwipeCard>}
-        {undo && <Button secondary label="Son kaydırmayı geri al" icon="arrow-undo-outline" onPress={() => { setData(previous => ({ ...previous, ...undo })); setUndo(null); setOffset(0); }} />}
+        {undo && <Button secondary label="Son kaydırmayı geri al" icon="arrow-undo-outline" onPress={() => { setData(previous => ({ ...previous, ...undo })); setUndo(null); setOffset(dailyOffset(new Date())); }} />}
         {data.feedback?.length && data.feedback[data.feedback.length - 1].liked === false ? <SelectList label="Son öneriyi neden geçtin? · isteğe bağlı" options={['Tarz', 'Renk', 'Kesim', 'Fazla açık', 'Fazla kapalı', 'Fazla resmi']} values={data.feedback[data.feedback.length - 1].reason ? [data.feedback[data.feedback.length - 1].reason!] : []} onChange={values => setData(previous => ({ ...previous, feedback: previous.feedback?.map((vote, index, all) => index === all.length - 1 ? { ...vote, reason: values[0] } : vote) }))} /> : null}
         <Text style={[s.fine, { marginTop: 22 }]}>Kombinler renk, kesim ve tercihlerine göre cihazında hazırlanır.</Text>
       </>}
