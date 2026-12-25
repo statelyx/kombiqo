@@ -1,17 +1,32 @@
 import { expect, it } from 'vitest';
-import { dailyOffset, dailyOutfits } from '../src/daily';
+import { dailyOutfits } from '../src/daily';
 import { DEMO_ITEMS, emptyData } from '../src/domain';
-const from = new Date(2026, 11, 25, 15, 30);
+import type { Forecast } from '../src/day-planner';
+const now = new Date('2099-12-25T09:30:00+03:00');
+const data = { ...emptyData(), items: DEMO_ITEMS.map(item => ({ ...item, occasions: ['Günlük' as const] })) };
+const forecast = (temperature: number, rain: boolean, hours = 48): Forecast => ({ fetchedAt: now.toISOString(), expiresAt: '2099-12-25T12:00:00Z', hours: Array.from({ length: hours }, (_, i) => ({ time: new Date(Date.parse('2099-12-25T09:00:00+03:00') + i * 3600000).toISOString(), temperature: temperature + (i % 3), wind: 2, rain })) });
+
 it('plans one outfit per day, changing at midnight', () => {
-  const days = dailyOutfits({ ...emptyData(), items: DEMO_ITEMS }, from);
+  const days = dailyOutfits(data, now);
   expect(days).toHaveLength(7);
-  expect(days[0].date).toBe(from);
-  expect(days[1].date).toEqual(new Date(2026, 11, 26));
+  expect(days[0].date).toBe(now);
+  expect(days[1].date).toEqual(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
   expect(new Set(days.map(day => day.outfit.id)).size).toBe(7);
-  expect(days.every(day => day.items.length === day.outfit.itemIds.length)).toBe(true);
+  expect(days.every(day => !day.weather)).toBe(true);
 });
-it('keeps the same outfit all day and moves on the next day', () => {
-  expect(dailyOffset(new Date(2026, 11, 25, 0, 1))).toBe(dailyOffset(new Date(2026, 11, 25, 23, 59)));
-  expect(dailyOffset(new Date(2026, 11, 26))).toBe((dailyOffset(from) + 1) % 7);
+it('adds a layer on a cold day and says what the weather is', () => {
+  const [today] = dailyOutfits({ ...data, weatherCity: 'Ankara' }, now, forecast(4, true), 1);
+  expect(today.items.some(item => item.category === 'Dış giyim')).toBe(true);
+  expect(today.weather).toEqual({ label: 'Ankara 4° / 6°, yağışlı', temperature: '4° / 6°', rain: true });
 });
-it('returns nothing without a complete outfit', () => { expect(dailyOutfits({ ...emptyData(), items: DEMO_ITEMS.slice(0, 3) }, from)).toEqual([]); });
+it('uses weather only for the days the forecast covers', () => {
+  const days = dailyOutfits({ ...data, weatherCity: 'Ankara' }, now, forecast(25, false));
+  expect(days.map(day => !!day.weather)).toEqual([true, true, false, false, false, false, false]);
+});
+it('ignores the forecast until a city is chosen, and does not repeat a passed outfit', () => {
+  expect(dailyOutfits(data, now, forecast(4, true), 1)[0].weather).toBeUndefined();
+  const cold = { ...data, weatherCity: 'Ankara' };
+  const first = dailyOutfits(cold, now, forecast(4, true), 1)[0].outfit.id;
+  expect(dailyOutfits({ ...cold, rejected: [first] }, now, forecast(4, true), 1)[0].outfit.id).not.toBe(first);
+});
+it('returns nothing without a complete outfit', () => { expect(dailyOutfits({ ...data, items: DEMO_ITEMS.slice(0, 3) }, now)).toEqual([]); });
