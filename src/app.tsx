@@ -11,7 +11,7 @@ import * as Clipboard from 'expo-clipboard';
 import { ProfileEditor, Welcome, SelectList, BRANDS } from './profile';
 import { Chip } from './feature-ui';
 import { Settings } from './settings';
-import { dailyOccasion, dailyOutfits } from './daily';
+import { dailyLooks, dailyOccasion, dailyOutfits } from './daily';
 import { fetchWeather } from './weather-client';
 import { syncWidget } from './widget';
 import { onReminderOpened, requestReminderPermission, syncReminder } from './reminders';
@@ -100,6 +100,7 @@ function Main() {
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [tab]);
   const today = useMemo(() => dailyOutfits(data, new Date(), forecast, 1)[0], [data, forecast]);
+  const look = useMemo(() => dailyLooks(data, new Date(), forecast, 1)[0].look, [data, forecast]);
   const matches = useMemo(() => recommend(data.items, data.preferences, occasion, data.saved, [...data.rejected, ...data.saved.map(entry => entry.id)], data.feedback, data.profile?.brands, { pinned, profile: data.profile }), [data, occasion, pinned]);
   // The outfit shown by the widget comes first, so tapping the widget leads to it.
   const ideas = useMemo(() => today && !pinned && occasion === dailyOccasion(data) ? [today.outfit, ...matches.filter(entry => entry.id !== today.outfit.id)] : matches, [today, matches, pinned, occasion, data]);
@@ -190,7 +191,7 @@ function Main() {
         <View style={s.headingRow}><View style={{ flex: 1 }}><Text style={s.eyebrow}>AZ PARÇA. DAHA ÇOK OLASILIK.</Text><Text style={s.title}>Senin gardırobun.</Text><Text style={s.body}>{data.items.length ? `${data.items.length} parça, keşfedilecek yeni eşleşmeler.` : 'İyi kombinler, elindekilerle başlar.'}</Text></View><Pressable onPress={() => setEditor('new')} accessibilityRole="button" accessibilityLabel="Yeni kıyafet ekle" style={s.addButton}><Icon name="add" color={C.white} size={26} /></Pressable></View>
         {!data.onboarded && <View style={s.welcome}><View style={s.row}><Icon name="sunny-outline" color={C.coral} /><Text style={s.cardLabel}>TANIŞALIM MI?</Text></View><Text style={s.welcomeTitle}>{'Yeni kıyafet değil,\nyeni bir bakış.'}</Text><Text style={s.body}>Dolabındaki parçaları bir araya getir. Tarzını keşfet, sana uyan kombinleri sakla.</Text><View style={s.welcomeArt}>{[DEMO_ITEMS[0], DEMO_ITEMS[3], DEMO_ITEMS[6]].map(item => <GarmentArt key={item.id} item={item} size={92} />)}</View><Button label="İlk kıyafetimi ekle" icon="add" onPress={() => setEditor('new')} /><Button secondary label="Örnek gardıropla keşfet" onPress={() => setData(previous => ({ ...previous, items: [...DEMO_ITEMS], onboarded: true }))} /><Text style={s.fine}>Fotoğrafların ve tercihlerin bu cihazda saklanır.</Text></View>}
         {data.onboarded && <>
-          <Pressable accessibilityRole="button" onPress={() => changeTab('ideas')} style={s.inspiration}><View style={{ flex: 1 }}><Text style={[s.eyebrow, { color: C.coral }]}>BUGÜN NE GİYSEM?</Text><Text style={s.inspirationTitle}>{today?.weather ? today.weather.label : 'Dolabında yeni bir fikir var.'}</Text><Text style={s.meta}>{today ? today.items.map(item => item.name).join(' + ') : 'Kendi parçalarınla kombinlerini keşfet'}</Text></View><View style={s.roundArrow}><Icon name="arrow-forward" color={C.coral} /></View></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => changeTab('ideas')} style={s.inspiration}><View style={{ flex: 1 }}><Text style={[s.eyebrow, { color: C.coral }]}>BUGÜN NE GİYSEM?</Text><Text style={s.inspirationTitle}>{today?.weather ? today.weather.label : 'Dolabında yeni bir fikir var.'}</Text><Text style={s.meta}>{look.length ? look.map(row => row.text).join(' + ') : 'Kendi parçalarınla kombinlerini keşfet'}</Text></View><View style={s.roundArrow}><Icon name="arrow-forward" color={C.coral} /></View></Pressable>
           {data.weatherCity === undefined && <View style={{ marginTop: -11, marginBottom: 23 }}><Button secondary label="Havaya göre önermek için şehrini seç" icon="partly-sunny-outline" onPress={openSettings} /></View>}
           <View style={s.search}><Icon name="search-outline" size={18} color={C.muted} /><TextInput value={query} onChangeText={setQuery} placeholder="Gardırobunda ara" placeholderTextColor={C.muted} style={s.searchInput} accessibilityLabel="Gardırobunda ara" />{query.length > 0 && <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Aramayı temizle"><Icon name="close-circle" size={18} color={C.muted} /></Pressable>}</View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>{(['Tümü', ...CATEGORIES] as const).map(category => <Chip key={category} label={category} selected={filter === category} onPress={() => setFilter(category)} />)}</ScrollView>

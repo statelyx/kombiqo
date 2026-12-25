@@ -17,7 +17,7 @@ it('plans one outfit per day, changing at midnight', () => {
 it('adds a layer on a cold day and says what the weather is', () => {
   const [today] = dailyOutfits({ ...data, weatherCity: 'Ankara' }, now, forecast(4, true), 1);
   expect(today.items.some(item => item.category === 'Dış giyim')).toBe(true);
-  expect(today.weather).toEqual({ label: 'Ankara 4° / 6°, yağışlı', temperature: '4° / 6°', rain: true });
+  expect(today.weather).toEqual({ label: 'Ankara 4° / 6°, yağışlı', temperature: '4° / 6°', rain: true, low: 4, wind: 2 });
 });
 it('uses weather only for the days the forecast covers', () => {
   const days = dailyOutfits({ ...data, weatherCity: 'Ankara' }, now, forecast(25, false));
