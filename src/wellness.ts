@@ -1,3 +1,6 @@
+import { itemOf } from './dishes';
+import { Range, Routine, Session, burned, isRoutine, sumRanges, weekSessions } from './moves';
+import { Eaten, Table, ingredients, isDrink, isTable, liked, ownMeals } from './table';
 import { AVOIDS, AvoidId, avoidedIn } from './avoid';
 import { Contains, FOODS, MEALS, Meal, SLOTS, Slot } from './foods';
 
@@ -17,7 +20,7 @@ export type Entry = Nutrition & { id: string; name: string; meal?: string; sprea
 export type DayLog = { entries: Entry[]; water: number; habits: string[]; meals?: Partial<Record<Slot, string>> };
 export type Wellness = {
   height: number; age: number; sex: typeof SEXES[number]; activity: number; goal: Goal; target?: number; pace: number;
-  diet: typeof DIETS[number]; avoid: AvoidId[]; care: boolean; startWeight: number; weights: { date: string; kg: number }[]; days: Record<string, DayLog>;
+  diet: typeof DIETS[number]; avoid: AvoidId[]; care: boolean; startWeight: number; table?: Table; routine?: Routine; weights: { date: string; kg: number }[]; days: Record<string, DayLog>;
 };
 
 export const WATER_GLASSES = 8;
@@ -75,52 +78,97 @@ export function targets(w: Wellness): Targets {
     resting: Math.round(resting), daily: Math.round(daily), weekly: losing || gaining ? (kcal - daily) * 7 / KCAL_PER_KG : 0, limited: losing && daily + wanted < lowest - 5 };
 }
 
-export type Milestone = { kg: number; done: boolean; weeks?: number };
+// --- How long it may take ---------------------------------------------------
+
+// A straight 7,700 kcal per kg is the fast end. The slow end is our own margin for a body that adapts and for
+// days that go differently: three quarters of the menu's effect and half of the workouts'. On average 28% of
+// added activity is offset elsewhere in the day (Careau et al. 2021, 1,754 adults).
+const SLOW_MENU = .75, SLOW_MOVES = .5;
+/** Workouts are already inside the daily need of someone who said they do sports every week. */
+export const movesCounted = (w: Wellness) => w.activity >= 2;
+export const sessions = (w: Wellness): (Session | undefined)[] => w.routine ? weekSessions(w.goal, w.routine) : [];
+export const weekBurn = (w: Wellness): Range => sumRanges(sessions(w).flatMap(session => session ? [burned(session, currentWeight(w))] : []));
+/** Weeks to a weight, fastest first. Undefined when there is no change to expect. */
+export function weeksTo(w: Wellness, kg: number, withMoves: boolean): Range | undefined {
+  const { weekly } = targets(w), distance = Math.abs(kg - currentWeight(w));
+  if (!weekly) return undefined;
+  // Workouts speed up losing only. When gaining, they are what turns the surplus into muscle.
+  const [low, high] = withMoves && w.goal === 'ince' && !movesCounted(w) ? weekBurn(w) : [0, 0];
+  const fast = Math.abs(weekly) + high / KCAL_PER_KG, slow = Math.abs(weekly) * SLOW_MENU + low * SLOW_MOVES / KCAL_PER_KG;
+  const weeks: Range = [Math.max(1, Math.ceil(distance / fast)), Math.max(1, Math.ceil(distance / slow))];
+  return weeks[1] > weeks[0] ? weeks : [weeks[0], weeks[0] + 1];
+}
+/** What the person says they eat on a normal day. */
+export function usualDay(w: Wellness): (Nutrition & { spread: number; slots: number }) | undefined {
+  const lists = Object.values(w.table?.usual ?? {}).filter((list): list is Eaten[] => !!list?.length), parts = lists.flat().map(({ id, grams }) => ({ food: id, grams }));
+  return parts.length ? { ...nutrition(parts), spread: spreadOf(parts), slots: lists.length } : undefined;
+}
+
+export type Milestone = { kg: number; done: boolean; weeks?: Range };
 export function milestones(w: Wellness): Milestone[] {
   if (w.target === undefined || (w.goal !== 'ince' && w.goal !== 'kas')) return [];
-  const kg = currentWeight(w), { weekly } = targets(w), down = w.goal === 'ince';
+  const kg = currentWeight(w), down = w.goal === 'ince';
   const count = Math.max(1, Math.min(4, Math.round(Math.abs(w.target - w.startWeight))));
   return Array.from({ length: count }, (_, index) => {
     const goal = w.startWeight + (w.target! - w.startWeight) * (index + 1) / count;
     const done = down ? kg <= goal + .05 : kg >= goal - .05;
-    return { kg: goal, done, weeks: done || !weekly ? undefined : Math.max(1, Math.ceil((goal - kg) / weekly)) };
+    return { kg: goal, done, weeks: done ? undefined : weeksTo(w, goal, !!w.routine) };
   });
 }
 
 // --- Meals ------------------------------------------------------------------
 
 export type Part = { food: string; grams: number };
-export const nutrition = (parts: Part[]): Nutrition => parts.reduce((sum, { food, grams }) => {
+export const nutrition = (parts: Part[]): Nutrition => parts.flatMap(({ food, grams }) => ingredients(food, grams)).reduce((sum, { food, grams }) => {
   const [kcal, protein, carbs, fat] = FOODS[food].per100.map(value => value * grams / 100);
   return { kcal: sum.kcal + kcal, protein: sum.protein + protein, carbs: sum.carbs + carbs, fat: sum.fat + fat };
 }, { kcal: 0, protein: 0, carbs: 0, fat: 0 });
 export const total = (list: Nutrition[]): Nutrition => list.reduce((sum, item) => ({ kcal: sum.kcal + item.kcal, protein: sum.protein + item.protein, carbs: sum.carbs + item.carbs, fat: sum.fat + item.fat }), { kcal: 0, protein: 0, carbs: 0, fat: 0 });
+// How far the parts that are recipes of ours may be off, in kcal.
+export const spreadOf = (parts: Part[]) => parts.reduce((sum, part) => sum + nutrition([part]).kcal * itemOf(part.food).spread, 0);
 export function amount({ food, grams }: Part): string {
+  if (!FOODS[food]) { const { piece, grams: portion } = itemOf(food); return piece ? `${tr(grams / piece)}\u00a0adet` : `${tr(grams / portion, 2)}\u00a0porsiyon`; }
   const { unit, portion } = FOODS[food];
   return unit ? `${grams / portion}\u00a0${unit}` : `${grams}\u00a0g`;
 }
 
 export function mealFits(meal: Meal, w: Pick<Wellness, 'diet' | 'avoid'>): boolean {
   const blocked = new Set<Contains>([...(w.diet === 'Her şeyi yerim' ? [] : ['et', 'balık'] as Contains[]), ...(w.diet === 'Vegan' ? ['süt', 'yumurta', 'bal'] as Contains[] : [])]);
-  return !avoidedIn(meal.parts.map(([food]) => food), w.avoid).length && meal.parts.every(([food]) => !FOODS[food].contains?.some(value => blocked.has(value)));
+  const foods = meal.parts.flatMap(([id, grams]) => ingredients(id, grams).map(part => part.food));
+  return !avoidedIn(foods, w.avoid).length && foods.every(food => !FOODS[food].contains?.some(value => blocked.has(value)));
 }
 const SHARE: Record<Slot, number> = { 'Kahvaltı': .25, 'Öğle': .32, 'Akşam': .3, 'Ara öğün': .13 };
-export type PlannedMeal = { meal: Meal; parts: Part[]; nutrition: Nutrition };
+export type PlannedMeal = { meal: Meal; parts: Part[]; nutrition: Nutrition & { spread?: number } };
+// A dish grows by quarter portions or by pieces, a food by its own step. Drinks stay as they are.
+const stepOf = (id: string) => { if (FOODS[id]) return FOODS[id].step ?? 5; const { piece, grams } = itemOf(id); return piece ?? grams / 4; };
 function portioned(meal: Meal, kcal: number): PlannedMeal {
-  const base = nutrition(meal.parts.map(([food, grams]) => ({ food, grams }))).kcal;
-  const scale = Math.max(.5, Math.min(2.5, kcal / base));
-  const parts = meal.parts.map(([food, grams]) => { const step = FOODS[food].step ?? 5; return { food, grams: Math.max(step, Math.round(grams * scale / step) * step) }; });
-  return { meal, parts, nutrition: nutrition(parts) };
+  const all = meal.parts.map(([food, grams]) => ({ food, grams })), fixed = nutrition(all.filter(part => isDrink(part.food) && meal.own)).kcal;
+  const scale = Math.max(.5, Math.min(meal.own ? 2 : 2.5, (kcal - fixed) / Math.max(1, nutrition(all).kcal - fixed)));
+  const parts = all.map(part => { if (meal.own && isDrink(part.food)) return part; const step = stepOf(part.food); return { food: part.food, grams: Math.max(step, Math.round(part.grams * scale / step) * step) }; });
+  const spread = spreadOf(parts);
+  return { meal, parts, nutrition: { ...nutrition(parts), ...(spread ? { spread } : {}) } };
 }
-const options = (w: Wellness, slot: Slot) => MEALS.filter(meal => meal.slot === slot && mealFits(meal, w));
+const own = (w: Wellness, slot: Slot) => ownMeals(slot, w.table, meal => mealFits(meal, w));
+// Recipes made of what the person has or likes come first.
+const recipes = (w: Wellness, slot: Slot) => { const all = MEALS.filter(meal => meal.slot === slot && mealFits(meal, w)), likes = w.table?.likes; return likes?.length ? all.sort((a, b) => liked(b, likes) - liked(a, likes)) : all; };
+const options = (w: Wellness, slot: Slot) => [...own(w, slot), ...recipes(w, slot)];
+/** Recipes to draw from: those fully on the person's list, or the four closest to it. */
+function pool(w: Wellness, slot: Slot): Meal[] {
+  const all = recipes(w, slot), likes = w.table?.likes;
+  if (!likes?.length) return all;
+  const full = all.filter(meal => liked(meal, likes) === 1);
+  return full.length >= 4 ? full : all.slice(0, 4);
+}
 
-// Each day looks at a different window of suitable meals and keeps the set closest to the targets.
+// Each day looks at a different window of suitable meals and keeps the set closest to the targets. Every other
+// time a slot prefers the person's own meal, so the week stays familiar without being the same every day.
 // Meals the person swapped in stay as chosen. A slot with nothing suitable is left out, see `emptySlots`.
 export function dayMenu(w: Wellness, date: string): PlannedMeal[] {
   const goal = targets(w), day = Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000), chosen = w.days[date]?.meals ?? {};
-  const choices = SLOTS.filter(slot => options(w, slot).length).map(slot => {
-    const all = options(w, slot), fixed = all.find(meal => meal.id === chosen[slot]);
-    const window = fixed ? [fixed] : all.length <= 3 ? all : [0, 1, 2].map(step => all[(day * 3 + step) % all.length]);
+  const choices = SLOTS.map((slot, index) => ({ slot, index, all: options(w, slot) })).filter(({ all }) => all.length).map(({ slot, index, all }) => {
+    const fixed = all.find(meal => meal.id === chosen[slot]), mine = own(w, slot), from = pool(w, slot), turn = (day + index) % 2 === 0;
+    const some = from.length <= 5 ? from : [0, 1, 2, 3, 4].map(step => from[(day * 3 + step) % from.length]);
+    const window = fixed ? [fixed] : mine.length && (turn || !some.length) ? mine : some;
     return window.map(meal => portioned(meal, goal.kcal * SHARE[slot]));
   });
   let best: PlannedMeal[] = [], bestMiss = Infinity;
@@ -186,8 +234,15 @@ export const WORKOUTS: Record<Goal, Workout[]> = {
   kas: [UPPER, LOWER, REST, UPPER, LOWER, WALK, REST],
   koru: [WALK, FULL, WALK, REST, FULL, LONG_WALK, REST],
 };
+export const rangeText = ([low, high]: Range, step = 10) => { const round = (value: number) => Math.round(value / step) * step, [a, b] = [round(low), round(high)]; return a === b ? String(a) : `${a}–${b}`; };
+/** The workout of a day: from the person's own hours when they gave them, otherwise the general week. */
+export function workoutOn(w: Wellness, date: string): Workout & { session?: Session } {
+  if (!w.routine) return WORKOUTS[w.goal][weekday(date)];
+  const session = sessions(w)[weekday(date)];
+  return session ? { title: session.title, detail: `${session.time} · fazladan yaklaşık ${rangeText(burned(session, currentWeight(w)))} kcal`, session } : REST;
+}
 export function habits(w: Wellness, date: string): Habit[] {
-  const workout = WORKOUTS[w.goal][weekday(date)];
+  const workout = workoutOn(w, date);
   return [
     guided(w) ? { id: 'hareket', title: workout.title, detail: workout.detail } : { id: 'hareket', title: 'Bugün hareket ettim', detail: 'Sana uygun hareketi doktorun veya antrenörünle belirle.' },
     { id: 'sebze', title: 'Her ana öğünde sebze', detail: 'Tabağının yarısını sebzeye ayırmayı dene.' },
@@ -205,6 +260,7 @@ const isAmount = (value: any) => Number.isFinite(value) && value >= 0;
 export const isWellness = (w: any): w is Wellness =>
   !!w && [w.height, w.age, w.startWeight, w.pace].every(value => Number.isFinite(value) && value > 0) && SEXES.includes(w.sex) &&
   !!ACTIVITIES[w.activity] && Object.keys(GOALS).includes(w.goal) && DIETS.includes(w.diet) && typeof w.care === 'boolean' &&
+  (w.table === undefined || isTable(w.table)) && (w.routine === undefined || isRoutine(w.routine)) &&
   (!guided(w) || !['ince', 'kas'].includes(w.goal) || Number.isFinite(w.target)) &&
   Array.isArray(w.avoid) && w.avoid.every((value: any) => AVOIDS.includes(value)) &&
   Array.isArray(w.weights) && w.weights.every((entry: any) => entry && isDate(entry.date) && Number.isFinite(entry.kg) && entry.kg > 0) &&

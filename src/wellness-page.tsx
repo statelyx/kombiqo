@@ -1,71 +1,69 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
-import { AVOID, AVOID_GROUPS, AvoidId, avoidedIn } from './avoid';
+import { AVOID, AvoidId, avoidedIn } from './avoid';
 import { prettyDate } from './day-date';
 import { turkeyDate } from './day-planner';
 import { toggleValue } from './domain';
-import { Action, Chip, f as base } from './feature-ui';
+import { Action, Chip } from './feature-ui';
 import { Item, itemOf } from './dishes';
 import { PageHead, Segments } from './page-ui';
-import { CATEGORIES, FoodIcon, MEAL_ICON, iconOf } from './food-catalog';
+import { MEAL_ICON, iconOf } from './food-catalog';
 import { FOODS } from './foods';
-import { estimate, fold, readMeal } from './meal-text';
-import { SafePage } from './safe-page';
-import { C, T, themed } from './theme';
-import { ACTIVITIES, DIETS, Entry, GOALS, Goal, PlannedMeal, SEXES, WATER_GLASSES, WORKOUTS, Wellness, amount, bmi, canSwap, currentWeight, dayLog, dayMenu, editDay, emptySlots, guided, habits, logWeight, milestones, parseNumber, swapMeal, targets, total, tr, validateWellness, weekFrom, weekProgress, weekday, isEaten, toggleMeal } from './wellness';
+import { estimate, readMeal } from './meal-text';
+import { Session, burned } from './moves';
+import { C, T } from './theme';
+import { ACTIVITIES, Entry, GOALS, PlannedMeal, WATER_GLASSES, WORKOUTS, Wellness, amount, bmi, canSwap, currentWeight, dayLog, dayMenu, editDay, emptySlots, guided, habits, isEaten, logWeight, milestones, movesCounted, parseNumber, rangeText, sessions, swapMeal, targets, toggleMeal, total, tr, usualDay, weekBurn, weekFrom, weekProgress, weekday, weeksTo, workoutOn } from './wellness';
+import { Setup, Step } from './wellness-setup';
+import { CATALOG, Check, Primary, Round, Sheet, Tile, entryId, f, kcalText, range, suggest } from './wellness-ui';
 
-const f = themed(() => ({ ...base, title: { ...base.title, ...T.title(25) }, panel: { ...base.panel, padding: 20, gap: 12 }, input: { ...base.input, backgroundColor: C.bg, fontSize: 16, minHeight: 52 }, muted: { ...base.muted, fontSize: 13, lineHeight: 20 } }));
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 export const VIEWS = ['Bugün', 'Menüm', 'Hedefim'] as const;
 export type WellnessView = typeof VIEWS[number];
 const SOURCES: [string, string][] = [
   ['Mifflin ve ark. 1990, dinlenme enerjisi formülü', 'https://pubmed.ncbi.nlm.nih.gov/2305711/'],
   ['Dünya Sağlık Örgütü, fiziksel aktivite önerileri', 'https://www.who.int/news-room/fact-sheets/detail/physical-activity'],
+  ['2024 Fiziksel Aktivite Özeti (Compendium), hareketlerin enerji karşılığı', 'https://pacompendium.com/'],
+  ['Careau ve ark. 2021, eklenen hareketin ne kadarı telafi ediliyor', 'https://pubmed.ncbi.nlm.nih.gov/34453886/'],
   ['ABD Tarım Bakanlığı, besin değerleri (FoodData Central)', 'https://fdc.nal.usda.gov/'],
 ];
 const shortDate = (date: string) => prettyDate(date).replace(/ \d{4}$/, '');
-const kcalText = (value: number) => Math.round(value).toLocaleString('tr-TR');
-
 type Confirm = { title: string; body: string; label: string; action: () => void };
 type Props = { view: WellnessView; onView: (view: WellnessView) => void; value?: Wellness; age?: number; onChange: (change: (previous?: Wellness) => Wellness | undefined) => void; onConfirm: (confirm: Confirm) => void; onNotice: (text: string) => void; sport?: React.ReactNode; onSportOutfit: () => void };
 
 export function WellnessPage({ view, onView, sport, value, age, onChange, onConfirm, onNotice, onSportOutfit }: Props) {
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<Step | 'hepsi'>();
   const today = turkeyDate();
   const update = (change: (w: Wellness) => Wellness) => onChange(previous => previous && change(previous));
-  const setup = editing && <Setup value={value} age={age} onClose={() => setEditing(false)} onSave={(next, kg) => { onChange(previous => { const w = { ...next, weights: previous?.weights ?? [], days: previous?.days ?? {} }; return previous && currentWeight(previous) === kg ? w : logWeight(w, today, kg); }); setEditing(false); }} />;
+  const setup = editing && <Setup value={value} age={age} only={editing === 'hepsi' ? undefined : editing} onClose={() => setEditing(undefined)} onSave={(next, kg) => { onChange(previous => { const w = { ...next, weights: previous?.weights ?? [], days: previous?.days ?? {} }; return previous && currentWeight(previous) === kg ? w : logWeight(w, today, kg); }); setEditing(undefined); }} />;
   if (!value) return <>
     <Heading title="Dengeni bul" body="Üstündeki kadar, kendini nasıl hissettiğin de önemli." />
     <View style={[f.panel, { backgroundColor: C.warmPanel, borderRadius: T.r(25), marginTop: 22 }]}>
       <Text style={[f.title, T.title(30)]}>{'Boyun, kilon, hedefin.\nGerisini birlikte planlayalım.'}</Text>
-      {([['flame-outline', 'Günlük kalori ihtiyacın'], ['restaurant-outline', 'Sana göre porsiyonlanmış haftalık menü'], ['flag-outline', 'İstediğin fiziğe adım adım bir yol']] as const).map(([icon, label]) => <View key={label} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Ionicons name={icon} size={20} color={C.coral} /><Text style={[f.text, { flex: 1 }]}>{label}</Text></View>)}
-      <Primary label="Planımı oluştur" onPress={() => setEditing(true)} />
+      {([['flame-outline', 'Günlük kalori ihtiyacın'], ['restaurant-outline', 'Alıştığın öğünlerden kurulan haftalık menü'], ['time-outline', 'Boş saatlerine sığan kısa antrenmanlar'], ['flag-outline', 'Hedefine yaklaşık ne kadar sürede ulaşacağın']] as const).map(([icon, label]) => <View key={label} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Ionicons name={icon} size={20} color={C.coral} /><Text style={[f.text, { flex: 1 }]}>{label}</Text></View>)}
+      <Primary label="Planımı oluştur" onPress={() => setEditing('hepsi')} />
       <Text style={f.muted}>Bilgilerin bu cihazda kalır, hiçbir yere gönderilmez.</Text>
     </View>{setup}</>;
   const full = guided(value);
   return <>
     <Heading title="Dengem" body={full ? `Hedefin: ${GOALS[value.goal].toLocaleLowerCase('tr')}${value.target ? ` · ${tr(value.target)} kg` : ''}` : 'Küçük alışkanlıklar, iyi günler.'} />
     {full && <Segments options={VIEWS} value={view} onChange={onView} />}
-    {!full && <View style={f.panel}><Text style={f.text}>{value.age < 18 ? '18 yaşından küçükler için kalori veya kilo hedefi hazırlamıyoruz. Beslenmenle ilgili soruların için bir doktora veya diyetisyene danış.' : 'Bu dönemde kalori ve kilo hedefini doktorun veya diyetisyeninle belirlemen gerekir. Burada günlük alışkanlıklarını takip edebilirsin.'}</Text><Action label="Bilgilerimi düzenle" onPress={() => setEditing(true)} /></View>}
+    {!full && <View style={f.panel}><Text style={f.text}>{value.age < 18 ? '18 yaşından küçükler için kalori veya kilo hedefi hazırlamıyoruz. Beslenmenle ilgili soruların için bir doktora veya diyetisyene danış.' : 'Bu dönemde kalori ve kilo hedefini doktorun veya diyetisyeninle belirlemen gerekir. Burada günlük alışkanlıklarını takip edebilirsin.'}</Text><Action label="Bilgilerimi düzenle" onPress={() => setEditing('hepsi')} /></View>}
     {(!full || view === 'Bugün') && <Today w={value} date={today} full={full} update={update} sport={sport} onSportOutfit={onSportOutfit} />}
-    {full && view === 'Menüm' && <Program w={value} today={today} update={update} onNotice={onNotice} />}
-    {full && view === 'Hedefim' && <GoalView w={value} today={today} update={update} onEdit={() => setEditing(true)} onNotice={onNotice} />}
+    {full && view === 'Menüm' && <Program w={value} today={today} update={update} onEdit={setEditing} onNotice={onNotice} />}
+    {full && view === 'Hedefim' && <GoalView w={value} today={today} update={update} onEdit={setEditing} onNotice={onNotice} />}
     <View style={f.panel}><Text style={f.muted}>{full ? 'Hesaplar sağlıklı yetişkinler için yaklaşık değerlerdir ve tıbbi tavsiye değildir. ' : ''}Beslenmende büyük bir değişiklik yapmadan önce doktoruna veya bir diyetisyene danış.</Text>
       {full && <Text style={f.muted}>Tek tek besinlerin değerleri ABD Tarım Bakanlığı listesindendir. Türk yemekleri bu değerlerle, tipik bir tarifin malzemelerinden hesaplanır; ölçülmüş değer değil, tahmindir.</Text>}
       {full && SOURCES.map(([label, url]) => <Text key={url} accessibilityRole="link" onPress={() => { Linking.openURL(url).catch(() => onNotice('Sayfa açılamadı. İnternet bağlantını kontrol et.')); }} style={[f.muted, { color: C.green, textDecorationLine: 'underline', paddingVertical: 4 }]}>{label}</Text>)}
-      <Action label="Kilo ve beslenme kayıtlarımı sil" onPress={() => onConfirm({ title: 'Bu kayıtlar silinsin mi?', label: 'Kalıcı olarak sil', body: 'Boyun, kilo geçmişin, hedefin ve beslenme kayıtların silinecek. Gardırobun etkilenmez. Bu işlem geri alınamaz.', action: () => { onChange(() => undefined); onView('Bugün'); } })} /></View>
+      <Action label="Kilo ve beslenme kayıtlarımı sil" onPress={() => onConfirm({ title: 'Bu kayıtlar silinsin mi?', label: 'Kalıcı olarak sil', body: 'Boyun, kilo geçmişin, hedefin, beslenme kayıtların ve antrenman planın silinecek. Gardırobun etkilenmez. Bu işlem geri alınamaz.', action: () => { onChange(() => undefined); onView('Bugün'); } })} /></View>
     {setup}
   </>;
 }
 
 function Heading({ title, body }: { title: string; body: string }) {
   return <><PageHead title={title} /><Text style={{ color: C.muted, fontSize: 14, lineHeight: 22 }}>{body}</Text></>;
-}
-function Primary({ label, onPress }: { label: string; onPress: () => void }) {
-  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => ({ minHeight: 49, borderRadius: T.r(15), padding: 14, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', opacity: pressed ? .75 : 1 })}><Text style={{ color: C.white, fontSize: 14, fontWeight: '600' }}>{label}</Text></Pressable>;
 }
 function Bar({ label, value, goal }: { label: string; value: number; goal: number }) {
   return <View accessible accessibilityLabel={`${label}: ${Math.round(value)} gram, hedef ${goal} gram`} style={{ gap: 5 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={f.muted}>{label}</Text><Text style={f.muted}>{Math.round(value)} / {goal} g</Text></View><View style={{ height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }}><View style={{ height: 5, borderRadius: 3, width: `${Math.min(100, value / goal * 100)}%`, backgroundColor: C.green }} /></View></View>;
@@ -77,10 +75,6 @@ function Ring({ eaten, goal }: { eaten: number; goal: number }) {
     <Text style={{ ...T.title(29), color: C.ink }}>{kcalText(Math.abs(left))}</Text><Text style={f.muted}>{left >= 0 ? 'kcal kaldı' : 'kcal üzerinde'}</Text>
   </View>;
 }
-function Check({ title, detail, done, onPress }: { title: string; detail: string; done: boolean; onPress: () => void }) {
-  return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={title} onPress={onPress} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44 }}><Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={25} color={done ? C.green : C.rail} /><View style={{ flex: 1 }}><Text style={[f.text, { fontWeight: '600' }]}>{title}</Text><Text style={f.muted}>{detail}</Text></View></Pressable>;
-}
-
 function Today({ w, date, full, update, sport, onSportOutfit }: { sport?: React.ReactNode; w: Wellness; date: string; full: boolean; update: (change: (w: Wellness) => Wellness) => void; onSportOutfit: () => void }) {
   const [adding, setAdding] = useState(false);
   const day = dayLog(w, date), eaten = total(day.entries), spread = day.entries.reduce((sum, entry) => sum + (entry.spread ?? 0), 0), goal = full ? targets(w) : undefined;
@@ -95,34 +89,17 @@ function Today({ w, date, full, update, sport, onSportOutfit }: { sport?: React.
     <View style={f.panel}><View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}><Text style={f.title}>Su</Text><Text style={f.muted}>{day.water} / {WATER_GLASSES} bardak</Text></View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{Array.from({ length: WATER_GLASSES }, (_, index) => <Pressable key={index} accessibilityRole="button" accessibilityLabel={`${index + 1} bardak su`} accessibilityState={{ selected: index < day.water }} onPress={() => setWater(day.water === index + 1 ? index : index + 1)} style={{ flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={index < day.water ? 'water' : 'water-outline'} size={26} color={index < day.water ? C.green : C.rail} /></Pressable>)}</View></View>
     <View style={f.panel}><Text style={f.title}>Bugünün adımları</Text>
-      {habits(w, date).map(habit => <Check key={habit.id} title={habit.title} detail={habit.detail} done={day.habits.includes(habit.id)} onPress={() => update(v => editDay(v, date, d => ({ ...d, habits: toggleValue(d.habits, habit.id) })))} />)}
+      {habits(w, date).filter(habit => habit.id !== 'hareket' || !goal || !workoutOn(w, date).session).map(habit => <Check key={habit.id} title={habit.title} detail={habit.detail} done={day.habits.includes(habit.id)} onPress={() => update(v => editDay(v, date, d => ({ ...d, habits: toggleValue(d.habits, habit.id) })))} />)}
       <Text style={f.muted}>Son 7 günde {weekProgress(w, date)} adım tamamladın.</Text>
     </View>
-    {full && !WORKOUTS[w.goal][weekday(date)].rest && <Pressable accessibilityRole="button" accessibilityLabel="Spor kombinimi göster" onPress={onSportOutfit} style={[f.panel, { flexDirection: 'row', alignItems: 'center', gap: 14 }]}>{sport && <View pointerEvents="none" style={{ width: 132 }}>{sport}</View>}<View style={{ flex: 1, gap: 4 }}><Text style={f.muted}>Bugün hareket günü</Text><Text style={[f.title, T.title(20)]}>{WORKOUTS[w.goal][weekday(date)].title}</Text><Text style={{ color: C.coral, fontSize: 14, fontWeight: '600' }}>Spor kombinimi göster</Text></View></Pressable>}
+    {goal && workoutOn(w, date).session && <SessionCard session={workoutOn(w, date).session!} kg={currentWeight(w)} done={day.habits.includes('hareket')} onDone={() => update(v => editDay(v, date, d => ({ ...d, habits: toggleValue(d.habits, 'hareket') })))} />}
+    {full && !workoutOn(w, date).rest && <Pressable accessibilityRole="button" accessibilityLabel="Spor kombinimi göster" onPress={onSportOutfit} style={[f.panel, { flexDirection: 'row', alignItems: 'center', gap: 14 }]}>{sport && <View pointerEvents="none" style={{ width: 132 }}>{sport}</View>}<View style={{ flex: 1, gap: 4 }}><Text style={f.muted}>Bugün hareket günü</Text><Text style={[f.title, T.title(20)]}>{workoutOn(w, date).title}</Text><Text style={{ color: C.coral, fontSize: 14, fontWeight: '600' }}>Spor kombinimi göster</Text></View></Pressable>}
     {adding && <AddFood avoid={w.avoid} onClose={() => setAdding(false)} onAdd={entries => { update(v => editDay(v, date, d => ({ ...d, entries: [...d.entries, ...entries] }))); setAdding(false); }} />}
   </>;
 }
 
-const entryId = () => `y-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 const KIND = { besin: 'Resmi besin listesinden', benzer: 'En yakın üründen tahmin', tarif: 'Tarife göre tahmin' };
-const range = (kcal: number, spread: number) => spread ? `${kcalText(Math.round((kcal - spread) / 10) * 10)}–${kcalText(Math.round((kcal + spread) / 10) * 10)} kcal` : `${kcalText(kcal)} kcal`;
 const portionKcal = (item: Item) => estimate({ item, grams: item.grams });
-const CATALOG = CATEGORIES.map(category => ({ ...category, items: category.ids.map(itemOf) }));
-const EVERYTHING = CATALOG.flatMap(category => category.items);
-// What the person may be looking for while a word is still unknown: "merc" finds mercimek çorbası.
-function suggest(word: string): Item[] {
-  const typed = fold(word);
-  return typed.length < 2 ? [] : EVERYTHING.filter(item => fold(item.name).split(/[\s(]+/).some(part => part.startsWith(typed))).slice(0, 5);
-}
-
-function Tile({ icon, large = false }: { icon: FoodIcon; large?: boolean }) {
-  const size = large ? 46 : 36;
-  return <View style={{ width: size, height: size, borderRadius: size * .32, backgroundColor: C.navActive, alignItems: 'center', justifyContent: 'center' }}><MaterialCommunityIcons name={icon} size={size * .54} color={C.coral} /></View>;
-}
-function Round({ icon, label, onPress, filled = false, disabled = false }: { icon: 'add' | 'remove' | 'close' | 'checkmark'; label: string; onPress: () => void; filled?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} hitSlop={4} style={({ pressed }) => ({ width: 38, height: 38, borderRadius: T.r(19), alignItems: 'center', justifyContent: 'center', backgroundColor: filled ? C.ink : C.bg, borderWidth: filled ? 0 : 1, borderColor: C.line, opacity: disabled ? .35 : pressed ? .6 : 1 })}><Ionicons name={icon} size={19} color={filled ? C.white : C.ink} /></Pressable>;
-}
-
 type Row = { key: string; item: Item; typed: string };
 function AddFood({ avoid, onClose, onAdd }: { avoid: AvoidId[]; onClose: () => void; onAdd: (entries: Entry[]) => void }) {
   const [text, setText] = useState(''), [picked, setPicked] = useState<Row[]>([]), [batch, setBatch] = useState(0), [open, setOpen] = useState<string>(), [category, setCategory] = useState(CATALOG[0].name);
@@ -182,47 +159,38 @@ function AddFood({ avoid, onClose, onAdd }: { avoid: AvoidId[]; onClose: () => v
       {own && <><TextInput accessibilityLabel="Yiyeceğin adı" placeholder="Yiyeceğin adı" placeholderTextColor={C.muted} value={name} onChangeText={setName} maxLength={60} style={f.input} /><TextInput accessibilityLabel="Kalori" placeholder="Kalori (kcal)" placeholderTextColor={C.muted} value={kcal} onChangeText={setKcal} keyboardType="decimal-pad" maxLength={6} style={f.input} /><Text style={[f.muted, { fontSize: 12 }]}>Protein, karbonhidrat ve yağ hesaba katılmaz.</Text>{!!error && !rows.length && <Text style={{ color: C.warningText }}>{error}</Text>}<Action label="Bunu ekle" onPress={addOwn} /></>}</View>
   </Sheet>;
 }
-function Sheet({ title, onClose, footer, children }: { title: string; onClose: () => void; footer?: React.ReactNode; children: React.ReactNode }) {
-  return <Modal visible animationType="slide" onRequestClose={onClose}><SafePage><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={{ borderBottomWidth: 1, borderColor: C.line }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 22, paddingVertical: 12, width: '100%', maxWidth: 700, alignSelf: 'center' }}><Text accessibilityRole="header" style={[f.title, { ...T.title(27), flex: 1 }]}>{title}</Text><Round icon="close" label="Kapat" onPress={onClose} /></View></View>
-    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={f.content}>{children}</ScrollView>{footer}
-  </KeyboardAvoidingView></SafePage></Modal>;
-}
-
-function AvoidField({ values, onChange }: { values: AvoidId[]; onChange: (values: AvoidId[]) => void }) {
-  const [open, setOpen] = useState(false), [query, setQuery] = useState('');
-  const typed = fold(query.trim());
-  const groups = AVOID_GROUPS.map(([title, ids]) => [title, ids.filter(id => fold(`${AVOID[id].label} ${AVOID[id].detail ?? ''}`).includes(typed))] as const).filter(([, ids]) => ids.length);
-  return <><Text style={{ marginTop: 14, fontSize: 13, color: C.green }}>Şunları yiyemem · isteğe bağlı</Text>
-    {values.length > 0 && <View style={f.row}>{values.map(id => <Pressable key={id} accessibilityRole="button" accessibilityLabel={`${AVOID[id].label} seçimini kaldır`} onPress={() => onChange(values.filter(value => value !== id))} style={[f.chip, f.chipSelected, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}><Text style={[f.chipText, f.chipTextSelected]}>{AVOID[id].label}</Text><Ionicons name="close" size={14} color={C.white} /></Pressable>)}</View>}
-    <Pressable accessibilityRole="button" onPress={() => { setQuery(''); setOpen(true); }} style={[f.input, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}><MaterialCommunityIcons name="allergy" size={21} color={C.coral} /><Text style={[f.text, { flex: 1 }]}>{values.length ? 'Seçimleri düzenle' : 'Alerjen veya yiyecek seç'}</Text><Ionicons name="chevron-forward" size={18} color={C.muted} /></Pressable>
-    {open && <Sheet title="Şunları yiyemem" onClose={() => setOpen(false)} footer={<View style={{ borderTopWidth: 1, borderColor: C.line, paddingHorizontal: 22, paddingVertical: 10 }}><Primary label={values.length ? `Tamam · ${values.length} seçim` : 'Tamam'} onPress={() => setOpen(false)} /></View>}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: T.r(16), borderWidth: 1, borderColor: C.line, backgroundColor: C.white }}><Ionicons name="search" size={18} color={C.green} /><TextInput accessibilityLabel="Alerjen veya yiyecek ara" placeholder="Listede ara" placeholderTextColor={C.muted} value={query} onChangeText={setQuery} maxLength={40} autoCorrect={false} style={{ flex: 1, height: 50, fontSize: 16, color: C.ink }} /></View>
-      {groups.map(([title, ids]) => <View key={title} style={{ gap: 10, marginTop: 10 }}><Text accessibilityRole="header" style={[f.title, { fontSize: 20 }]}>{title}</Text><View style={f.row}>{ids.map(id => { const on = values.includes(id), { label, detail } = AVOID[id]; return <Pressable key={id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={() => onChange(toggleValue(values, id))} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 14, paddingVertical: 8, borderRadius: T.r(16), borderWidth: 1, borderColor: on ? C.ink : C.line, backgroundColor: on ? C.ink : C.bg }}><Ionicons name={on ? 'checkmark-circle' : 'add-circle-outline'} size={18} color={on ? C.white : C.green} /><View><Text style={{ fontSize: 14, color: on ? C.white : C.ink }}>{label}</Text>{!!detail && <Text style={{ fontSize: 11, lineHeight: 15, color: on ? C.line : C.muted }}>{detail}</Text>}</View></Pressable>; })}</View></View>)}
-      {!groups.length && <Text style={f.text}>Listede “{query.trim()}” yok.</Text>}
-      <Text style={[f.muted, { marginTop: 12 }]}>Menüden çıkarılır, eklediğin yemekte varsa uyarırız. Uyarı bizim tarifimize göredir; hardal, kereviz, midye ve iz miktarlar gibi içerikleri göremeyiz. Alerjin varsa her zaman etiketi oku, dışarıda yerken sor.</Text>
-    </Sheet>}</>;
-}
-
-function Program({ w, today, update, onNotice }: { w: Wellness; today: string; update: (change: (w: Wellness) => Wellness) => void; onNotice: (text: string) => void }) {
+function Program({ w, today, update, onEdit, onNotice }: { onEdit: (step: Step) => void; w: Wellness; today: string; update: (change: (w: Wellness) => Wellness) => void; onNotice: (text: string) => void }) {
   const [date, setDate] = useState(today);
   const menu = dayMenu(w, date), sum = total(menu.map(entry => entry.nutrition)), goal = targets(w), eaten = dayLog(w, date).entries, missing = emptySlots(w);
   function toggle(planned: PlannedMeal) {
     if (!isEaten(w, date, planned.meal.slot)) onNotice('Öğünün bugüne eklendi.');
     update(v => toggleMeal(v, date, planned));
   }
+  const spread = menu.reduce((all, entry) => all + (entry.nutrition.spread ?? 0), 0);
   return <>
+    <TableCard w={w} onEdit={() => onEdit('Sofran')} />
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 16 }}>{weekFrom(today).map((entry, index) => <Chip key={entry} label={index ? `${DAYS[weekday(entry)]} ${Number(entry.slice(8))}` : 'Bugün'} selected={date === entry} onPress={() => setDate(entry)} />)}</ScrollView>
-    <View style={{ marginTop: 18 }}><Text style={f.title}>{prettyDate(date)}</Text><Text style={f.muted}>{kcalText(sum.kcal)} kcal · {Math.round(sum.protein)} g protein · hedefin {kcalText(goal.kcal)} kcal, {goal.protein} g</Text></View>
+    <View style={{ marginTop: 18 }}><Text style={f.title}>{prettyDate(date)}</Text><Text style={f.muted}>{spread ? 'yaklaşık ' : ''}{kcalText(sum.kcal)} kcal · {Math.round(sum.protein)} g protein · hedefin {kcalText(goal.kcal)} kcal, {goal.protein} g</Text></View>
     {menu.map(planned => { const { meal, parts, nutrition: values } = planned, done = eaten.some(entry => entry.meal === meal.slot); return <View key={meal.slot} style={f.panel}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Tile icon={MEAL_ICON[meal.slot]} /><Text style={{ color: C.coral, fontSize: 11, letterSpacing: 1.5, fontWeight: '700' }}>{meal.slot.toLocaleUpperCase('tr')}</Text></View><Text style={f.muted}>{kcalText(values.kcal)} kcal</Text></View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Tile icon={MEAL_ICON[meal.slot]} /><Text style={{ color: C.coral, fontSize: 11, letterSpacing: 1.5, fontWeight: '700' }}>{meal.slot.toLocaleUpperCase('tr')}</Text></View><Text style={f.muted}>{range(values.kcal, values.spread ?? 0)}</Text></View>
       <Text style={f.title}>{meal.name}</Text>
-      <Text style={f.muted}>{parts.map(part => `${FOODS[part.food].name} ${amount(part)}`).join(' · ')}</Text>
+      {meal.own && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name="heart" size={14} color={C.coral} /><Text style={[f.muted, { color: C.coral }]}>Senin öğünün, porsiyonu hedefine göre</Text></View>}
+      <Text style={f.muted}>{parts.map(part => `${itemOf(part.food).name} ${amount(part)}`).join(' · ')}</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>{date === today && <View style={{ flex: 1 }}><Action label={done ? '✓ Yedim' : 'Bunu yedim'} onPress={() => toggle(planned)} /></View>}{!done && canSwap(w, meal.slot) && <View style={{ flex: 1 }}><Action label="Değiştir" onPress={() => update(v => swapMeal(v, date, meal.slot))} /></View>}</View>
     </View>; })}
-    {missing.length > 0 && <View style={f.panel}><Text style={f.text}>Yiyemediklerine göre {missing.map(slot => slot.toLocaleLowerCase('tr')).join(', ')} için uygun bir öğünümüz kalmadı. Bu yüzden menü günlük hedefinin altında kalıyor. Seçimlerini Hedefim bölümünden düzenleyebilirsin.</Text></View>}
+    {missing.length > 0 && <View style={f.panel}><Text style={f.text}>Yiyemediklerine göre {missing.map(slot => slot.toLocaleLowerCase('tr')).join(', ')} için uygun bir öğünümüz kalmadı. Bu yüzden menü günlük hedefinin altında kalıyor. Seçimlerini yukarıdaki Sofram kartından düzenleyebilirsin.</Text></View>}
     <Text style={f.muted}>Porsiyonlar kalori hedefine göre ayarlanır. Alerjin varsa kullandığın ürünün etiketini ayrıca kontrol et.</Text>
   </>;
+}
+
+// What the person eats now next to what the menu aims for, or the question itself when it was never asked.
+function TableCard({ w, onEdit }: { w: Wellness; onEdit: () => void }) {
+  const now = usualDay(w), goal = targets(w), complete = now && now.slots >= 3, low = now ? now.kcal - now.spread : 0, high = now ? now.kcal + now.spread : 0;
+  if (!w.table) return <View style={[f.panel, { backgroundColor: C.warmPanel }]}><Text style={f.title}>Menün sana benzesin</Text><Text style={f.text}>Normal bir günde ne yediğini ve evinde neler olduğunu söyle, menünü alıştığın öğünlerden kuralım.</Text><Primary label="Soframı anlat" onPress={onEdit} /></View>;
+  const verdict = !complete ? '' : low > goal.kcal ? `Yazdığın düzen günlük hedefinin üstünde görünüyor. Menüde aynı öğünlerin porsiyonunu ayarladık.` : high < goal.kcal ? 'Yazdığın düzen günlük hedefinin altında görünüyor. Unuttuğun bir şey olabilir; menü eksik kalanı tamamlıyor.' : 'Yazdığın düzen günlük hedefine yakın. Menü bunu koruyup dengeliyor.';
+  return <View style={f.panel}><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={f.title}>Sofram</Text><Pressable accessibilityRole="button" accessibilityLabel="Soframı düzenle" hitSlop={10} onPress={onEdit}><Text style={{ color: C.coral, fontSize: 14, fontWeight: '600' }}>Düzenle</Text></Pressable></View>
+    {complete ? <><View style={{ flexDirection: 'row', gap: 18 }}>{([['Şimdiki düzenin', range(now.kcal, now.spread), `${Math.round(now.protein)} g protein`], ['Günlük hedefin', `${kcalText(goal.kcal)} kcal`, `${goal.protein} g protein`]] as const).map(([title, kcal, protein]) => <View key={title} style={{ flex: 1 }}><Text style={f.muted}>{title}</Text><Text style={[f.text, { fontSize: 16, fontWeight: '600' }]}>{kcal}</Text><Text style={f.muted}>{protein}</Text></View>)}</View><Text style={f.text}>{verdict}</Text></>
+      : <Text style={f.text}>{now ? 'Yazdığın öğünler menünde. Kalan öğünlerini de eklersen şimdiki düzeninle hedefini karşılaştırabiliriz.' : 'Tarifler işaretlediğin yiyeceklere göre seçiliyor. Öğünlerini de yazarsan menüne ekleriz.'}</Text>}</View>;
 }
 
 function Chart({ points, target }: { points: { date: string; kg: number }[]; target?: number }) {
@@ -233,7 +201,7 @@ function Chart({ points, target }: { points: { date: string; kg: number }[]; tar
   return <View accessible accessibilityLabel={`Kilo geçmişi: ${tr(points[0].kg)} kilodan ${tr(last.kg)} kiloya`}><Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>{!!target && <Line x1={pad} x2={width - pad} y1={y(target)} y2={y(target)} stroke={C.coral} strokeWidth={1} strokeDasharray="4 4" />}<Polyline points={points.map(point => `${x(point.date)},${y(point.kg)}`).join(' ')} fill="none" stroke={C.green} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" /><Circle cx={x(last.date)} cy={y(last.kg)} r={4} fill={C.green} /></Svg>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={f.muted}>{shortDate(points[0].date)} · {tr(points[0].kg)} kg</Text><Text style={f.muted}>{shortDate(last.date)} · {tr(last.kg)} kg</Text></View>{!!target && <Text style={f.muted}>Kesikli çizgi: hedefin, {tr(target)} kg</Text>}</View>;
 }
-function GoalView({ w, today, update, onEdit, onNotice }: { w: Wellness; today: string; update: (change: (w: Wellness) => Wellness) => void; onEdit: () => void; onNotice: (text: string) => void }) {
+function GoalView({ w, today, update, onEdit, onNotice }: { w: Wellness; today: string; update: (change: (w: Wellness) => Wellness) => void; onEdit: (step: Step) => void; onNotice: (text: string) => void }) {
   const [weight, setWeight] = useState('');
   const kg = currentWeight(w), goal = targets(w), steps = milestones(w), reached = steps.length > 0 && steps.every(step => step.done);
   function save() {
@@ -247,47 +215,44 @@ function GoalView({ w, today, update, onEdit, onNotice }: { w: Wellness; today: 
       <View style={{ flexDirection: 'row', gap: 8 }}><TextInput accessibilityLabel="Bugünkü kilon" placeholder="Bugünkü kilon" placeholderTextColor={C.muted} value={weight} onChangeText={setWeight} keyboardType="decimal-pad" maxLength={5} style={[f.input, { flex: 1, minWidth: 0 }]} /><Action label="Kaydet" onPress={save} /></View>
       {bmi(kg, w.height) < 18.5 && <Text style={f.text}>Kilon boyuna göre düşük görünüyor. Bir doktora danışman iyi olur.</Text>}</View>
     {steps.length > 0 && <View style={f.panel}><Text style={f.title}>Hedefe giden yol</Text>
-      {steps.map((step, index) => <View key={index} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Ionicons name={step.done ? 'checkmark-circle' : index === steps.length - 1 ? 'flag-outline' : 'ellipse-outline'} size={24} color={step.done ? C.green : C.coral} /><Text style={[f.text, { flex: 1, fontWeight: '600' }]}>{index + 1}. adım · {tr(step.kg)} kg</Text><Text style={f.muted}>{step.done ? 'Tamam' : step.weeks ? `~${step.weeks} hafta` : ''}</Text></View>)}
-      <Text style={f.muted}>{reached ? 'Hedefine ulaştın. Kalori hedefin artık kilonu korumaya göre.' : `Haftada yaklaşık ${tr(Math.abs(goal.weekly), 2)} kg değişim varsayılır. Süreler tahmindir, zamanla yavaşlaması normaldir.`}{goal.limited ? ' Kalori hedefin çok düşmesin diye seçtiğin tempoyu biraz yavaşlattık.' : ''}</Text></View>}
-    <View style={f.panel}><Text style={f.title}>Haftalık hareket planı</Text>
-      {WORKOUTS[w.goal].map((workout, index) => <View key={index} style={{ flexDirection: 'row', gap: 12 }}><Text style={[f.text, { width: 34, color: index === weekday(today) ? C.coral : C.green, fontWeight: '700' }]}>{DAYS[index]}</Text><View style={{ flex: 1 }}><Text style={[f.text, { fontWeight: '600' }]}>{workout.title}</Text><Text style={f.muted}>{workout.detail}</Text></View></View>)}
-      <Text style={f.muted}>Hareketleri kontrollü yap, haftalar içinde tekrar veya ağırlığı azar azar artır. Ağrı, baş dönmesi veya göğüste baskı hissedersen dur.</Text></View>
+      {steps.map((step, index) => <View key={index} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Ionicons name={step.done ? 'checkmark-circle' : index === steps.length - 1 ? 'flag-outline' : 'ellipse-outline'} size={24} color={step.done ? C.green : C.coral} /><Text style={[f.text, { flex: 1, fontWeight: '600' }]}>{index + 1}. adım · {tr(step.kg)} kg</Text><Text style={f.muted}>{step.done ? 'Tamam' : step.weeks ? `yaklaşık ${rangeText(step.weeks, 1)} hafta` : ''}</Text></View>)}
+      <Text style={f.muted}>{reached ? 'Hedefine ulaştın. Kalori hedefin artık kilonu korumaya göre.' : 'Süreler tahmindir. Vücut zamanla uyum sağlar, bu yüzden değişimin yavaşlaması normaldir.'}{goal.limited ? ' Kalori hedefin çok düşmesin diye seçtiğin tempoyu biraz yavaşlattık.' : ''}</Text></View>}
+    {!reached && <Forecast w={w} today={today} />}
+    {w.routine ? <View style={f.panel}><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={f.title}>Haftalık antrenmanın</Text><Pressable accessibilityRole="button" accessibilityLabel="Antrenman saatlerimi düzenle" hitSlop={10} onPress={() => onEdit('Zamanın')}><Text style={{ color: C.coral, fontSize: 14, fontWeight: '600' }}>Düzenle</Text></Pressable></View>
+      <Text style={f.muted}>{w.routine.trainDays.length} gün, {w.routine.trainDays.length * w.routine.minutes} dakika. Dinlenmeye göre fazladan yaklaşık {rangeText(weekBurn(w))} kcal.</Text>
+      {sessions(w).map((session, index) => <DayRow key={index} day={DAYS[index]} now={index === weekday(today)} title={session?.title ?? 'Dinlenme'} detail={session ? `${session.time} · yaklaşık ${rangeText(burned(session, kg))} kcal` : ''} moves={session?.moves} />)}
+      <Text style={f.muted}>Dünya Sağlık Örgütü yetişkinlere haftada en az 150 dakika orta tempolu hareket önerir, azı da hiç yoktan iyidir. Ağrı, baş dönmesi veya göğüste baskı hissedersen dur.</Text></View>
+    : <View style={[f.panel, { backgroundColor: C.warmPanel }]}><Text style={f.title}>Boş saatlerine sığan antrenmanlar</Text><Text style={f.text}>İş saatlerini ve ne kadar vaktin olduğunu söyle. Günlerini, hareketlerini, yaklaşık kaç kalori yakacağını ve hedefine etkisini gösterelim.</Text><Primary label="Zamanımı anlat" onPress={() => onEdit('Zamanın')} />
+      {WORKOUTS[w.goal].map((workout, index) => <DayRow key={index} day={DAYS[index]} now={index === weekday(today)} title={workout.title} detail={workout.detail} />)}</View>}
     <View style={f.panel}><Text style={f.title}>Hesap nasıl yapıldı?</Text>
       <Text style={f.text}>Dinlenirken harcadığın: {kcalText(goal.resting)} kcal</Text><Text style={f.text}>Hareketinle birlikte: {kcalText(goal.daily)} kcal</Text><Text style={f.text}>Günlük hedefin: {kcalText(goal.kcal)} kcal</Text>
-      <Text style={f.muted}>Dinlenme enerjisi Mifflin-St Jeor formülüyle boy, kilo, yaş ve cinsiyetten hesaplanır{w.sex === 'Belirtmek istemiyorum' ? '; cinsiyet belirtmediğin için iki formülün ortası alınır' : ''}. Sonuç hareket düzeyinle çarpılır (×{tr(ACTIVITIES[w.activity].factor, 3)}). 1 kg yaklaşık 7.700 kcal kabul edilir. Gerçek ihtiyacın kişiden kişiye değişir.</Text>
-      <Action label="Bilgilerimi ve hedefimi düzenle" onPress={onEdit} /></View>
+      <Text style={f.muted}>Dinlenme enerjisi Mifflin-St Jeor formülüyle boy, kilo, yaş ve cinsiyetten hesaplanır{w.sex === 'Belirtmek istemiyorum' ? '; cinsiyet belirtmediğin için iki formülün ortası alınır' : ''}. Sonuç hareket düzeyinle çarpılır (×{tr(ACTIVITIES[w.activity].factor, 3)}). 1 kg yaklaşık 7.700 kcal kabul edilir. Antrenmanlarda yalnızca dinlenmenin üstünde harcadığın sayılır, bu yüzden spor saatinin gösterdiğinden düşük görünebilir. Sürelerin uzun ucu, menünün etkisinin dörtte üçü ve antrenmanın etkisinin yarısı gerçekleşirse diye hesaplanır; bu paylar bizim varsayımımızdır. Gerçek ihtiyacın kişiden kişiye değişir.</Text>
+      <Action label="Bilgilerimi ve hedefimi düzenle" onPress={() => onEdit('Sen')} /></View>
   </>;
 }
 
-function Setup({ value, age: profileAge, onSave, onClose }: { value?: Wellness; age?: number; onSave: (w: Omit<Wellness, 'weights' | 'days'>, kg: number) => void; onClose: () => void }) {
-  const kgNow = value && currentWeight(value);
-  const [height, setHeight] = useState(value ? tr(value.height) : ''), [weight, setWeight] = useState(kgNow ? tr(kgNow) : ''), [age, setAge] = useState(String(value?.age ?? profileAge ?? ''));
-  const [sex, setSex] = useState<Wellness['sex']>(value?.sex ?? 'Belirtmek istemiyorum'), [activity, setActivity] = useState(value?.activity ?? 1), [goal, setGoal] = useState<Goal>(value?.goal ?? 'koru');
-  const [target, setTarget] = useState(value?.target ? tr(value.target) : ''), [pace, setPace] = useState(value?.pace ?? .25);
-  const [diet, setDiet] = useState<Wellness['diet']>(value?.diet ?? DIETS[0]), [avoid, setAvoid] = useState(value?.avoid ?? []), [care, setCare] = useState(value?.care ?? false), [error, setError] = useState('');
-  const minor = parseNumber(age) < 18, aims = goal === 'ince' || goal === 'kas';
-  function submit() {
-    const kg = parseNumber(weight), next = { height: parseNumber(height), age: parseNumber(age), sex, activity, goal, target: aims ? parseNumber(target) : undefined, pace, diet, avoid, care };
-    const problem = validateWellness(next, kg);
-    if (problem) { setError(problem); return; }
-    if (next.target !== undefined && !Number.isFinite(next.target)) next.target = undefined;
-    // A new goal starts its own path; other edits keep the progress made so far.
-    const same = value && value.goal === next.goal && value.target === next.target;
-    onSave({ ...next, startWeight: same ? value.startWeight : kg }, kg);
-  }
-  const label = { marginTop: 14, fontSize: 13, color: C.green };
-  return <Sheet title={value ? 'Bilgilerini düzenle' : 'Seni tanıyalım'} onClose={onClose}>
-    <View style={{ flexDirection: 'row', gap: 10 }}>{([['Boy (cm)', height, setHeight, '170'], ['Kilo (kg)', weight, setWeight, '65'], ['Yaş', age, setAge, '30']] as const).map(([name, current, set, hint]) => <View key={name} style={{ flex: 1, gap: 8 }}><Text style={label}>{name}</Text><TextInput accessibilityLabel={name} value={current} onChangeText={set} placeholder={hint} placeholderTextColor={C.rail} keyboardType="decimal-pad" maxLength={5} style={f.input} /></View>)}</View>
-    <Text style={label}>Cinsiyet · yalnızca kalori formülü için</Text><View style={f.row}>{SEXES.map(name => <Chip key={name} label={name} selected={sex === name} onPress={() => setSex(name)} />)}</View>
-    <Text style={label}>Bir haftan nasıl geçiyor?</Text><View style={f.row}>{ACTIVITIES.map((entry, index) => <Chip key={entry.label} label={entry.label} selected={activity === index} onPress={() => setActivity(index)} />)}</View>
-    <Text style={label}>Sağlık durumu</Text><Check title="Bana özel bir durum var" detail="Hamilelik, emzirme, yeme bozukluğu geçmişi, diyabet, kalp veya böbrek hastalığı gibi." done={care} onPress={() => setCare(!care)} />
-    {care || minor ? <Text style={f.muted}>{minor ? '18 yaşından küçükler için' : 'Bu durumda'} kalori ve kilo hedefi hazırlamıyoruz. Su, uyku ve hareket alışkanlıklarını takip edebilirsin.</Text> : <>
-      <Text style={label}>Nasıl bir fizik istiyorsun?</Text><View style={f.row}>{(Object.keys(GOALS) as Goal[]).map(key => <Chip key={key} label={GOALS[key]} selected={goal === key} onPress={() => { setGoal(key); setError(''); }} />)}</View>
-      {aims && <><Text style={label}>Hedef kilon (kg)</Text><TextInput accessibilityLabel="Hedef kilon" value={target} onChangeText={setTarget} keyboardType="decimal-pad" maxLength={5} style={f.input} /></>}
-      {goal === 'ince' && <><Text style={label}>Hangi tempoda?</Text><View style={f.row}><Chip label="Sakin · haftada 0,25 kg" selected={pace === .25} onPress={() => setPace(.25)} /><Chip label="Dengeli · haftada 0,5 kg" selected={pace === .5} onPress={() => setPace(.5)} /></View></>}
-      <Text style={label}>Nasıl besleniyorsun?</Text><View style={f.row}>{DIETS.map(name => <Chip key={name} label={name} selected={diet === name} onPress={() => setDiet(name)} />)}</View>
-      <AvoidField values={avoid} onChange={setAvoid} /></>}
-    {!!error && <Text accessibilityLiveRegion="polite" style={{ color: C.warningText, lineHeight: 21 }}>{error}</Text>}
-    <Primary label={value ? 'Kaydet' : 'Planımı hazırla'} onPress={submit} /><Text style={f.muted}>Bilgilerin bu cihazda kalır, hiçbir yere gönderilmez.</Text>
-  </Sheet>;
+function DayRow({ day, now, title, detail, moves }: { day: string; now: boolean; title: string; detail: string; moves?: Session['moves'] }) {
+  const [open, setOpen] = useState(false);
+  return <Pressable accessibilityRole={moves ? 'button' : undefined} accessibilityState={moves && { expanded: open }} disabled={!moves} onPress={() => setOpen(!open)} style={{ gap: 10 }}><View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', minHeight: moves ? 44 : undefined }}><Text style={[f.text, { width: 34, color: now ? C.coral : C.green, fontWeight: '700' }]}>{day}</Text><View style={{ flex: 1 }}><Text style={[f.text, { fontWeight: moves || detail ? '600' : '400', color: moves || detail ? C.ink : C.muted }]}>{title}</Text>{!!detail && <Text style={f.muted}>{detail}</Text>}</View>{moves && <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={17} color={C.muted} />}</View>{open && moves && <Moves moves={moves} />}</Pressable>;
+}
+function Moves({ moves }: { moves: Session['moves'] }) {
+  return <View style={{ gap: 9 }}>{moves.map(({ name, amount: much, tip }) => <View key={name} style={{ flexDirection: 'row', gap: 10 }}><View style={{ flex: 1 }}><Text style={f.text}>{name}</Text>{!!tip && <Text style={[f.muted, { fontSize: 12, lineHeight: 17 }]}>{tip}</Text>}</View><Text style={f.muted}>{much}</Text></View>)}{moves.some(move => move.amount.includes('tur')) && <Text style={[f.muted, { fontSize: 12 }]}>Hareketleri sırayla yap: 40 saniye çalış, 20 saniye dinlen. Sona gelince başa dön.</Text>}</View>;
+}
+function SessionCard({ session, kg, done, onDone }: { session: Session; kg: number; done: boolean; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  return <View style={f.panel}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Tile icon="run" large /><View style={{ flex: 1 }}><Text style={[f.text, { fontSize: 16, fontWeight: '600' }]}>{session.title}</Text><Text style={f.muted}>{session.time} · fazladan yaklaşık {rangeText(burned(session, kg))} kcal</Text></View></View>
+    {open && <Moves moves={session.moves} />}
+    <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Action label={done ? '✓ Yaptım' : 'Yaptım'} onPress={onDone} /></View><View style={{ flex: 1 }}><Action label={open ? 'Gizle' : 'Hareketleri gör'} onPress={() => setOpen(!open)} /></View></View>
+    {done && <Text style={f.muted}>Yaktığını günlük kalori hedefine eklemiyoruz; hedefinin süresine zaten yansıyor.</Text>}</View>;
+}
+/** With the menu alone, and with the workouts: when the goal may be reached. */
+function Forecast({ w, today }: { w: Wellness; today: string }) {
+  if (w.goal === 'fit' || w.goal === 'koru' || w.target === undefined) return <View style={f.panel}><Text style={f.title}>Ne zaman fark ederim?</Text><Text style={f.text}>Bu hedefte kilo değişimi beklemiyoruz, bu yüzden sana güvenilir bir süre veremeyiz. İlerlemeni ayda bir aynı hareketleri kaç tekrar yapabildiğine bakarak izle.</Text></View>;
+  const alone = weeksTo(w, w.target, false), both = w.routine && weeksTo(w, w.target, true); if (!alone) return null;
+  const month = (weeks: number) => new Date(Date.parse(`${today}T12:00:00Z`) + weeks * 604800000).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const when = ([soon, late]: [number, number]) => month(soon) === month(late) ? month(soon) : `${month(soon)} – ${month(late)}`;
+  const losing = w.goal === 'ince', lines: [string, [number, number]][] = losing ? [['Yalnızca menüyle', alone], ...(both && !movesCounted(w) ? [['Menü ve antrenmanla', both] as [string, [number, number]]] : [])] : [['Menü ve kuvvet antrenmanıyla', alone]];
+  return <View style={f.panel}><Text style={f.title}>{tr(w.target)} kg ne zaman?</Text>
+    {lines.map(([title, weeks]) => <View key={title} style={{ gap: 2 }}><Text style={f.muted}>{title}</Text><Text style={[f.text, { fontSize: 17, fontWeight: '600' }]}>yaklaşık {rangeText(weeks, 1)} hafta</Text><Text style={f.muted}>{when(weeks)}</Text></View>)}
+    <Text style={f.muted}>{losing ? w.routine ? movesCounted(w) ? 'Haftalık sporunu günlük ihtiyacına zaten kattığımız için antrenmanları ikinci kez saymadık.' : 'Kısa antrenmanlar süreyi az kısaltır; asıl katkıları kasını korumaları ve formunu artırmalarıdır.' : 'Müsait saatlerini söylersen antrenmanların etkisini de gösteririz.' : 'Kuvvet antrenmanı yapmadan alınan kilonun çoğu kas olmaz.'} Bunlar tahmindir, söz değildir.</Text></View>;
 }

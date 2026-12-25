@@ -22,4 +22,4 @@ Gün planları ve seçilerek aktarılan telefon takvimi bilgileri cihazda saklan
 
 
 ## Dengem (kilo ve beslenme)
-Boy, kilo geçmişi, yaş, cinsiyet, hedef, beslenme tercihi, özel sağlık durumu işareti ve günlük kayıtlar gardıropla aynı yerel kayıtta tutulur; hiçbir sunucuya gönderilmez. AsyncStorage iOS'ta varsayılan olarak iCloud yedeğinin dışındadır (`RCTAsyncStorageExcludeFromBackup` ayarı değiştirilmemeli; App Store 5.1.3(ii)). HealthKit kullanılmaz. Kullanıcının aldığı yedek bu kayıtları içerir. Dengem sayfasından ayrıca silinebilir.
+Boy, kilo geçmişi, yaş, cinsiyet, hedef, beslenme tercihi, özel sağlık durumu işareti, alışılmış öğünler, iş saatleri, antrenman planı ve günlük kayıtlar gardıropla aynı yerel kayıtta tutulur; hiçbir sunucuya gönderilmez. AsyncStorage iOS'ta varsayılan olarak iCloud yedeğinin dışındadır (`RCTAsyncStorageExcludeFromBackup` ayarı değiştirilmemeli; App Store 5.1.3(ii)). HealthKit kullanılmaz. Kullanıcının aldığı yedek bu kayıtları içerir. Dengem sayfasından ayrıca silinebilir.

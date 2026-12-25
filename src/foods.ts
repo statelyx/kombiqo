@@ -8,7 +8,8 @@ export type Contains = 'et' | 'balık' | 'süt' | 'yumurta' | 'gluten' | 'kuruye
 export type Food = { name: string; per100: [kcal: number, protein: number, carbs: number, fat: number]; fdc?: number; contains?: Contains[]; portion: number; unit?: string; step?: number; similar?: boolean };
 export type Slot = 'Kahvaltı' | 'Öğle' | 'Akşam' | 'Ara öğün';
 export const SLOTS: Slot[] = ['Kahvaltı', 'Öğle', 'Akşam', 'Ara öğün'];
-export type Meal = { id: string; name: string; slot: Slot; parts: [food: string, grams: number][] };
+// `own` marks a meal made from the person's own answers; its parts may also be dishes from dishes.ts.
+export type Meal = { id: string; name: string; slot: Slot; parts: [food: string, grams: number][]; own?: boolean };
 
 export const FOODS: Record<string, Food> = {
   yumurta: { name: 'Yumurta', per100: [143, 12.6, 0.7, 9.5], fdc: 171287, contains: ['yumurta'], portion: 50, unit: 'adet', step: 50 },

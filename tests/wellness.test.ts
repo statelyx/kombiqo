@@ -58,7 +58,8 @@ describe('goal limits', () => {
     const steps = milestones(logWeight(person({ goal: 'ince', target: 62 }), TODAY, 67.9));
     expect(steps.map(step => step.kg)).toEqual([68, 66, 64, 62]);
     expect(steps.map(step => step.done)).toEqual([true, false, false, false]);
-    expect(steps[3].weeks!).toBeGreaterThan(steps[1].weeks!);
+    expect(steps[3].weeks![0]).toBeGreaterThan(steps[1].weeks![0]);
+    expect(steps[3].weeks![1]).toBeGreaterThan(steps[3].weeks![0]);
   });
 });
 
