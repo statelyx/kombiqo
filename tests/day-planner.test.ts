@@ -14,15 +14,15 @@ describe('day planning', () => {
     const data = { ...emptyData(), items: DEMO_ITEMS.map(i => ({ ...i, laundry: i.id === 'demo-3', warmth: 'Sıcak' as const })) };
     const ideas = dayOutfits(data, plan);
     expect(ideas.length).toBe(3);
-    expect(ideas.every(o => o.itemIds.includes('demo-11') && !o.itemIds.includes('demo-3'))).toBe(true);
+    expect(ideas.every(o => o.itemIds.some(id => data.items.find(i => i.id === id)!.category === 'Dış giyim') && !o.itemIds.includes('demo-3'))).toBe(true);
   });
   it('puts the sample boots on for rain, not the white sneakers', () => {
     const wet = { ...plan, weather: { temperature: 9, rain: true, wind: 3, source: 'manual' as const } };
     expect(dayOutfits({ ...emptyData(), items: DEMO_ITEMS }, wet)[0].itemIds).toContain('demo-13');
   });
   it('does not use expired forecasts', () => {
-    const ideas = dayOutfits({ ...emptyData(), items: DEMO_ITEMS }, { ...plan, weather: { ...plan.weather!, source: 'forecast', expiresAt: '2000-01-01' } });
-    expect(ideas[0].reason).toContain('Hava bilgisi olmadan');
+    const data = { ...emptyData(), items: DEMO_ITEMS }, old = { temperature: -9, rain: true, wind: 12, source: 'forecast' as const, expiresAt: '2000-01-01' };
+    expect(dayOutfits(data, { ...plan, weather: old })).toEqual(dayOutfits(data, { ...plan, weather: undefined }));
   });
   it('requires current forecast coverage for the entire event', () => {
     const forecast = { fetchedAt: '2026-09-18T10:00:00Z', expiresAt: '2026-09-18T22:00:00Z', hours: [17,18,19,20].map(h => ({ time: `2026-09-18T${h}:00:00Z`, temperature: 20-h/2, wind: 5, rain: h === 19 })) };

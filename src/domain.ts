@@ -8,9 +8,9 @@ export type Style = typeof STYLES[number];
 export type Occasion = typeof OCCASIONS[number];
 export type Fit = 'Dar' | 'Düz' | 'Bol';
 export type BrushStroke = { points: string; width: number; restore: boolean };
-export type Garment = { id: string; name: string; category: Category; color: string; colorName: string; fit: Fit; styles: Style[]; occasions: Occasion[]; art?: string; image?: string; originalImage?: string; cutout?: boolean; studio?: boolean; similar?: boolean; worn?: boolean; demo?: boolean; brand?: string; subtype?: string; collection?: string; coverage?: string; secondImage?: string; secondOriginal?: string; secondCutout?: boolean; preferredAngle?: 'main' | 'second'; backdrop?: string; brush?: BrushStroke[]; laundry?: boolean; lastWorn?: string; wearCount?: number; warmth?: 'Hafif' | 'Orta' | 'Sıcak'; seasons?: string[]; rainReady?: boolean };
-export type Outfit = { id: string; itemIds: string[]; occasion: Occasion; title: string; reason: string; layout?: Record<string, { x: number; y: number; scale: number; angle: number }> };
-export type Preferences = { styles: Style[]; exploration: boolean; fits: Fit[] };
+export type Garment = { id: string; name: string; category: Category; color: string; colorName: string; fit: Fit; styles: Style[]; occasions: Occasion[]; art?: string; image?: string; originalImage?: string; cutout?: boolean; studio?: boolean; similar?: boolean; worn?: boolean; demo?: boolean; brand?: string; subtype?: string; collection?: string; coverage?: string; secondImage?: string; secondOriginal?: string; secondCutout?: boolean; preferredAngle?: 'main' | 'second'; backdrop?: string; brush?: BrushStroke[]; laundry?: boolean; lastWorn?: string; wearCount?: number; warmth?: 'Hafif' | 'Orta' | 'Sıcak'; seasons?: string[]; rainReady?: boolean; /** Not owned yet: a piece the person is thinking of buying. */ wanted?: boolean };
+export type Outfit = { id: string; itemIds: string[]; occasion: Occasion; title: string; reason: string; direction?: string; layout?: Record<string, { x: number; y: number; scale: number; angle: number }> };
+export type Preferences = { styles: Style[]; exploration: boolean; fits: Fit[]; /** Looks the person picked by name, ids from DIRECTIONS in stylist.ts. */ directions?: string[] };
 export type Profile = { name: string; age?: number; gender: string; brands: string[]; collections?: string[]; coverage?: string; occasions?: Occasion[] };
 export type Feedback = { id: string; styles: Style[]; liked: boolean; reason?: string };
 export type AppData = { version: 1; items: Garment[]; preferences: Preferences; saved: Outfit[]; rejected: string[]; onboarded: boolean; profile?: Profile; feedback?: Feedback[]; trips?: { id: string; name: string; outfits: Outfit[]; packed?: string[] }[]; plans?: DayPlan[]; onlineAnalysis?: boolean; onlinePress?: boolean; reminderHour?: number; wellness?: Wellness; weatherCity?: string; design?: Style; worn?: { date: string; outfit: Outfit } };
@@ -24,7 +24,7 @@ export const DEMO_ITEMS: Garment[] = [
   { id: 'demo-5', name: 'Siyah pantolon', category: 'Altlar', subtype: 'Pantolon', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], warmth: 'Orta', art: 'pantolon-siyah', demo: true },
   { id: 'demo-7', name: 'Beyaz sneaker', category: 'Ayakkabılar', subtype: 'Sneaker', color: '#F4F2ED', colorName: 'Beyaz', fit: 'Düz', styles: ['Minimal', 'Sokak stili', 'Sportif'], occasions: ['Günlük', 'Dışarıda'], warmth: 'Orta', rainReady: false, art: 'sneaker-beyaz', demo: true },
   { id: 'demo-8', name: 'Siyah loafer', category: 'Ayakkabılar', subtype: 'Loafer', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], warmth: 'Orta', rainReady: false, art: 'loafer-siyah', demo: true },
-  { id: 'demo-9', name: 'Lacivert blazer', category: 'Dış giyim', subtype: 'Blazer', color: '#19243B', colorName: 'Lacivert', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['İş', 'Dışarıda'], warmth: 'Orta', rainReady: false, art: 'blazer-lacivert', demo: true },
+  { id: 'demo-9', name: 'Lacivert blazer', category: 'Dış giyim', subtype: 'Blazer', color: '#19243B', colorName: 'Lacivert', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], warmth: 'Orta', rainReady: false, art: 'blazer-lacivert', demo: true },
   { id: 'demo-10', name: 'Gri triko', category: 'Üstler', subtype: 'Triko', color: '#858585', colorName: 'Gri', fit: 'Bol', styles: ['Minimal', 'Klasik', 'Romantik'], occasions: ['Günlük', 'İş', 'Dışarıda'], warmth: 'Sıcak', art: 'triko-gri', demo: true },
   { id: 'demo-11', name: 'Siyah deri ceket', category: 'Dış giyim', subtype: 'Ceket', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Sokak stili'], occasions: ['Günlük', 'Dışarıda'], warmth: 'Sıcak', art: 'ceket-deri', demo: true },
   { id: 'demo-12', name: 'Mavi denim ceket', category: 'Dış giyim', subtype: 'Ceket', color: '#819BAD', colorName: 'Mavi', fit: 'Düz', styles: ['Sokak stili', 'Minimal'], occasions: ['Günlük', 'Dışarıda'], warmth: 'Orta', rainReady: false, art: 'ceket-denim', demo: true },
@@ -43,65 +43,7 @@ export function refreshSamples(data: AppData): AppData {
 export const emptyData = (): AppData => ({ version: 1, items: [], preferences: { ...DEFAULT_PREFERENCES }, saved: [], rejected: [], onboarded: false });
 export const outfitId = (ids: string[], occasion: Occasion) => `${occasion}:${[...ids].sort().join('|')}`;
 
-// Local preference scoring; no external model or live trend claims.
-export function recommend(items: Garment[], preferences: Preferences, occasion: Occasion, saved: Outfit[], rejected: string[], feedback: Feedback[] = [], brands: string[] = [], options: { pinned?: string; profile?: Profile; itemBonus?: (item: Garment) => number } = {}): Outfit[] {
-  const learned = styleAffinity(feedback);
-  const preferredStyles = new Set(preferences.styles);
-  const preferredFits = new Set(preferences.fits);
-  const preferredBrands = new Set(brands);
-  const neutral = new Set(['Ekru', 'Siyah', 'Beyaz', 'Kahve']);
-  const rejectedIds = new Set(rejected);
-  const liked = new Map<string, number>();
-  saved.forEach(outfit => outfit.itemIds.forEach(id => liked.set(id, (liked.get(id) ?? 0) + 1)));
-  const byCategory = new Map<Category, Garment[]>();
-  const itemScores = new Map<Garment, number>();
-  for (const item of items) {
-    if (item.laundry || !item.occasions.includes(occasion)) continue;
-    if (options.profile?.collections?.length && item.collection && item.collection !== 'Unisex' && !options.profile.collections.includes(item.collection)) continue;
-    if (options.profile?.coverage === 'Daha örtücü' && item.coverage === 'Açık') continue;
-    byCategory.set(item.category, [...(byCategory.get(item.category) ?? []), item]);
-    const styleHits = item.styles.filter(style => preferredStyles.has(style)).length * 3;
-    const clothing = item.category === 'Ayakkabılar' || preferredFits.has(item.fit) ? 2 : 0;
-    const familiarBrand = item.brand && preferredBrands.has(item.brand) ? 2 : 0;
-    const learnedWeight = item.styles.reduce((sum, style) => sum + (learned[style] ?? 0), 0);
-    itemScores.set(item, styleHits + clothing + Math.min(liked.get(item.id) ?? 0, 3) + learnedWeight + familiarBrand + (options.itemBonus?.(item) ?? 0));
-  }
-  const category = (name: Category) => byCategory.get(name) ?? [];
-  const shoes = category('Ayakkabılar');
-  const bases = category('Üstler').flatMap(top => category('Altlar').map(bottom => [top, bottom]));
-  bases.push(...category('Elbiseler').map(dress => [dress]));
-  const pinnedExtra = options.pinned ? items.find(item => item.id === options.pinned && ['Dış giyim', 'Çantalar', 'Aksesuarlar'].includes(item.category) && itemScores.has(item)) : undefined;
-  const ranked = bases.flatMap(base => shoes.map(shoe => [...base, shoe, ...(pinnedExtra ? [pinnedExtra] : [])])).map(parts => {
-    const id = outfitId(parts.map(item => item.id), occasion);
-    let score = 0;
-    for (const item of parts) score += itemScores.get(item) ?? 0;
-    const accents = new Set(parts.filter(item => !neutral.has(item.colorName)).map(item => item.colorName));
-    score += accents.size <= 1 ? 4 : 0;
-    const shared = STYLES.find(style => parts.every(item => item.styles.includes(style)));
-    if (shared) score += 4;
-    const familiar = parts.every(item => item.styles.some(style => preferences.styles.includes(style)));
-    if (preferences.exploration && !familiar) score += 3;
-    const outfit: Outfit = { id, itemIds: parts.map(item => item.id), occasion,
-      title: shared === 'Klasik' ? 'Biraz daha özenli' : shared === 'Sokak stili' ? 'Sokağın ritmi' : accents.size === 0 ? 'Sade bir uyum' : 'Günün iyi fikri',
-      reason: `${shared ? `${shared} çizgideki parçalar` : 'Farklı tarzlardan parçalar'} ${accents.size <= 1 ? 'sakin bir renk dengesiyle' : 'renkli bir eşleşmeyle'} bir arada. ${familiar ? 'Seçtiğin tarzlara yakın.' : 'Alıştığın çizginin biraz dışında bir deneme.'}` };
-    return { outfit, score };
-  }).filter(entry => !rejectedIds.has(entry.outfit.id) && (!options.pinned || entry.outfit.itemIds.includes(options.pinned))).sort((a, b) => b.score - a.score || a.outfit.id.localeCompare(b.outfit.id));
-  const selected: Outfit[] = [];
-  const reused = new Map<string, number>();
-  while (ranked.length && selected.length < 12) {
-    let bestIndex = 0, bestAdjusted = -Infinity;
-    ranked.forEach((entry, index) => {
-      // Equivalent to counting shared items with every already selected outfit.
-      const repeats = entry.outfit.itemIds.reduce((sum, id) => sum + (reused.get(id) ?? 0), 0);
-      const adjusted = entry.score - repeats * 3;
-      if (adjusted > bestAdjusted) { bestAdjusted = adjusted; bestIndex = index; }
-    });
-    const chosen = ranked.splice(bestIndex, 1)[0].outfit;
-    chosen.itemIds.forEach(id => reused.set(id, (reused.get(id) ?? 0) + 1));
-    selected.push(chosen);
-  }
-  return selected;
-}
+export { recommend } from './stylist';
 // Editing keeps every outfit the piece belongs to. Only a new category breaks them, because the
 // outfit would no longer be a top, a bottom and shoes.
 export function saveItem(data: AppData, item: Garment): AppData {
@@ -153,6 +95,7 @@ const isGarment = (item: any) =>
   (item.warmth === undefined || ['Hafif', 'Orta', 'Sıcak'].includes(item.warmth)) &&
   (item.seasons === undefined || (Array.isArray(item.seasons) && item.seasons.every((s: any) => ['İlkbahar', 'Yaz', 'Sonbahar', 'Kış'].includes(s)))) &&
   (item.rainReady === undefined || typeof item.rainReady === 'boolean') &&
+  (item.wanted === undefined || typeof item.wanted === 'boolean') &&
   (item.laundry === undefined || typeof item.laundry === 'boolean') &&
   (item.lastWorn === undefined || (typeof item.lastWorn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.lastWorn))) &&
   (item.wearCount === undefined || (Number.isInteger(item.wearCount) && item.wearCount >= 0));
@@ -161,6 +104,7 @@ const isOutfit = (outfit: any) => !!outfit && typeof outfit.id === 'string' && A
 const isStoredData = (data: any, version: number) =>
   !!data && data.version === version && Array.isArray(data.items) && data.items.every(isGarment) &&
   Array.isArray(data.preferences?.styles) && Array.isArray(data.preferences?.fits) &&
+  (data.preferences.directions === undefined || (Array.isArray(data.preferences.directions) && data.preferences.directions.every((id: any) => typeof id === 'string'))) &&
   Array.isArray(data.saved) && data.saved.every(isOutfit) &&
   Array.isArray(data.rejected) &&
   (data.trips === undefined || (Array.isArray(data.trips) && data.trips.every((trip: any) => typeof trip.id === 'string' && typeof trip.name === 'string' && (trip.packed === undefined || (Array.isArray(trip.packed) && trip.packed.every((id: any) => typeof id === 'string'))) && Array.isArray(trip.outfits) && trip.outfits.every((outfit: any) => Array.isArray(outfit.itemIds) && outfit.itemIds.every((id: any) => typeof id === 'string'))))) &&
