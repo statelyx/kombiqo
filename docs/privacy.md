@@ -19,3 +19,7 @@ Cihazdaki Vision ve renk analizi fotoğrafı dışarı göndermez. Sonuçlar kı
 
 ## Gün planı, hava ve paylaşım
 Gün planları ve seçilerek aktarılan telefon takvimi bilgileri cihazda saklanır; buluta gönderilmez. Takvim izni yalnızca kullanıcı ilgili özelliği açarsa istenir. Hava tahmini istendiğinde seçilen şehir merkezi Cloudflare üzerinden MET Norway servisine iletilir. Kesin cihaz konumu alınmaz. Hava yanıtları önbelleğe alınır. İlham fotoğrafı cihazda analiz edilir ve bu akışta harici analiz servisine gönderilmez. Kombin PNG dosyası yalnızca kullanıcı paylaşım işlemini seçtiğinde sistem paylaşım ekranına verilir.
+
+
+## Dengem (kilo ve beslenme)
+Boy, kilo geçmişi, yaş, cinsiyet, hedef, beslenme tercihi, özel sağlık durumu işareti ve günlük kayıtlar gardıropla aynı yerel kayıtta tutulur; hiçbir sunucuya gönderilmez. AsyncStorage iOS'ta varsayılan olarak iCloud yedeğinin dışındadır (`RCTAsyncStorageExcludeFromBackup` ayarı değiştirilmemeli; App Store 5.1.3(ii)). HealthKit kullanılmaz. Kullanıcının aldığı yedek bu kayıtları içerir. Dengem sayfasından ayrıca silinebilir.

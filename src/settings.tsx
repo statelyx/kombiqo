@@ -28,13 +28,13 @@ export function Settings(props: Props) {
     <View style={f.panel}><Text style={f.title}>Yedekleme</Text><Text style={f.muted}>Kayıtların yalnızca bu cihazda. Telefon değiştirmeden veya uygulamayı silmeden önce yedek al.</Text>
       {props.filesAvailable && <><Action label="Fotoğraflarla yedekle" onPress={props.onExport} /><Action label="Yedek dosyasından geri yükle" onPress={props.onRestoreFile} /></>}
       <Action label={props.filesAvailable ? 'Fotoğrafsız kopyala' : 'Yedeği panoya kopyala'} onPress={props.onCopy} /><Action label="Panodaki yedeği geri yükle" onPress={props.onRestoreClipboard} />
-      <Text style={f.muted}>{props.filesAvailable ? 'Yedek dosyası kıyafetlerini, fotoğraflarını, kombinlerini ve planlarını içerir. Panoya kopyalanan yedekte fotoğraf bulunmaz. ' : ''}Geri yükleme mevcut gardırobunun yerini alır.</Text></View>
+      <Text style={f.muted}>{props.filesAvailable ? 'Yedek dosyası kıyafetlerini, fotoğraflarını, kombinlerini, planlarını ve varsa kilo ve beslenme kayıtlarını içerir. Şifreli değildir. Panoya kopyalanan yedekte fotoğraf bulunmaz. ' : ''}Geri yükleme mevcut gardırobunun yerini alır.</Text></View>
     <View style={f.panel}><Text style={f.title}>Gizlilik ve destek</Text><Text style={f.muted}>Gardırobun bu cihazda saklanır. Hava tahmini için yalnızca seçtiğin şehir iletilir.</Text>
       <Action label="Gizlilik politikası" onPress={() => open(PRIVACY_URL)} /><Action label="Destek ve iletişim" onPress={() => open(SUPPORT_URL)} /></View>
     <View style={f.panel}><Text style={f.title}>Verilerim</Text>
       {props.hiddenCount > 0 && <Action label={`${props.hiddenCount} gizlenen öneriyi geri getir`} onPress={props.onRestoreHidden} />}
       {props.hasDemo && <Action label="Örnek parçaları kaldır" onPress={props.onRemoveDemo} />}
-      <Action label="Tüm verilerimi sil" onPress={props.onDeleteAll} /><Text style={f.muted}>Kıyafetlerin, fotoğrafların, kombinlerin, planların ve profilin bu cihazdan silinir.</Text></View>
+      <Action label="Tüm verilerimi sil" onPress={props.onDeleteAll} /><Text style={f.muted}>Kıyafetlerin, fotoğrafların, kombinlerin, planların, profilin ve beslenme kayıtların bu cihazdan silinir.</Text></View>
     <Text style={[f.muted, { textAlign: 'center' }]}>Kombiqo {version}</Text>
   </>;
 }

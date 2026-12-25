@@ -1,0 +1,24 @@
+# Dengem: kalori, menü ve hedef adımları
+
+Kod: `src/wellness.ts` (hesap), `src/foods.ts` (besinler ve öğünler), `src/wellness-page.tsx` (ekran).
+
+## Hesap
+- Dinlenme enerjisi: Mifflin-St Jeor. Cinsiyet belirtilmezse iki sabitin ortası (-78) kullanılır.
+- Günlük ihtiyaç: dinlenme enerjisi × 1,2 / 1,375 / 1,55 / 1,725.
+- Kilo verme: haftada 0,25 veya 0,5 kg (1 kg ≈ 7.700 kcal). Kas: günde +250 kcal. Diğer hedefler: koruma.
+- Protein: 1,6 g/kg (koruma hedefinde 1,2), en fazla BKİ 25'e denk gelen kilo üzerinden. Yağ enerjinin %30'u, kalan karbonhidrat.
+
+## Bilerek konan sınırlar
+Bunlar kullanıcının güvenliği ve App Store 1.4.1 için var; kaldırmadan önce düşün.
+- 18 yaş altına ve özel sağlık durumu işaretleyenlere kalori, kilo hedefi veya menü gösterilmez.
+- Hedef kilo BKİ 18,5'in altına inemez. Kilo alma hedefi BKİ 30'u geçemez.
+- Kalori hedefi 1.200 (kadın) / 1.500 (diğer) altına ve günlük ihtiyacın %75'inin altına inmez.
+- Yöntem, kaynaklar ve doktora danışma notu ekranda görünür.
+
+## Öğünler
+Öğünlerin ayrı bir kalori değeri yoktur, toplamlar her zaman malzemelerden hesaplanır. Menü her gün farklı üçer seçeneğe bakar ve kalori ile protein hedefine en yakın dörtlüyü seçer. Yeni öğün eklerken testler her beslenme biçimi ve kısıtlama için en az iki seçenek kaldığını denetler.
+
+## App Store
+- Uygulama kategorisi Sağlık ve Fitness yapılırsa App Store Connect'te "Regulated Medical Devices" beyanı istenir. Kombiqo tıbbi cihaz değildir.
+- Yaş derecelendirmesindeki tıbbi/sağlık konuları sorusu bu bölüme göre yeniden yanıtlanmalıdır.
+- Veri cihazdan çıkmadığı için gizlilik etiketinde sağlık verisi "toplanıyor" sayılmaz. Bu değişirse etiket de değişmelidir.

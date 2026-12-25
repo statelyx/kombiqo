@@ -1,0 +1,93 @@
+// Nutrition values are per 100 g of the edible portion: energy (kcal), protein, carbohydrate and fat (g).
+// Source: USDA FoodData Central, SR Legacy. Meals are never given a value of their own:
+// their totals are always the sum of these ingredients.
+export type Contains = 'et' | 'balık' | 'süt' | 'yumurta' | 'gluten' | 'kuruyemiş' | 'bal';
+export type Food = { name: string; per100: [kcal: number, protein: number, carbs: number, fat: number]; contains?: Contains[]; portion: number; unit?: string; step?: number };
+export type Slot = 'Kahvaltı' | 'Öğle' | 'Akşam' | 'Ara öğün';
+export const SLOTS: Slot[] = ['Kahvaltı', 'Öğle', 'Akşam', 'Ara öğün'];
+export type Meal = { id: string; name: string; slot: Slot; parts: [food: string, grams: number][] };
+
+export const FOODS: Record<string, Food> = {
+  yumurta: { name: 'Yumurta', per100: [143, 12.6, 0.7, 9.5], contains: ['yumurta'], portion: 50, unit: 'adet', step: 50 },
+  beyazPeynir: { name: 'Beyaz peynir', per100: [265, 14.2, 3.9, 21.5], contains: ['süt'], portion: 30 },
+  yogurt: { name: 'Yoğurt', per100: [61, 3.5, 4.7, 3.3], contains: ['süt'], portion: 200 },
+  suzme: { name: 'Süzme yoğurt', per100: [97, 9, 4, 5], contains: ['süt'], portion: 150 },
+  sut: { name: 'Yarım yağlı süt', per100: [50, 3.3, 4.8, 2], contains: ['süt'], portion: 200 },
+  soyaSutu: { name: 'Soya içeceği', per100: [54, 3.3, 6.3, 1.8], portion: 200 },
+  ekmek: { name: 'Tam buğday ekmeği', per100: [252, 12.5, 42.7, 3.5], contains: ['gluten'], portion: 30, unit: 'dilim', step: 30 },
+  yulaf: { name: 'Yulaf ezmesi', per100: [379, 13.2, 67.7, 6.5], contains: ['gluten'], portion: 40 },
+  bulgur: { name: 'Bulgur (pişmiş)', per100: [83, 3.1, 18.6, 0.2], contains: ['gluten'], portion: 150 },
+  pirinc: { name: 'Pirinç (pişmiş)', per100: [130, 2.7, 28.2, 0.3], portion: 150 },
+  makarna: { name: 'Tam buğday makarna (pişmiş)', per100: [149, 6, 30.1, 1.7], contains: ['gluten'], portion: 150 },
+  patates: { name: 'Haşlanmış patates', per100: [87, 1.9, 20.1, 0.1], portion: 150 },
+  mercimek: { name: 'Mercimek (pişmiş)', per100: [116, 9, 20.1, 0.4], portion: 150 },
+  nohut: { name: 'Nohut (pişmiş)', per100: [164, 8.9, 27.4, 2.6], portion: 150 },
+  fasulye: { name: 'Kuru fasulye (pişmiş)', per100: [139, 9.7, 25.1, 0.4], portion: 150 },
+  tofu: { name: 'Tofu', per100: [144, 17.3, 2.8, 8.7], portion: 100 },
+  tavuk: { name: 'Tavuk göğsü (pişmiş)', per100: [165, 31, 0, 3.6], contains: ['et'], portion: 120 },
+  hindi: { name: 'Hindi göğsü (pişmiş)', per100: [147, 30.1, 0, 2.1], contains: ['et'], portion: 120 },
+  kiyma: { name: 'Az yağlı dana kıyma (pişmiş)', per100: [217, 26.1, 0, 11.8], contains: ['et'], portion: 100 },
+  somon: { name: 'Somon (pişmiş)', per100: [206, 22.1, 0, 12.4], contains: ['balık'], portion: 130 },
+  ton: { name: 'Ton balığı (suda)', per100: [116, 25.5, 0, 0.8], contains: ['balık'], portion: 80 },
+  zeytinyagi: { name: 'Zeytinyağı', per100: [884, 0, 0, 100], portion: 10, step: 1 },
+  zeytin: { name: 'Siyah zeytin', per100: [116, 0.8, 6, 10.9], portion: 25 },
+  avokado: { name: 'Avokado', per100: [160, 2, 8.5, 14.7], portion: 70 },
+  ceviz: { name: 'Ceviz içi', per100: [654, 15.2, 13.7, 65.2], contains: ['kuruyemiş'], portion: 20 },
+  badem: { name: 'Badem', per100: [579, 21.2, 21.6, 49.9], contains: ['kuruyemiş'], portion: 20 },
+  findik: { name: 'Fındık içi', per100: [628, 15, 16.7, 60.8], contains: ['kuruyemiş'], portion: 20 },
+  domates: { name: 'Domates', per100: [18, 0.9, 3.9, 0.2], portion: 120 },
+  salatalik: { name: 'Salatalık', per100: [15, 0.7, 3.6, 0.1], portion: 100 },
+  biber: { name: 'Yeşil biber', per100: [20, 0.9, 4.6, 0.2], portion: 60 },
+  marul: { name: 'Marul', per100: [15, 1.4, 2.9, 0.2], portion: 60 },
+  sogan: { name: 'Kuru soğan', per100: [40, 1.1, 9.3, 0.1], portion: 50 },
+  havuc: { name: 'Havuç', per100: [41, 0.9, 9.6, 0.2], portion: 80 },
+  ispanak: { name: 'Ispanak', per100: [23, 2.9, 3.6, 0.4], portion: 150 },
+  brokoli: { name: 'Brokoli (pişmiş)', per100: [35, 2.4, 7.2, 0.4], portion: 150 },
+  muz: { name: 'Muz', per100: [89, 1.1, 22.8, 0.3], portion: 120 },
+  elma: { name: 'Elma', per100: [52, 0.3, 13.8, 0.2], portion: 180 },
+  portakal: { name: 'Portakal', per100: [47, 0.9, 11.8, 0.1], portion: 150 },
+  cilek: { name: 'Çilek', per100: [32, 0.7, 7.7, 0.3], portion: 150 },
+  hurma: { name: 'Hurma', per100: [277, 1.8, 75, 0.2], portion: 24 },
+  bal: { name: 'Bal', per100: [304, 0.3, 82.4, 0], contains: ['bal'], portion: 10 },
+};
+
+export const MEALS: Meal[] = [
+  { id: 'k-klasik', name: 'Klasik kahvaltı tabağı', slot: 'Kahvaltı', parts: [['yumurta', 100], ['beyazPeynir', 30], ['ekmek', 60], ['zeytin', 20], ['domates', 100], ['salatalik', 100]] },
+  { id: 'k-menemen', name: 'Menemen ve ekmek', slot: 'Kahvaltı', parts: [['yumurta', 150], ['domates', 150], ['biber', 60], ['zeytinyagi', 7], ['ekmek', 60]] },
+  { id: 'k-yulaf', name: 'Muzlu yulaf kasesi', slot: 'Kahvaltı', parts: [['yulaf', 50], ['sut', 200], ['muz', 100], ['ceviz', 10]] },
+  { id: 'k-suzme', name: 'Meyveli süzme yoğurt', slot: 'Kahvaltı', parts: [['suzme', 250], ['cilek', 150], ['muz', 60], ['bal', 10]] },
+  { id: 'k-omlet', name: 'Ispanaklı omlet ve patates', slot: 'Kahvaltı', parts: [['yumurta', 150], ['ispanak', 100], ['zeytinyagi', 5], ['patates', 120]] },
+  { id: 'k-avokado', name: 'Avokadolu, nohutlu tost', slot: 'Kahvaltı', parts: [['ekmek', 60], ['avokado', 60], ['nohut', 80], ['domates', 100]] },
+  { id: 'k-tofu', name: 'Sebzeli tofu sote ve patates', slot: 'Kahvaltı', parts: [['tofu', 150], ['biber', 60], ['domates', 100], ['zeytinyagi', 4], ['patates', 100]] },
+  { id: 'k-soya', name: 'Soya içecekli yulaf', slot: 'Kahvaltı', parts: [['yulaf', 55], ['soyaSutu', 220], ['cilek', 120], ['hurma', 16]] },
+  { id: 'k-nohut', name: 'Zeytinli nohut kahvaltısı', slot: 'Kahvaltı', parts: [['nohut', 150], ['zeytin', 25], ['domates', 120], ['salatalik', 100], ['zeytinyagi', 5]] },
+
+  { id: 'o-tavuk', name: 'Tavuklu bulgur kasesi', slot: 'Öğle', parts: [['tavuk', 130], ['bulgur', 180], ['marul', 60], ['domates', 100], ['zeytinyagi', 8]] },
+  { id: 'o-mercimek', name: 'Mercimek yemeği ve yoğurt', slot: 'Öğle', parts: [['mercimek', 250], ['sogan', 40], ['havuc', 50], ['zeytinyagi', 7], ['yogurt', 150]] },
+  { id: 'o-ton', name: 'Ton balıklı fasulye salatası', slot: 'Öğle', parts: [['ton', 110], ['fasulye', 130], ['sogan', 30], ['marul', 80], ['domates', 100], ['zeytinyagi', 8]] },
+  { id: 'o-kofte', name: 'Izgara köfte, piyaz ve salata', slot: 'Öğle', parts: [['kiyma', 110], ['fasulye', 110], ['sogan', 30], ['domates', 120], ['zeytinyagi', 4]] },
+  { id: 'o-hindi', name: 'Hindili tam buğday sandviç', slot: 'Öğle', parts: [['ekmek', 90], ['hindi', 100], ['beyazPeynir', 20], ['marul', 40], ['domates', 80]] },
+  { id: 'o-nohut', name: 'Nohutlu pilav ve salata', slot: 'Öğle', parts: [['nohut', 160], ['pirinc', 130], ['salatalik', 100], ['domates', 100], ['zeytinyagi', 6]] },
+  { id: 'o-tofu', name: 'Tofulu pirinç kasesi', slot: 'Öğle', parts: [['tofu', 160], ['pirinc', 150], ['brokoli', 120], ['havuc', 50], ['zeytinyagi', 4]] },
+  { id: 'o-fasulye', name: 'Kuru fasulye ve bulgur', slot: 'Öğle', parts: [['fasulye', 220], ['bulgur', 130], ['sogan', 40], ['domates', 80], ['zeytinyagi', 8]] },
+  { id: 'o-patates', name: 'Mercimekli patates salatası', slot: 'Öğle', parts: [['mercimek', 200], ['patates', 150], ['marul', 60], ['sogan', 30], ['zeytinyagi', 9]] },
+
+  { id: 'a-somon', name: 'Fırın somon, patates ve brokoli', slot: 'Akşam', parts: [['somon', 140], ['patates', 150], ['brokoli', 150], ['zeytinyagi', 4]] },
+  { id: 'a-tavuk', name: 'Sebzeli tavuk sote ve pilav', slot: 'Akşam', parts: [['tavuk', 140], ['biber', 80], ['domates', 120], ['sogan', 40], ['pirinc', 120], ['zeytinyagi', 8]] },
+  { id: 'a-ispanak', name: 'Kıymalı ıspanak ve yoğurt', slot: 'Akşam', parts: [['ispanak', 250], ['kiyma', 90], ['sogan', 40], ['pirinc', 40], ['zeytinyagi', 4], ['yogurt', 150]] },
+  { id: 'a-makarna', name: 'Domatesli, peynirli makarna', slot: 'Akşam', parts: [['makarna', 200], ['domates', 150], ['beyazPeynir', 45], ['zeytinyagi', 5], ['marul', 60]] },
+  { id: 'a-hindi', name: 'Hindi, bulgur ve mevsim salata', slot: 'Akşam', parts: [['hindi', 150], ['bulgur', 150], ['marul', 80], ['havuc', 50], ['zeytinyagi', 9]] },
+  { id: 'a-nohut', name: 'Ispanaklı nohut yemeği', slot: 'Akşam', parts: [['nohut', 190], ['ispanak', 200], ['domates', 100], ['sogan', 40], ['zeytinyagi', 7]] },
+  { id: 'a-tofu', name: 'Brokolili tofu sote ve patates', slot: 'Akşam', parts: [['tofu', 180], ['brokoli', 150], ['biber', 60], ['patates', 150], ['zeytinyagi', 4]] },
+  { id: 'a-mercimek', name: 'Mercimekli pirinç ve kaşık salata', slot: 'Akşam', parts: [['mercimek', 200], ['pirinc', 100], ['sogan', 50], ['domates', 120], ['salatalik', 100], ['zeytinyagi', 9]] },
+  { id: 'a-omlet', name: 'Sebzeli omlet ve bulgur', slot: 'Akşam', parts: [['yumurta', 150], ['biber', 80], ['domates', 100], ['bulgur', 150], ['zeytinyagi', 6]] },
+
+  { id: 's-elma', name: 'Elma ve badem', slot: 'Ara öğün', parts: [['elma', 180], ['badem', 20]] },
+  { id: 's-yogurt', name: 'Süzme yoğurt ve çilek', slot: 'Ara öğün', parts: [['suzme', 180], ['cilek', 100]] },
+  { id: 's-muz', name: 'Muz ve süt', slot: 'Ara öğün', parts: [['muz', 110], ['sut', 200]] },
+  { id: 's-peynir', name: 'Peynirli söğüş tabağı', slot: 'Ara öğün', parts: [['beyazPeynir', 50], ['salatalik', 120], ['domates', 120]] },
+  { id: 's-hurma', name: 'Hurma ve ceviz', slot: 'Ara öğün', parts: [['hurma', 32], ['ceviz', 16]] },
+  { id: 's-nohut', name: 'Baharatlı nohut ve havuç', slot: 'Ara öğün', parts: [['nohut', 90], ['havuc', 80], ['zeytinyagi', 2]] },
+  { id: 's-soya', name: 'Çilekli soya içeceği', slot: 'Ara öğün', parts: [['soyaSutu', 250], ['cilek', 150]] },
+  { id: 's-portakal', name: 'Portakal ve avokado', slot: 'Ara öğün', parts: [['portakal', 180], ['avokado', 60]] },
+];
