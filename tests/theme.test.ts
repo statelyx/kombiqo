@@ -21,7 +21,7 @@ describe('style designs', () => {
   it('rebuilds sheets made earlier, also those made from another sheet', () => {
     const first = themed(() => ({ page: { color: C.ink, radius: T.r(20) } })), second = themed(() => ({ ...first, extra: C.bg }));
     applyTheme('Sokak stili');
-    expect(first.page).toEqual({ color: themeFor('Sokak stili').colors.ink, radius: 9 });
+    expect(first.page).toEqual({ color: themeFor('Sokak stili').colors.ink, radius: 14 });
     expect(second.page).toBe(first.page); expect(second.extra).toBe(C.bg);
     applyTheme();
     expect(first.page).toEqual({ color: '#282F29', radius: 20 });

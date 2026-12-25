@@ -14,6 +14,8 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
   const [index, setIndex] = useState(start), [failed, setFailed] = useState(false);
   const engine = useRef<StageEngine>(undefined), request = useRef(0), last = useRef(0), asleep = useRef(paused);
   asleep.current = paused;
+  // Where to go once the stage is ready.
+  const wanted = useRef<number>(undefined);
   const latest = useRef({ items, stage }); latest.current = { items, stage };
   const wake = useMemo(() => () => {
     if (request.current || !engine.current || asleep.current) return;
@@ -35,6 +37,7 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
       made.setItems(latest.current.items, start); made.onIndex = setIndex; made.onDirty = wake;
       engine.current = made;
       if (mode === 'rack') made.scroll = start + 1.4;
+      if (wanted.current !== undefined) made.go(wanted.current);
       void AccessibilityInfo.isReduceMotionEnabled().then(calm => { made.calm = calm; wake(); });
       wake();
     } catch { setFailed(true); }
@@ -47,51 +50,69 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
     const calm = AccessibilityInfo.addEventListener('reduceMotionChanged', value => { if (engine.current) engine.current.calm = value; });
     return () => { active.remove(); calm.remove(); cancelAnimationFrame(request.current); request.current = 0; engine.current?.close(); engine.current = undefined; };
   }, []);
-  const go = (next: number) => { engine.current?.go(next); wake(); };
+  const go = (next: number) => { if (engine.current) engine.current.go(next); else wanted.current = next; wake(); };
   return { engine, index, failed, create, wake, go };
 }
 
-function Arrow({ icon, label, disabled, color, onPress }: { icon: 'chevron-back' | 'chevron-forward' | 'sync-outline'; label: string; disabled?: boolean; color: string; onPress: () => void }) {
+function Arrow({ icon, label, disabled, color, onPress }: { icon: 'chevron-back' | 'chevron-forward' | 'sync-outline' | 'expand-outline'; label: string; disabled?: boolean; color: string; onPress: () => void }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: color, alignItems: 'center', justifyContent: 'center', opacity: disabled ? .25 : pressed ? .5 : 1 })}><Ionicons name={icon} size={20} color={color} /></Pressable>;
 }
 
+type RackProps = {
+  items: Garment[]; stage: Theme['stage']; paused: boolean; onOpen: (item: Garment) => void; onFail: () => void;
+  /** Brings this piece forward, e.g. one that was just added or picked from a list. */
+  focus?: string; onFocused?: () => void; onIndex?: (index: number) => void;
+  /** Fills the screen instead of a card. `inset` is the part covered by the page's own bars. */
+  full?: { height: number; top: number; bottom: number }; onFull?: () => void;
+  /** The page around the stage: held while a finger is on it, moved along when that finger goes up or down. */
+  page?: { hold: (holding: boolean) => void; drag: (dy: number, speed?: number) => void };
+};
 // The wardrobe as a line of hanging clothes. Swipe along it, tap a piece to take it in your hand.
-export function WardrobeStage({ items, stage, paused, onOpen, onFail }: { items: Garment[]; stage: Theme['stage']; paused: boolean; onOpen: (item: Garment) => void; onFail: () => void }) {
-  const { engine, index, failed, create, wake, go } = useStage('rack', items, stage, paused);
-  const [width, setWidth] = useState(0), height = Math.round(Math.min(520, Math.max(400, width * 1.24)));
-  const from = useRef(0), live = useRef({ width, height, items, onOpen }); live.current = { width, height, items, onOpen };
+export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onFocused, onIndex, full, onFull, page }: RackProps) {
+  const { engine, index, failed, create, wake, go } = useStage('rack', items, stage, paused, Math.max(0, full && focus ? items.findIndex(item => item.id === focus) : 0));
+  const [width, setWidth] = useState(0), height = full?.height ?? Math.round(Math.min(520, Math.max(400, width * 1.24)));
+  const from = useRef(0), way = useRef<'x' | 'y' | undefined>(undefined), live = useRef({ width, height, items, onOpen, page }); live.current = { width, height, items, onOpen, page };
   useEffect(() => { if (failed) onFail(); }, [failed]);
-  const pan = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
-    onPanResponderTerminationRequest: (_, g) => Math.abs(g.dy) > Math.abs(g.dx),
-    onPanResponderGrant: () => { if (engine.current) from.current = engine.current.scroll; },
-    onPanResponderMove: (_, g) => {
-      const e = engine.current; if (!e || Math.abs(g.dx) < 6) return;
-      e.dragging = true;
-      const end = live.current.items.length - 1, raw = from.current - g.dx / (live.current.width * .46);
-      e.scroll = raw < 0 ? raw * .35 : raw > end ? end + (raw - end) * .35 : raw; wake();
-    },
-    onPanResponderRelease: (event, g) => {
-      const e = engine.current; if (!e) return;
-      if (!e.dragging && Math.abs(g.dy) < 8) {
-        const { locationX: x, locationY: y } = event.nativeEvent, hit = e.pick(x / live.current.width * 2 - 1, 1 - y / live.current.height * 2);
-        if (hit) { if (hit.index === Math.round(e.scroll)) live.current.onOpen(live.current.items[hit.index]); else go(hit.index); }
-      } else if (e.dragging) go(Math.round(Math.max(from.current - 3, Math.min(from.current + 3, e.scroll - g.vx * .9))));
-      e.dragging = false; wake();
-    },
-    onPanResponderTerminate: () => { const e = engine.current; if (e) { e.dragging = false; go(Math.round(e.scroll)); } },
-  }), []);
+  useEffect(() => { onIndex?.(index); }, [index]);
+  useEffect(() => { const at = focus ? items.findIndex(item => item.id === focus) : -1; if (at >= 0) { go(at); onFocused?.(); } }, [focus, items]);
+  const pan = useMemo(() => {
+    const leave = () => { live.current.page?.hold(false); };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => { way.current = undefined; live.current.page?.hold(true); if (engine.current) from.current = engine.current.scroll; },
+      onPanResponderMove: (_, g) => {
+        // The first few points decide: along the line, or the page itself. It never does both.
+        if (!way.current) { if (Math.hypot(g.dx, g.dy) < 7) return; way.current = Math.abs(g.dy) > Math.abs(g.dx) * 1.2 ? 'y' : 'x'; }
+        if (way.current === 'y') { live.current.page?.drag(g.dy); return; }
+        const e = engine.current; if (!e) return;
+        e.dragging = true;
+        const end = live.current.items.length - 1, raw = from.current - g.dx / (live.current.width * .46);
+        e.scroll = raw < 0 ? raw * .35 : raw > end ? end + (raw - end) * .35 : raw; wake();
+      },
+      onPanResponderRelease: (event, g) => {
+        leave();
+        if (way.current === 'y') { live.current.page?.drag(g.dy, g.vy); return; }
+        const e = engine.current; if (!e) return;
+        if (!way.current) {
+          const { locationX: x, locationY: y } = event.nativeEvent, hit = e.pick(x / live.current.width * 2 - 1, 1 - y / live.current.height * 2);
+          if (hit) { if (hit.index === Math.round(e.scroll)) live.current.onOpen(live.current.items[hit.index]); else go(hit.index); }
+        } else go(Math.round(Math.max(from.current - 3, Math.min(from.current + 3, e.scroll - g.vx * .9))));
+        e.dragging = false; wake();
+      },
+      onPanResponderTerminate: () => { leave(); const e = engine.current; if (e) { e.dragging = false; go(Math.round(e.scroll)); } },
+    });
+  }, []);
   const item = items[index];
-  return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height, borderRadius: T.r(26), overflow: 'hidden', backgroundColor: stage.wall }}>
-    <StageBackdrop stage={stage} width={width} height={height} />
+  return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height, borderRadius: full ? 0 : T.r(26), overflow: 'hidden', backgroundColor: stage.wall }}>
+    <StageBackdrop stage={stage} width={width} height={height} horizon={full ? .7 : .66} />
     {width > 0 && !failed && <GLView style={StyleSheet.absoluteFill} onContextCreate={create} />}
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityRole="adjustable" accessibilityLabel="Askıdaki kıyafetlerin" accessibilityValue={{ text: item ? `${item.name}, ${index + 1} / ${items.length}` : '' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'activate') { if (item) onOpen(item); } else go(index + (nativeEvent.actionName === 'increment' ? 1 : -1)); }} />
-    {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18, right: '34%' }}>
+    {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18 + (full?.top ?? 0), right: '34%' }}>
       <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{item.category.toLocaleUpperCase('tr')}</Text>
       <Text numberOfLines={3} style={{ ...T.title(27), color: stage.ink }}>{item.name}</Text>
     </View>}
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    {onFull && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="expand-outline" label="Gardırobu tam ekran aç" color={stage.ink} onPress={onFull} /></View>}
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 14 + (full?.bottom ?? 0), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <Arrow icon="chevron-back" label="Önceki parça" color={stage.ink} disabled={index <= 0} onPress={() => go(index - 1)} />
       <Text style={{ color: stage.ink, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{index + 1} / {items.length}</Text>
       <Arrow icon="chevron-forward" label="Sonraki parça" color={stage.ink} disabled={index >= items.length - 1} onPress={() => go(index + 1)} />

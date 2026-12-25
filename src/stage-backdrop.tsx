@@ -11,8 +11,8 @@ export function StageBackdrop({ stage, width, height, horizon = .66 }: { stage: 
   const rows = (depths: number[], opacity: number, thick = 1) => depths.map(depth => <Line key={`d${depth}`} x1={0} x2={width} y1={line + below * depth} y2={line + below * depth} stroke={detail} strokeWidth={thick} strokeOpacity={opacity} />);
   return <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
     <Defs>
-      <LinearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={floor} /><Stop offset="1" stopColor={pattern === 'kort' || pattern === 'şerit' ? floor : wall} /></LinearGradient>
-      <RadialGradient id="glow" cx="38%" cy="40%" r="62%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={pattern === 'şerit' ? .28 : .5} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient>
+      <LinearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={floor} /><Stop offset="1" stopColor={pattern === 'kort' || pattern === 'rampa' ? floor : wall} /></LinearGradient>
+      <RadialGradient id="glow" cx="38%" cy="40%" r="62%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={.5} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient>
       <LinearGradient id="drape" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor={detail} stopOpacity={.95} /><Stop offset=".45" stopColor={wall} /><Stop offset="1" stopColor={detail} stopOpacity={.55} /></LinearGradient>
     </Defs>
     <Rect width={width} height={height} fill={wall} />
@@ -24,6 +24,6 @@ export function StageBackdrop({ stage, width, height, horizon = .66 }: { stage: 
     {pattern === 'stüdyo' && <G>{rays(6, width * .22, .8)}{rows([.1, .3, .62], .8)}</G>}
     {pattern === 'çizgili' && <G><Rect y={line - 13} width={width} height={13} fill={detail} /><Rect y={line - 1} width={width} height={1.5} fill={ink} fillOpacity={.18} />{rays(4, width * .3, .35)}</G>}
     {pattern === 'kort' && <G><Rect y={line - 5} width={width} height={5} fill={detail} />{rows([court], 1, 4)}<Line x1={middle - width * .3} y1={line} x2={middle - width * .75} y2={height} stroke={detail} strokeWidth={5} /><Line x1={middle + width * .3} y1={line} x2={middle + width * .75} y2={height} stroke={detail} strokeWidth={5} /><Line x1={middle} y1={line} x2={middle} y2={line + below * court} stroke={detail} strokeWidth={4} /></G>}
-    {pattern === 'şerit' && <G><Rect y={line - 20} width={width} height={20} fill={wall} />{Array.from({ length: Math.ceil(width / 34) + 1 }, (_, i) => <Path key={i} d={`M${i * 34 - 20} ${line} l20 -20 h17 l-20 20 Z`} fill={detail} />)}</G>}
+    {pattern === 'rampa' && <G><Path d={`M${width * .5} ${line} C${width * .74} ${line} ${width * .9} ${line - height * .1} ${width} ${line - height * .3} V${line} Z`} fill={floor} fillOpacity={.75} /><Path d={`M${width * .5} ${line} C${width * .74} ${line} ${width * .9} ${line - height * .1} ${width} ${line - height * .3}`} stroke={detail} strokeWidth={4} fill="none" /><Rect y={line - 1} width={width} height={2.5} fill={detail} />{rows([.45], .7, 2)}</G>}
   </Svg>;
 }

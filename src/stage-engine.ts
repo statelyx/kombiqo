@@ -114,13 +114,16 @@ export class StageEngine {
   go(index: number) { this.goal = clamp(index, 0, Math.max(0, this.items.length - 1)); }
 
   private get halfHeight() { return this.gl.drawingBufferHeight / Math.max(1, this.gl.drawingBufferWidth); }
-  private get size() { return this.mode === 'solo' ? Math.min(1.3, this.halfHeight * .84) : 1; }
+  private get size() { return this.mode === 'solo' ? Math.min(1.3, this.halfHeight * .84) : this.tall ? 1.24 : 1; }
+  // A rack that fills the screen of a phone.
+  private get tall() { return this.mode === 'rack' && this.halfHeight > 1.6; }
   // The line rises to the right and away from the viewer, straight enough to also read as a rod.
   private along(d: number): Vec {
     if (this.mode === 'solo') return { x: d * 2.3, y: this.halfHeight * .66 + d * .32, z: -Math.abs(d) * .5 };
+    if (this.tall) return { x: -.24 + 1.12 * d, y: this.halfHeight * .44 + .52 * d, z: -1.3 * d };
     return { x: -.28 + .92 * d, y: this.halfHeight * .5 + .5 * d, z: -1.3 * d };
   }
-  private get floor() { return -this.halfHeight * (this.mode === 'solo' ? .42 : .74); }
+  private get floor() { return -this.halfHeight * (this.mode === 'solo' ? .42 : this.tall ? .5 : .74); }
   private get plinth() { return this.mode === 'solo' ? .34 : .36; }
   // Where a piece is held: on the line, or on top of its plinth.
   private hold(index: number, stand = stands(this.items[index])): Vec {
