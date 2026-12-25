@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { GLView, ExpoWebGLRenderingContext } from 'expo-gl';
 import type { Garment } from './domain';
 import { GarmentArt } from './garment-art';
+import { kindOf } from './kinds';
 import { StageBackdrop } from './stage-backdrop';
 import { stands } from './stage-art';
 import { StageEngine } from './stage-engine';
@@ -109,7 +110,7 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
     {width > 0 && !failed && <GLView style={StyleSheet.absoluteFill} onContextCreate={create} />}
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityRole="adjustable" accessibilityLabel="Askıdaki kıyafetlerin" accessibilityValue={{ text: item ? `${item.name}, ${index + 1} / ${items.length}` : '' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'activate') { if (item) onOpen(item); } else go(index + (nativeEvent.actionName === 'increment' ? 1 : -1)); }} />
     {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18 + (full?.top ?? 0), right: '34%' }}>
-      <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{item.wanted ? 'ALMAK İSTİYORUM' : item.category.toLocaleUpperCase('tr')}</Text>
+      <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{item.wanted ? 'ALMAK İSTİYORUM' : (item.category === 'Dış giyim' ? kindOf(item) : item.category).toLocaleUpperCase('tr')}</Text>
       <Text numberOfLines={3} style={{ ...T.title(27), color: stage.ink }}>{item.name}</Text>
     </View>}
     {onFull && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="expand-outline" label="Gardırobu tam ekran aç" color={stage.ink} onPress={onFull} /></View>}
@@ -137,6 +138,9 @@ export function GarmentStage({ item, items, stage, height, onShow, onHold }: { i
   /** Looks at a solid piece from both sides and comes back to the front. */
   const lookAround = () => { stopTour(); [TURN * .9, -TURN * .9, 0].forEach((goal, i) => tour.current.push(setTimeout(() => { if (engine.current) { engine.current.spinGoal = goal; wake(); } }, i * 620))); };
   useEffect(() => stopTour, []);
+  // A piece with a body shows it once by itself, so the person knows it can be turned.
+  const shown = items[index]?.id;
+  useEffect(() => { tour.current.push(setTimeout(() => { const e = engine.current; if (e && !e.calm && e.spinGoal === 0 && e.solid(Math.round(e.goal))) lookAround(); }, 1100)); return stopTour; }, [shown]);
   const held = useRef<{ u: number; v: number } | undefined>(undefined), base = useRef({ spin: 0, zoom: 1, pinch: 0 });
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false,

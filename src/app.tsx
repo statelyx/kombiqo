@@ -48,6 +48,7 @@ import { pressDisclosure } from './press-domain';
 import { useFonts } from 'expo-font';
 import * as SystemUI from 'expo-system-ui';
 import { FONTS } from './fonts';
+import { byKind, kindOf, kindsIn } from './kinds';
 import { WardrobeStage } from './wardrobe-stage';
 import { FullWardrobe } from './full-wardrobe';
 import { Greeting } from './greeting';
@@ -118,6 +119,7 @@ function Main() {
   const [workshop, setWorkshop] = useState<Outfit | null>(null);
   const [pinned, setPinned] = useState<string>();
   const [forecast, setForecast] = useState<Forecast>();
+  const [kind, setKind] = useState<string>();
   const [wide, setWide] = useState(false), [fresh, setFresh] = useState<string>(), [greeting, setGreeting] = useState(false);
   const scroll = useRef<Hold>(null), wideAt = useRef<string>(undefined), back = useRef(false), wish = useRef(false);
   const mounted = useRef(true);
@@ -171,7 +173,7 @@ function Main() {
     if (!ready) return;
     const now = data.items.filter(onShelf).map(item => item.id), added = shelf.current ? now.filter(id => !shelf.current!.has(id)) : [];
     shelf.current = new Set(now);
-    if (added.length && added.length < 7 && added.length < now.length) { setFilter('Tümü'); setListed(false); setQuery(''); setFresh(added[added.length - 1]); }
+    if (added.length && added.length < 7 && added.length < now.length) { setFilter('Tümü'); setKind(undefined); setListed(false); setQuery(''); setFresh(added[added.length - 1]); }
   }, [ready, data.items]);
   // What is added counts as owned, unless the person came to add something they only want.
   useEffect(() => { if (!editor) wish.current = false; }, [editor]);
@@ -185,11 +187,14 @@ function Main() {
     const groups = new Map<Category, Garment[]>();
     for (const item of data.items) {
       if (filter !== 'Tümü' && item.category !== filter) continue;
+      if (kind && filter !== 'Tümü' && kindOf(item) !== kind) continue;
       if (needle && !`${item.name} ${item.colorName}`.toLocaleLowerCase('tr').includes(needle)) continue;
       groups.set(item.category, [...(groups.get(item.category) ?? []), item]);
     }
+    for (const [category, list] of groups) groups.set(category, byKind(list));
     return { groups, total: [...groups.values()].reduce((sum, list) => sum + list.length, 0), line: CATEGORIES.flatMap(category => groups.get(category) ?? []).filter(onShelf) };
-  }, [data.items, filter, query]);
+  }, [data.items, filter, query, kind]);
+  const kinds = useMemo(() => filter === 'Tümü' ? [] : kindsIn(data.items.filter(item => item.category === filter)), [data.items, filter]);
   const demo = data.items.some(item => item.demo), rack = !listed && !stageFailed && (rails.line.length > 0 || !rails.total);
   const plain = useMemo(() => data.items.filter(item => !onShelf(item)), [data.items]);
   // Makes product pictures one after the other. A piece whose picture fails stays in the list with its own photo.
@@ -321,7 +326,8 @@ function Main() {
         {closet === 'İçgörü' && <Insight data={data} onGarment={setHeld} onCombine={item => discover({ item })} onClean={item => setData(previous => ({ ...previous, items: previous.items.map(entry => entry.id === item.id ? { ...entry, laundry: false } : entry) }))} />}
         {closet === 'Parçalarım' && !data.items.length && start}
         {closet === 'Parçalarım' && data.items.length > 0 && <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>{(['Tümü', ...CATEGORIES] as const).map(category => <Chip key={category} label={category} selected={filter === category} onPress={() => setFilter(category)} />)}</ScrollView>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>{(['Tümü', ...CATEGORIES] as const).map(category => <Chip key={category} label={category} selected={filter === category} onPress={() => { setFilter(category); setKind(undefined); }} />)}</ScrollView>
+          {kinds.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.chips, { marginTop: -8 }]}>{kinds.map(value => <Chip key={value} label={value} selected={kind === value} onPress={() => setKind(kind === value ? undefined : value)} />)}</ScrollView>}
           {!rails.total && <Empty title={query ? 'Bu parça görünmüyor' : 'Burada henüz bir parça yok'} body={query ? 'Başka bir isim veya renk ile aramayı dene.' : 'Fotoğrafını ekle, gardırobunda yerini alsın.'} action="Kıyafet ekle" onPress={() => setEditor('new')} />}
           {(!!studio || plain.length > 0) && <View accessibilityLiveRegion="polite" style={s.studioRow}>{studio ? <ActivityIndicator color={C.coral} /> : <Icon name="camera-outline" size={19} color={C.green} />}<Text style={[s.meta, { flex: 1 }]}>{studio || `${plain.length} parçanın stüdyo görseli yok. Bu yüzden askıda değil, listede duruyor.`}</Text>{!studio && pressAvailable && <Pressable accessibilityRole="button" onPress={() => askStudio(plain)} style={s.viewSwitch}><Text style={s.viewSwitchText}>Hazırla</Text></Pressable>}</View>}
           {rack && rails.line.length > 0 && <><View style={{ marginTop: 6 }}><WardrobeStage items={rails.line} stage={theme.stage} paused={!!held || !!editor || !data.profile || wide || greeting} page={scroll.current ?? undefined} focus={fresh} onFocused={() => setFresh(undefined)} onIndex={at => { wideAt.current = rails.line[at]?.id; }} onFull={() => setWide(true)} onOpen={setHeld} onFail={() => setStageFailed(true)} /></View><View style={s.sectionRow}><Text style={[s.meta, { flex: 1 }]}>Kaydırarak gez, dokunup eline al.</Text><Pressable accessibilityRole="button" onPress={() => { setListed(true); setQuery(''); }} style={s.viewSwitch}><Icon name="search-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Ara ve listele</Text></Pressable></View></>}
@@ -330,7 +336,7 @@ function Main() {
           {!rack && <>
             <View style={s.search}><Icon name="search-outline" size={18} color={C.muted} /><TextInput value={query} onChangeText={setQuery} placeholder="Gardırobunda ara" placeholderTextColor={C.muted} style={s.searchInput} accessibilityLabel="Gardırobunda ara" />{query.length > 0 && <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Aramayı temizle"><Icon name="close-circle" size={18} color={C.muted} /></Pressable>}</View>
             {!stageFailed && rails.line.length > 0 && <View style={{ alignItems: 'flex-end' }}><Pressable accessibilityRole="button" onPress={() => { setListed(false); setQuery(''); }} style={s.viewSwitch}><Icon name="shirt-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Askıya dön</Text></Pressable></View>}
-            {CATEGORIES.map(category => { const rail = rails.groups.get(category); return rail?.length ? <View key={category} style={s.railSection}><View style={s.sectionRow}><Text style={s.sectionTitle}>{category}</Text><Text style={s.count}>{rail.length} parça</Text></View><FlatList horizontal data={rail} keyExtractor={item => item.id} renderItem={({ item }) => <GarmentCard item={item} onSelect={setHeld} />} showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail} initialNumToRender={6} /></View> : null; })}
+            {CATEGORIES.flatMap((category): [string, Garment[]][] => { const rail = rails.groups.get(category) ?? []; return filter === 'Dış giyim' ? kindsIn(rail).map(value => [value, rail.filter(item => kindOf(item) === value)]) : [[category, rail]]; }).map(([title, rail]) => { return rail.length ? <View key={title} style={s.railSection}><View style={s.sectionRow}><Text style={s.sectionTitle}>{title}</Text><Text style={s.count}>{rail.length} parça</Text></View><FlatList horizontal data={rail} keyExtractor={item => item.id} renderItem={({ item }) => <GarmentCard item={item} onSelect={setHeld} />} showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail} initialNumToRender={6} /></View> : null; })}
           </>}
         </>}
       </>}
