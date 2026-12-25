@@ -3,6 +3,8 @@ export type Vec = { x: number; y: number; z: number };
 export const COLS = 11, ROWS = 13;
 const COUNT = COLS * ROWS, STEP = 1 / 90;
 export type Shape = { width: number; height: number; top: number; stiff: boolean };
+// How far any point may leave its cut while swinging, and while a finger pulls it. Clothes sway; they never crumple.
+const SWAY = .05, PULL = .2;
 // Where a finger holds the cloth (grid position 0–1) and how far it has pulled it.
 export type Grab = { u: number; v: number; pull: Vec };
 
@@ -37,7 +39,13 @@ export class Cloth {
     this.turn(hook, (yaw - this.lastYaw) * .82); this.lastYaw = yaw;
     this.clock = Math.min(this.clock + seconds, .05);
     let speed = 0;
-    while (this.clock >= STEP) { this.clock -= STEP; speed = Math.max(speed, this.step(hook, yaw, scale, grab, calm)); }
+    // The hanger glides between two frames. Moving it in one jump would throw the cloth forward.
+    const steps = Math.floor(this.clock / STEP + 1e-6), from = this.lastHook ?? hook;
+    for (let i = 1; i <= steps; i++) {
+      const part = i / steps, at = { x: from.x + (hook.x - from.x) * part, y: from.y + (hook.y - from.y) * part, z: from.z + (hook.z - from.z) * part };
+      speed = Math.max(speed, this.step(at, yaw, scale, grab, calm));
+    }
+    this.clock = Math.max(0, this.clock - steps * STEP);
     this.shade();
     return speed;
   }
@@ -65,22 +73,22 @@ export class Cloth {
   }
   private step(hook: Vec, yaw: number, scale: number, grab: Grab | undefined, calm: boolean): number {
     const { position: p, previous: q, rest, shape } = this;
-    const drag = calm ? .8 : .98;
+    const drag = calm ? .8 : .95;
     for (const axis of ['x', 'y', 'z'] as const) {
-      const pull = grab ? Math.max(-.32, Math.min(.32, grab.pull[axis] * .3)) : 0;
-      this.dipSpeed[axis] = (this.dipSpeed[axis] + (pull - this.dip[axis]) * 190 * STEP) * (calm ? .7 : .962);
+      const pull = grab ? Math.max(-.1, Math.min(.1, grab.pull[axis] * .18)) : 0;
+      this.dipSpeed[axis] = (this.dipSpeed[axis] + (pull - this.dip[axis]) * 190 * STEP) * (calm ? .7 : .93);
       this.dip[axis] += this.dipSpeed[axis] * STEP;
     }
     const last = this.lastHook ?? hook, speedX = (hook.x - last.x) / STEP, kick = Math.max(-40, Math.min(40, (speedX - this.hookSpeed) / STEP));
     this.hookSpeed = speedX; this.lastHook = { ...hook };
-    const lean = grab ? Math.max(-.35, Math.min(.35, grab.pull.x * .45)) : 0;
-    this.rollSpeed = (this.rollSpeed + ((lean - this.roll) * 42 - kick * .35) * STEP) * (calm ? .7 : .978);
-    this.roll = Math.max(-.5, Math.min(.5, this.roll + this.rollSpeed * STEP));
+    const lean = grab ? Math.max(-.12, Math.min(.12, grab.pull.x * .2)) : 0;
+    this.rollSpeed = (this.rollSpeed + ((lean - this.roll) * 60 - kick * .06) * STEP) * (calm ? .7 : .95);
+    this.roll = shape.stiff && !grab ? 0 : Math.max(-.12, Math.min(.12, this.roll + this.rollSpeed * STEP));
     this.target(hook, yaw, scale);
 
     let fastest = 0;
     for (let r = 0, i = 0; r < ROWS; r++) {
-      const v = r / (ROWS - 1), hold = shape.stiff ? .4 : v < .02 ? .8 : .1 * Math.pow(1 - v, 2) + .0075;
+      const v = r / (ROWS - 1), hold = shape.stiff ? .4 : v < .02 ? .8 : .12 * Math.pow(1 - v, 2) + .02;
       for (let c = 0; c < COLS; c++, i += 3) {
         const x = p[i], y = p[i + 1], z = p[i + 2];
         let nx = x + (x - q[i]) * drag + (rest[i] - x) * hold, ny = y + (y - q[i + 1]) * drag + (rest[i + 1] - y) * hold, nz = z + (z - q[i + 2]) * drag + (rest[i + 2] - z) * hold;
@@ -94,7 +102,7 @@ export class Cloth {
     }
     // The fabric barely stretches: pull neighbours back to their cut distance.
     const w = shape.width * scale / (COLS - 1), h = shape.height * scale / (ROWS - 1), cross = Math.hypot(w, h);
-    if (shape.stiff) return fastest / STEP;
+    if (shape.stiff) { this.keep(scale, 0); return fastest / STEP; }
     const top = COLS * 3, links = KIND.length;
     for (let pass = 0; pass < 2; pass++) for (let link = 0; link < links; link++) {
       const i = FROM[link], j = TO[link], kind = KIND[link], x = p[j] - p[i], y = p[j + 1] - p[i + 1], z = p[j + 2] - p[i + 2];
@@ -103,7 +111,19 @@ export class Cloth {
       const upper = i < top ? fix * .1 : fix * .5, lower = fix - upper, dx = x * upper, dy = y * upper, dz = z * upper, ex = x * lower, ey = y * lower, ez = z * lower;
       p[i] += dx; p[i + 1] += dy; p[i + 2] += dz; p[j] -= ex; p[j + 1] -= ey; p[j + 2] -= ez;
     }
+    this.keep(scale, grab ? PULL : SWAY);
     return fastest / STEP;
+  }
+  // The hem may move furthest, the shoulders hardly at all.
+  private keep(scale: number, reach: number) {
+    const { position: p, rest } = this;
+    for (let r = 0, i = 0; r < ROWS; r++) {
+      const far = scale * (.004 + reach * r / (ROWS - 1));
+      for (let c = 0; c < COLS; c++, i += 3) {
+        const x = p[i] - rest[i], y = p[i + 1] - rest[i + 1], z = p[i + 2] - rest[i + 2], length = Math.sqrt(x * x + y * y + z * z);
+        if (length > far) { const k = far / length; p[i] = rest[i] + x * k; p[i + 1] = rest[i + 1] + y * k; p[i + 2] = rest[i + 2] + z * k; }
+      }
+    }
   }
   private shade() {
     const { position: p, normal: n } = this;
