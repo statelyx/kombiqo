@@ -466,11 +466,11 @@ struct GarmentPixels {
         found = Neck(left: axis - half, right: axis + half, top: depth, edges: [])
       }
       guard let neck = found else { return nil }
-      // Both arms of the hanger reach just behind the edges of the collar, and leave it where its shoulders begin.
+      // Seated as on a shop rail: the middle rises out of the collar, the arms go down inside it and end behind its edges.
       opening = neck
       axis = (neck.left + neck.right) / 2
-      scale = Double(neck.right - neck.left) * 1.1 / Double(rail.width)
-      drop = neck.top - Int(Double(rail.height) * (neck.edges.isEmpty ? 0.74 : 0.82) * scale)
+      scale = Double(neck.right - neck.left) * 1.34 / Double(rail.width)
+      drop = neck.top - Int(Double(neck.right - neck.left) * (neck.edges.isEmpty ? 0.2 : 0.33) + Double(rail.height) * 0.477 * scale)
     }
     let w = Int(Double(rail.width) * scale), h = Int(Double(rail.height) * scale)
     guard w > 8, h > 8 else { return nil }
@@ -497,10 +497,64 @@ struct GarmentPixels {
       } }
     }
     if !clips { layHanger() }
+    // The bar that joins both arms, where the garment is open that far down.
+    if let opening, let bar = opening.bar {
+      let half = opening.size * 0.042, colours = (light: SIMD3<Float>(0.99, 0.86, 0.71), dark: SIMD3<Float>(0.78, 0.55, 0.36))
+      for y in Int(bar - half)...Int(bar + half) {
+        let across: Float = (Float(y) - bar) / half, edge: Float = max(0, min(1, half - abs(Float(y) - bar) + 0.5))
+        let dim: Float = max(0, min(1, across * across * 0.55 + across * 0.35))
+        let tone: SIMD3<Float> = colours.light + (colours.dark - colours.light) * dim
+        for x in opening.left...opening.right { lay(x + wide, y + lift, SIMD4(tone.x, tone.y, tone.z, 1) * edge) }
+      }
+    }
+    let behind = out
+    // Where the garment begins in every column.
+    let heads: [Int] = (0..<picture.width).map { x -> Int in
+      let first: Int? = (0..<picture.height).first { picture.rgba[($0 * picture.width + x) * 4 + 3] > 128 }
+      return first ?? 0
+    }
+    // Where the arms begin in every column. The back of the collar does not stand up behind them: it lies under the hanger.
+    let arms: [Int] = (0..<outWidth).map { x -> Int in
+      let first: Int? = (max(0, drop + lift)..<outHeight).first { behind[($0 * outWidth + x) * 4 + 3] > 0.5 }
+      return first ?? 0
+    }
     for y in 0..<picture.height { for x in 0..<picture.width {
       var colour = at(picture, x, y)
-      // Inside the collar the hanger lies in front of the back of the garment.
-      if let opening { colour *= 1 - opening.share(x, y) * min(1, out[((y + lift) * outWidth + x + wide) * 4 + 3]) }
+      if let opening {
+        let share = opening.share(x, y)
+        if share > 0 {
+          let i = ((y + lift) * outWidth + x + wide) * 4, wood = min(1, behind[i + 3])
+          // The hanger throws a soft shadow on the back of the garment below it, the collar one on the wood beside it.
+          var shade: Float = 0
+          let reach = max(2, Int(opening.size * 0.075))
+          for step in stride(from: 1, through: 4, by: 1) {
+            let above = y + lift - step * reach / 4, aside = x + wide - step * reach / 8
+            if above >= 0, aside >= 0 { shade += behind[(above * outWidth + aside) * 4 + 3] / 4 }
+          }
+          let dark = 1 - 0.55 * shade * share
+          colour = SIMD4(colour.x * dark, colour.y * dark, colour.z * dark, colour.w)
+          let tuck = 1 - 0.38 * max(0, 1 - opening.depth(x, y) / (opening.size * 0.07))
+          if wood > 0 { for k in 0..<3 { out[i + k] *= tuck } }
+          colour *= 1 - share * wood
+          if y + lift < arms[x + wide] + 2, y < opening.top + opening.edges.count / 3 { colour *= 1 - share }
+        }
+      }
+      if let opening, y < opening.top + opening.edges.count / 3 {
+        // The front of the collar bends over the arms in a soft curve instead of ending in a point.
+        let out = -opening.depth(x, y), bend = opening.size * 0.16
+        if out > -0.5, out < bend {
+          let nearest: Int = x * 2 < opening.left + opening.right ? opening.left : opening.right
+          let edge: Int = min(outWidth - 1, max(0, nearest + wide))
+          let fall: Float = max(0, Float(arms[edge] - lift - opening.top)) * 0.85
+          let near: Float = 1 - max(0, out) / bend
+          // The outline is evened out, so that a ragged cut leaves no teeth at the tip.
+          let calm = max(1, (opening.right - opening.left) / 24)
+          let part = heads[max(0, x - calm)...min(picture.width - 1, x + calm)].map { min(opening.top, $0) }
+          let start: Float = Float(part.reduce(0, +)) / Float(part.count)
+          let line: Float = start + fall * near * near
+          colour *= max(0, min(1, Float(y) - line + 1))
+        }
+      }
       lay(x + wide, y + lift, colour)
     } }
     if clips { layHanger() }
@@ -517,16 +571,21 @@ struct GarmentPixels {
     var left: Int, right: Int, top: Int
     /// The inner edges of the collar in every row from `top` on. Empty when the collar is closed.
     var edges: [(left: Float, right: Float)]
-    /// 1 inside the opening, 0 on the front of the garment, with a soft edge between.
-    func share(_ x: Int, _ y: Int) -> Float {
-      guard !edges.isEmpty, y - top < edges.count else { return 0 }
-      let row = edges[max(0, y - top)], x = Float(x)
-      return max(0, min(1, x - row.left + 0.5)) * max(0, min(1, row.right - x + 0.5))
+    /// The row in which the bar of the hanger shows, when the garment is open that far down.
+    var bar: Float?
+    var size: Float { Float(right - left) }
+    /// How far inside the opening a place is, in pixels; negative on the front of the garment.
+    func depth(_ x: Int, _ y: Int) -> Float {
+      guard !edges.isEmpty, y - top < edges.count else { return -1 }
+      let row = edges[max(0, y - top)]
+      return min(Float(x) - row.left, row.right - Float(x))
     }
+    /// 1 inside the opening, 0 on the front of the garment, with a soft edge between.
+    func share(_ x: Int, _ y: Int) -> Float { max(0, min(1, depth(x, y) + 0.5)) }
   }
 
   /// Finds the collar in a trimmed picture that hangs or lies upright. Its corners are the highest points on both sides of
-  /// the middle; from there its inner edges are followed downwards, where the front casts its line on the back.
+  /// the middle; near them its inner edges begin, which are followed downwards by the line they draw on the back.
   func neck(around axis: Int) -> Neck? {
     let shown = { (x: Int, y: Int) in self.rgba[(y * self.width + x) * 4 + 3] > 128 }
     let reach = width / 4
@@ -545,47 +604,63 @@ struct GarmentPixels {
     // A roll neck goes straight down like a tube and has no opening at the front.
     let below = min(height - 1, top + size * 45 / 100), row = (0..<width).filter { shown($0, below) }
     guard let first = row.first, let last = row.last else { return nil }
-    let rows = size * 34 / 100
-    if (last - first) * 100 < size * 130 || rows < 4 { return Neck(left: left, right: right, top: top, edges: []) }
+    let rows = min(height - top - 3, size)
+    if (last - first) * 100 < size * 130 || rows < 12 { return Neck(left: left, right: right, top: top, edges: []) }
 
-    // Lightness, evened out a little; dark cloth shows its lines as clearly as pale cloth this way.
+    // Lightness, evened out a little. Dark cloth is spread more, so that it shows its lines as clearly as pale cloth.
+    var lights = [Float](repeating: 0, count: size * 2 * (rows + 4))
+    let from = left - size / 2, wide = size * 2
     func light(_ x: Int, _ y: Int) -> Float {
+      let u = max(0, min(wide - 1, x - from)), v = max(0, min(rows + 3, y - top))
+      return lights[v * wide + u]
+    }
+    for v in 0..<rows + 4 { for u in 0..<wide {
       var sum: Float = 0, count: Float = 0
-      for v in max(0, y - 1)...min(height - 1, y + 1) { for u in max(0, x - 1)...min(width - 1, x + 1) where shown(u, v) {
-        let i = (v * width + u) * 4
+      for y in max(0, top + v - 1)...min(height - 1, top + v + 1) { for x in max(0, from + u - 1)...max(0, min(width - 1, from + u + 1)) where shown(x, y) {
+        let i = (y * width + x) * 4
         sum += Self.lab(rgba[i], rgba[i + 1], rgba[i + 2]).x; count += 1
       } }
-      return count > 0 ? sum / count : 0
-    }
-    /// The clearest line from a corner downwards that only leads inwards, one column for each row.
-    func edge(_ corner: Int, _ side: Int) -> [Float] {
-      let across = size * 45 / 100, step = 4
-      var cost = [Float](repeating: .infinity, count: across), from = [[Int]]()
-      for k in 0..<min(across, max(3, size / 14)) { cost[k] = 0 }
+      lights[v * wide + u] = count > 0 ? (sum / count).squareRoot() : 0
+    } }
+    /// The clearest line from near a corner downwards that only leads inwards, one column for each row.
+    func edge(_ corner: Int, _ side: Int) -> (path: [Float], clear: Float) {
+      let across = size * 62 / 100, step = 3, start = max(3, size / 5), gap = max(2, size / 50)
+      var cost = [Float](repeating: .infinity, count: across), back = [[Int]](), seen = [[Float]]()
+      for k in 0..<min(across, start) { cost[k] = Float(k) / Float(start) * 0.6 }
       for r in 0..<rows {
         let y = top + r
-        var line = [Float](), clear = [Float]()
-        for k in 0..<across + 4 { line.append(light(corner + side * (k - 2), y)) }
+        var clear = [Float]()
         for k in 0..<across {
-          let x = corner + side * k, sideways: Float = abs(line[k + 4] - line[k])
-          let downwards: Float = abs(light(x, min(height - 1, y + 2)) - line[k + 2])
-          clear.append(shown(x, y) ? sideways + downwards * 0.7 : 0)
+          let x = corner + side * k
+          let sideways: Float = abs(light(x + gap, y) - light(x - gap, y))
+          let downwards: Float = abs(light(x, y + gap) - light(x, y - gap))
+          clear.append(shown(x, y) && shown(x - side * gap, y) ? sideways + downwards * 0.5 : 0)
         }
-        let strongest: Float = max(0.02, clear.max() ?? 0)
+        let strongest: Float = max(0.03, clear.max() ?? 0)
         var next = [Float](repeating: .infinity, count: across), came = [Int](repeating: 0, count: across)
         for k in 0..<across { for move in 0...step where k - move >= 0 {
           // Without a clear line the edge leads gently inwards.
-          let bend: Float = abs(Float(move) - 0.4) * 0.12, sum: Float = cost[k - move] - clear[k] / strongest + bend
+          let bend: Float = abs(Float(move) - 0.3) * 0.1, sum: Float = cost[k - move] - clear[k] / strongest + bend
           if sum < next[k] { next[k] = sum; came[k] = k - move }
         } }
-        cost = next; from.append(came)
+        cost = next; back.append(came); seen.append(clear)
       }
-      var k = cost.indices.min { cost[$0] < cost[$1] } ?? 0, path = [Float](repeating: 0, count: rows)
-      for r in stride(from: rows - 1, through: 0, by: -1) { path[r] = Float(corner + side * k); k = from[r][k] }
-      return path
+      var k = cost.indices.min { cost[$0] < cost[$1] } ?? 0, path = [Float](repeating: 0, count: rows), sum: Float = 0
+      for r in stride(from: rows - 1, through: 0, by: -1) { path[r] = Float(corner + side * k); sum += seen[r][k]; k = back[r][k] }
+      // Evened out, because a collar has no steps.
+      let calm = max(1, size / 24)
+      let even = path.indices.map { r -> Float in
+        let part = path[max(0, r - calm)...min(rows - 1, r + calm)]
+        return part.reduce(0, +) / Float(part.count)
+      }
+      return (even, sum / Float(rows))
     }
-    let near = edge(left, 1), far = edge(right, -1)
-    return Neck(left: left, right: right, top: top, edges: (0..<rows).map { (near[$0], far[$0]) })
+    let near = edge(left, 1), far = edge(right, -1), at = max(1, size / 10)
+    var neck = Neck(left: Int(near.path[at]), right: Int(far.path[at]), top: top, edges: (0..<rows).map { (near.path[$0], far.path[$0]) })
+    guard neck.right - neck.left > size / 3 else { return Neck(left: left, right: right, top: top, edges: []) }
+    let bar = Int(neck.size * 0.86)
+    if bar + 2 < rows, neck.edges[bar].right - neck.edges[bar].left > neck.size * 0.4 { neck.bar = Float(top + bar) }
+    return neck
   }
 
   /// Number of separate sizeable things. Two shoes in side view overlap and count as one.
