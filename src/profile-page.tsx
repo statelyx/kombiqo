@@ -13,10 +13,10 @@ import type { SettingsSection } from './settings';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const COLLECTIONS = ['Kadın', 'Erkek', 'Unisex'];
-type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onColours: () => void; onAgain: () => void; onSettings: (section: SettingsSection) => void; onCity: () => void; onNumber: (what: 'pieces' | 'saved' | 'worn') => void; onResetLearned: () => void };
+type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onColours: () => void; onAgain: () => void; onLeave: () => void; onSettings: (section: SettingsSection) => void; onCity: () => void; onNumber: (what: 'pieces' | 'saved' | 'worn') => void; onResetLearned: () => void };
 
 // Who the person is, how the app should look, what suggestions listen to, then settings. The tools live where they are used.
-export function ProfilePage({ data, stage, onChange, onEdit, onColours, onAgain, onSettings, onCity, onNumber, onResetLearned }: Props) {
+export function ProfilePage({ data, stage, onChange, onEdit, onColours, onAgain, onLeave, onSettings, onCity, onNumber, onResetLearned }: Props) {
   const { profile, preferences } = data, name = profile?.name, worn = data.items.reduce((sum, item) => sum + (item.wearCount ?? 0), 0);
   const learned = Object.entries(styleAffinity(data.feedback)).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([style]) => style).join(', ');
   const change = (values: Partial<Profile>) => onChange(previous => ({ ...previous, profile: { name: '', gender: 'Belirtmek istemiyorum', brands: [], ...previous.profile, ...values } }));
@@ -53,8 +53,9 @@ export function ProfilePage({ data, stage, onChange, onEdit, onColours, onAgain,
       <Row icon="notifications-outline" label="Bildirimler ve widget" onPress={() => onSettings('reminder')} />
       <Row icon="cloud-outline" label="Çevrimiçi özellikler ve gizlilik" onPress={() => onSettings('privacy')} />
       <Row icon="archive-outline" label="Yedek ve verilerim" onPress={() => onSettings('data')} />
-      <Row icon="refresh-outline" label="Karşılamayı ve soruları yeniden aç" onPress={onAgain} last={!data.feedback?.length} />
-      {!!data.feedback?.length && <Row icon="heart-dislike-outline" label="Öğrenilen beğenileri sıfırla" onPress={onResetLearned} last />}
+      <Row icon="refresh-outline" label="Karşılamayı ve soruları yeniden aç" onPress={onAgain} />
+      {!!data.feedback?.length && <Row icon="heart-dislike-outline" label="Öğrenilen beğenileri sıfırla" onPress={onResetLearned} />}
+      <Row icon="log-out-outline" label="Çıkış yap" onPress={onLeave} last />
     </View><Text style={[s.muted, { marginTop: 12 }]}>Kayıtların telefonunda durur; telefon değiştirmeden önce yedek al.</Text></Section>
   </>;
 }

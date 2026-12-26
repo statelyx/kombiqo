@@ -1,9 +1,11 @@
 import type { AppData, Style } from './domain';
 import { DEMO_ITEMS } from './domain';
+import { MORNING_TIME } from './morning';
 import { Wellness, currentWeight, fitTarget, logWeight } from './wellness';
 
 export type Body = { height: number; kg: number };
-export type Answers = { name: string; gender?: string; body?: Body; directions: string[]; city?: string };
+export type Answers = { name: string; gender?: string; body?: Body; directions: string[]; city?: string; /** The weather of wherever the phone is. */ here?: boolean; /** Which reminders were wanted, once the phone allows them. */ calls?: Calls };
+export type Calls = { morning: boolean; evening: boolean };
 export type Start = 'add' | 'demo' | 'wellness';
 export const NO_GENDER = 'Belirtmek istemiyorum';
 
@@ -25,14 +27,15 @@ export function withWellness(data: AppData, wellness: Wellness | undefined): App
 }
 
 /** What the welcome questions change. Everything that was not asked stays as it was. */
-export function applyAnswers(data: AppData, { name, gender, body, directions, city }: Answers, today: string, start?: Start): AppData {
+export function applyAnswers(data: AppData, { name, gender, body, directions, city, here, calls }: Answers, today: string, start?: Start): AppData {
   const before = data.profile, chosen = gender ?? before?.gender ?? NO_GENDER, changed = chosen !== before?.gender;
   const collections = !changed && before?.collections?.length ? before.collections : chosen === 'Kadın' || chosen === 'Erkek' ? [chosen] : before?.collections ?? [];
   const styles: Style[] = !before && data.design ? [data.design] : data.preferences.styles;
   const next: AppData = {
     ...data, profile: { brands: [], ...before, name, gender: chosen, collections },
-    preferences: { ...data.preferences, directions, styles }, weatherCity: city ?? data.weatherCity, weatherHere: city === undefined || city === data.weatherCity ? data.weatherHere : undefined,
+    preferences: { ...data.preferences, directions, styles }, weatherCity: city ?? data.weatherCity, weatherHere: here ?? (city === undefined || city === data.weatherCity ? data.weatherHere : undefined),
     wellness: data.wellness && before && changed ? { ...data.wellness, sex: sexOf(chosen) } : data.wellness,
+    ...(calls ? { morning: calls.morning ? data.morning || MORNING_TIME : '', reminderHour: calls.evening ? data.reminderHour ?? 21 : undefined } : {}),
     ...(start === 'demo' ? { items: [...DEMO_ITEMS], onboarded: true } : {}),
   };
   return body ? withBody(next, body, today) : next;

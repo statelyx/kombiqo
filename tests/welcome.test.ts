@@ -28,6 +28,18 @@ describe('the welcome answers', () => {
     expect(data).toEqual({ ...before, preferences: { ...before.preferences, directions: ['old-money'] } });
   });
 });
+describe('news and weather of where the person is', () => {
+  const base = { name: '', directions: [] };
+  it('switches on only what was wanted and allowed', () => {
+    expect(applyAnswers(emptyData(), { ...base, here: true, city: 'Kadıköy', calls: { morning: true, evening: false } }, today)).toMatchObject({ morning: '08:30', reminderHour: undefined, weatherHere: true, weatherCity: 'Kadıköy' });
+    expect(applyAnswers(emptyData(), { ...base, calls: { morning: false, evening: true } }, today)).toMatchObject({ morning: '', reminderHour: 21 });
+  });
+  it('keeps chosen hours, and everything when the phone said no', () => {
+    const before = { ...emptyData(), morning: '07:15', reminderHour: 20 };
+    expect(applyAnswers(before, { ...base, calls: { morning: true, evening: true } }, today)).toMatchObject({ morning: '07:15', reminderHour: 20 });
+    expect(applyAnswers(before, base, today)).toMatchObject({ morning: '07:15', reminderHour: 20 });
+  });
+});
 describe('height and weight have one home', () => {
   const data: AppData = { ...emptyData(), profile: { name: '', gender: 'Kadın', brands: [], body } };
   it('moves to Dengem with the plan and leaves with its records', () => {

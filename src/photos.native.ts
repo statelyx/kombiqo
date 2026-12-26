@@ -35,3 +35,8 @@ export function removePhoto(image: string): void {
   const file = localFile(image);
   if (file?.exists) file.delete();
 }
+/** Also takes files that no record names any more. */
+export function removeAllPhotos(): void {
+  const folder = directory();
+  if (folder.exists) folder.delete();
+}
