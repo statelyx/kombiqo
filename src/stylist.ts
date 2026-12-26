@@ -1,4 +1,5 @@
 import { CALM, Direction, DIRECTIONS, Formula, Kind, MOMENTS, STRONG } from './style-library';
+import { remembered, textOf } from './ahead';
 import { available } from './wardrobe-tools';
 import { heard, suitOf } from './colouring';
 import { Category, Feedback, Garment, Occasion, Outfit, outfitId, Preferences, Profile, styleAffinity } from './domain';
@@ -188,7 +189,9 @@ export const usual = (date: Date): Conditions => ({ temperature: [6, 7, 10, 14, 
 
 export type StylistOptions = { pinned?: string; profile?: Profile; itemBonus?: (item: Garment) => number; weather?: Conditions; date?: Date; /** Also use pieces the person only wants to buy. */ wanted?: boolean; /** A situation from MOMENTS, such as a rainy day or the airport. */ moment?: string };
 
-function rank(items: Garment[], preferences: Preferences, occasion: Occasion, saved: Outfit[], rejected: string[], feedback: Feedback[], brands: string[], options: StylistOptions) {
+type Asked = [items: Garment[], preferences: Preferences, occasion: Occasion, saved: Outfit[], rejected: string[], feedback: Feedback[], brands: string[], options: StylistOptions];
+/** Each `yield` is a place where the phone may turn to something else; see ahead.ts. */
+function* rank(...[items, preferences, occasion, saved, rejected, feedback, brands, options]: Asked) {
   const learned = styleAffinity(feedback), hidden = new Set(rejected), moment = MOMENTS.find(entry => entry.id === options.moment), weather = options.weather ?? moment?.weather ?? usual(options.date ?? new Date()), chosen = new Set(preferences.directions ?? []);
   const liked = new Map<string, number>();
   saved.forEach(outfit => outfit.itemIds.forEach(id => liked.set(id, (liked.get(id) ?? 0) + 1)));
@@ -238,7 +241,9 @@ function rank(items: Garment[], preferences: Preferences, occasion: Occasion, sa
   // The pairs that can still become a look go first; only they are tried with every pair of shoes and every coat.
   const shades = (formula: Formula, pair: Garment[]) => (!formula.palette || pair.every(item => formula.palette!.includes(item.colorName) || traits(item).fabric === 'denim')) && (formula.tone !== 'one' || ONE_COLOUR.some(family => pair.every(item => family.includes(item.colorName)))) && (formula.tone !== 'black' || pair.every(item => item.colorName === 'Siyah'));
   const rough = (top: Garment, bottom: Garment) => { const t = traits(top).kind, b = traits(bottom).kind; const fit = open.filter(entry => entry.formulas.some(formula => formula.top?.includes(t) && formula.bottom?.includes(b) && shades(formula, [top, bottom]))); return called(top) + called(bottom) + Math.min(fit.length, 6) + (fit.some(entry => chosen.has(entry.id)) ? 20 : 0) + (fit.some(entry => moment?.suits?.includes(entry.id)) ? 4 : 0) + (own.get(top) ?? 0) + (own.get(bottom) ?? 0) + facing(top) * 2 + (t === 'tisort' && b === 'jean' ? -3 : 0); };
-  const pairs = of('Üstler').flatMap(top => of('Altlar').map(bottom => ({ top, bottom, value: rough(top, bottom) }))).sort((a, b) => b.value - a.value);
+  const pairs: { top: Garment; bottom: Garment; value: number }[] = [], bottoms = of('Altlar');
+  for (const top of of('Üstler')) { for (const bottom of bottoms) pairs.push({ top, bottom, value: rough(top, bottom) }); yield; }
+  pairs.sort((a, b) => b.value - a.value);
   const perTop = new Map<string, number>(), kept = pairs.filter(({ top }) => { const count = (perTop.get(top.id) ?? 0) + 1; perTop.set(top.id, count); return count <= 5; }).slice(0, 45);
   const bases: Omit<Slots, 'shoes' | 'outer'>[] = pin?.category === 'Elbiseler' ? [] : kept.map(({ top, bottom }) => ({ top, bottom }));
   // A shirt under a vest or knit, a tee under a cardigan: two choices for each, the best pairs first.
@@ -255,11 +260,17 @@ function rank(items: Garment[], preferences: Preferences, occasion: Occasion, sa
   const shoes = varied(of('Ayakkabılar'), 9), coats = varied(of('Dış giyim'), 7);
   // On a cold day going out without a coat is not an option, unless there is none.
   const outers = [...(coats.length && (pin?.category === 'Dış giyim' || weather.temperature < 12) ? [] : [undefined]), ...coats];
-  const found = bases.flatMap(base => { const looks = candidatesFor(base); return shoes.flatMap(shoe => {
-    const candidates = looks.flatMap(({ entry, formulas }) => { const left = formulas.filter(formula => listed(formula.shoes, shoe)); return left.length ? [{ entry, formulas: left }] : []; });
-    const judged = outers.flatMap(outer => judge({ ...base, shoes: shoe, outer }, candidates) ?? []).sort((a, b) => b.score - a.score);
-    return judged.slice(0, 3);
-  }); }).filter(look => look.score > NEVER);
+  const found: Judged[] = [];
+  for (const base of bases) {
+    const looks = candidatesFor(base);
+    for (const shoe of shoes) {
+      yield;
+      const candidates = looks.flatMap(({ entry, formulas }) => { const left = formulas.filter(formula => listed(formula.shoes, shoe)); return left.length ? [{ entry, formulas: left }] : []; });
+      const judged = outers.flatMap(outer => judge({ ...base, shoes: shoe, outer }, candidates) ?? []).sort((a, b) => b.score - a.score);
+      found.push(...judged.slice(0, 3).filter(look => look.score > NEVER));
+    }
+  }
+  yield;
   // One bag finishes the outfit when there is one that goes with the shoes.
   const bags = extra || occasion === 'Spor' ? [] : usable.filter(item => item.category === 'Çantalar' && !/sırt|spor|valiz/.test(lower(`${item.name} ${item.subtype ?? ''}`)));
   const bagFor = (look: Judged) => bags.find(bag => bag.colorName === look.slots.shoes.colorName) ?? bags.find(bag => look.parts.some(item => item.colorName === bag.colorName));
@@ -272,8 +283,27 @@ function rank(items: Garment[], preferences: Preferences, occasion: Occasion, sa
   }
   return { ranked, weather, owned };
 }
+// What a piece is to the stylist. Its pictures and how often it was worn change often and change nothing here.
+const marks = new WeakMap<Garment, string>();
+const markOf = (item: Garment) => {
+  let mark = marks.get(item);
+  if (mark === undefined) {
+    const { image, originalImage, secondImage, secondOriginal, brush, backdrop, studioTries, studioTried, lastWorn, wearCount, washedAt, addedAt, restUntil, ...rest } = item;
+    marks.set(item, mark = JSON.stringify([!!image, rest]));
+  }
+  return mark;
+};
+/** Everything an answer depends on, as text: the same question gets the same answer without thinking again. */
+function question([items, preferences, occasion, saved, rejected, feedback, brands, { profile, itemBonus, date, wanted, ...rest }]: Asked): string {
+  const month = rest.weather || rest.moment && MOMENTS.find(entry => entry.id === rest.moment)?.weather ? '' : (date ?? new Date()).getMonth();
+  return [occasion, month, !!wanted, JSON.stringify(rest), textOf(preferences), textOf(profile), textOf(feedback), brands.join(), rejected.join(), saved.map(outfit => outfit.itemIds.join()).join(';'), itemBonus ? items.map(itemBonus).join() : '', items.map(markOf).join()].join('\n');
+}
 export function recommend(items: Garment[], preferences: Preferences, occasion: Occasion, saved: Outfit[], rejected: string[], feedback: Feedback[] = [], brands: string[] = [], options: StylistOptions = {}): Outfit[] {
-  const { ranked, weather, owned } = rank(items, preferences, occasion, saved, rejected, feedback, brands, options);
+  const asked: Asked = [items, preferences, occasion, saved, rejected, feedback, brands, options];
+  return [...remembered(question(asked), () => choose(asked))];
+}
+function* choose(asked: Asked): Generator<undefined, Outfit[]> {
+  const { ranked, weather, owned } = yield* rank(...asked), [, preferences, occasion] = asked;
   const make = (look: Judged, extra: Garment | undefined, again: boolean): Outfit => {
     const parts = extra ? [...look.parts, extra] : look.parts, itemIds = parts.map(item => item.id), wants = parts.filter(item => item.wanted);
     const tones = [...new Set(look.parts.filter(item => item !== look.slots.shoes).map(item => lower(item.colorName)))].slice(0, 2);
@@ -286,6 +316,7 @@ export function recommend(items: Garment[], preferences: Preferences, occasion: 
   const styled = ranked.filter(entry => !entry.look.plain), pool = styled.length >= 3 ? styled : [...styled, ...ranked.filter(entry => entry.look.plain).slice(0, 12)];
   const selected: Outfit[] = [], reused = new Map<string, number>(), told = new Map<string, number>();
   while (pool.length && selected.length < 12) {
+    yield;
     let bestIndex = 0, bestAdjusted = -Infinity;
     pool.forEach(({ look }, index) => {
       const repeats = look.parts.reduce((sum, item) => sum + ((reused.get(item.id) ?? 0) + (reused.get(alike(item)) ?? 0) * .6) * (item.category === 'Üstler' || item.category === 'Elbiseler' ? 3.2 : item.category === 'Ayakkabılar' ? 1.8 : 2.4), 0);
@@ -350,8 +381,8 @@ export function buyingIdeas(items: Garment[], preferences: Preferences, profile?
   const taken = new Map<Category, number>();
   return options.map(([name, category, color, colorName, fit], index) => {
     const item: Garment = { id: `fikir-${index}`, name, category, color, colorName, fit, styles: ['Minimal', 'Klasik'], occasions: ['Günlük', 'İş', 'Dışarıda'], art: 'fikir', wanted: true };
-    const looks = rank([...items, item], preferences, 'Günlük', [], [], [], [], { pinned: item.id, profile, date }).ranked.filter(entry => !entry.look.plain);
-    return { name, item, looks: looks.length };
+    const asked: Asked = [[...items, item], preferences, 'Günlük', [], [], [], [], { pinned: item.id, profile, date }];
+    return { name, item, looks: remembered(`kaç\n${question(asked)}`, function* () { return (yield* rank(...asked)).ranked.filter(entry => !entry.look.plain).length; }) };
   }).filter(entry => entry.looks > 0).sort((a, b) => b.looks - a.looks || a.item.id.localeCompare(b.item.id)).filter(({ item }) => {
     const count = (taken.get(item.category) ?? 0) + 1; taken.set(item.category, count);
     return count <= 2;

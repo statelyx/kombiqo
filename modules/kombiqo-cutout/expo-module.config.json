@@ -1,1 +1,1 @@
-{"platforms":["apple"],"apple":{"modules":["KombiqoCutoutModule"]}}
+{"platforms":["apple"],"apple":{"modules":["KombiqoCutoutModule"],"appDelegateSubscribers":["SmoothDisplaySubscriber"]}}

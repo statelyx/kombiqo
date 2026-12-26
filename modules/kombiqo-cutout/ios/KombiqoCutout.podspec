@@ -11,7 +11,7 @@ Pod::Spec.new do |s|
   s.swift_version = '5.9'
   s.static_framework = true
   s.dependency 'ExpoModulesCore'
-  s.frameworks = 'Vision', 'CoreImage', 'CoreML', 'UIKit'
+  s.frameworks = 'Vision', 'CoreImage', 'CoreML', 'UIKit', 'QuartzCore'
   s.source_files = '**/*.swift'
   s.resources = 'Models/*.garmentmodel'
 end

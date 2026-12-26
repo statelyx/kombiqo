@@ -16,11 +16,11 @@ function ProductHanger({ category }: { category: Garment['category'] }) {
 // What a piece casts on the wall behind it: its own outline, dark and soft. It keeps pale clothes apart from a pale wall.
 export const Cast = ({ source, box }: { source: number; box: { width: number; height: number } }) => <Image source={source} accessible={false} resizeMode="contain" blurRadius={3} style={{ position: 'absolute', left: box.width * .022, top: box.width * .026, ...box, tintColor: STAGE.shade, opacity: .24 }} />;
 // A plain image view: the phone scales it once to the size it is shown at, which keeps lists quick and edges clean.
-function Starter({ source, size, middle, lifted }: { source: number; size: number; middle: boolean; lifted?: boolean }) {
+function Starter({ source, cast = source, size, middle, lifted }: { source: number; /** The picture its shadow is made of: a small one is enough. */ cast?: number; size: number; middle: boolean; lifted?: boolean }) {
   const own = Image.resolveAssetSource?.(source), ratio = own?.width && own.height ? own.width / own.height : 0, height = size * 1.2;
-  if (!ratio) return <View>{lifted && <Cast source={source} box={{ width: size, height }} />}<Image source={source} resizeMode="contain" style={{ width: size, height }} /></View>;
+  if (!ratio) return <View>{lifted && <Cast source={cast} box={{ width: size, height }} />}<Image source={source} resizeMode="contain" style={{ width: size, height }} /></View>;
   const wide = Math.min(size, height * ratio), box = { width: wide, height: wide / ratio };
-  return <View style={{ width: size, height, alignItems: 'center', justifyContent: middle ? 'center' : 'flex-start' }}><View>{lifted && <Cast source={source} box={box} />}<Image source={source} style={box} /></View></View>;
+  return <View style={{ width: size, height, alignItems: 'center', justifyContent: middle ? 'center' : 'flex-start' }}><View>{lifted && <Cast source={cast} box={box} />}<Image source={source} style={box} /></View></View>;
 }
 function GarmentArtBase({ item: piece, raw = false, size = 130, hanger = false, tile, lifted }: { item: Garment; /** Shows a photo that is not a finished product picture, where the person is just working on it. */ raw?: boolean; size?: number; hanger?: boolean; tile?: string; /** Hangs in front of a wall: it casts a soft shadow. */ lifted?: boolean }) {
   const item = raw ? piece : displayed(piece), gradientId = `fabric-${useId().replace(/:/g, '')}`;
@@ -28,7 +28,7 @@ function GarmentArtBase({ item: piece, raw = false, size = 130, hanger = false, 
     <View style={{ alignItems: 'center' }}><ProductImage image={item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image} strokes={item.preferredAngle === 'second' ? [] : item.brush} width={size} height={size * 1.2} /></View>
   </View>;
   const starter = starterFor(item);
-  if (starter !== undefined) return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Starter source={size <= 110 && item.art && SMALL[item.art] || starter} size={size} middle={['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(item.category)} lifted={lifted} /></View>;
+  if (starter !== undefined) return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Starter cast={item.art ? SMALL[item.art] : undefined} source={size <= 110 && item.art && SMALL[item.art] || starter} size={size} middle={['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(item.category)} lifted={lifted} /></View>;
   return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Svg width={size} height={size * 1.2} viewBox="0 0 160 192">
     <Defs><LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={item.color} /><Stop offset="1" stopColor={item.color} stopOpacity="0.78" /></LinearGradient></Defs>
     <Ellipse cx="80" cy="181" rx="42" ry="4" fill="#30251C" opacity="0.06" />

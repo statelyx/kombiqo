@@ -7,6 +7,7 @@ import { OutfitRack } from './outfit-rack';
 import { Big, s } from './page-ui';
 import { STARTERS } from './starters';
 import { C, T } from './theme';
+import { useGrowing } from './use-ahead';
 
 const pictured = (art: string) => art in STARTERS;
 const ready = (wardrobe: Wardrobe) => SEASONS.filter(season => looksFor(wardrobe, season, pictured).length);
@@ -17,10 +18,11 @@ export function CapsulePage({ data, onChange, onOpen, onPlace }: Props) {
   // Only seasons with finished pictures are offered; the current one first, else the next to come.
   const seasons = ready(wardrobe), from = SEASONS.indexOf(season), shown = SEASONS.map((_, step) => SEASONS[(from + step) % SEASONS.length]).find(value => seasons.includes(value)) ?? season;
   const looks = looksFor(wardrobe, shown, pictured);
+  const built = useGrowing(looks.length);
   return <>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{seasons.map(value => <Chip key={value} label={value} selected={shown === value} onPress={() => setSeason(value)} />)}</View>
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{WARDROBES.filter(value => ready(value).length).map(value => <Chip key={value} label={value} selected={wardrobe === value} onPress={() => setWardrobe(value)} />)}</View>
-    {looks.map(entry => <LookCard key={entry.id} entry={entry} missing={missingPieces(data, entry)} onAdd={() => onChange(previous => addLook(previous, entry))} onOpen={() => onOpen(outfitOf(entry))} onPlace={() => onPlace(outfitOf(entry))} />)}
+    {looks.slice(0, built).map(entry => <LookCard key={entry.id} entry={entry} missing={missingPieces(data, entry)} onAdd={() => onChange(previous => addLook(previous, entry))} onOpen={() => onOpen(outfitOf(entry))} onPlace={() => onPlace(outfitOf(entry))} />)}
     {looks.length > 0 && <Text style={[s.muted, { marginTop: 18 }]}>Görseller yapay zekâ ile hazırlandı, satılan bir ürünü göstermez.</Text>}
   </>;
 }

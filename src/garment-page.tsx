@@ -8,6 +8,7 @@ import { OutfitRack, partsOf } from './outfit-rack';
 import { Big, Line, RoundButton, Section, s } from './page-ui';
 import { SafePage } from './safe-page';
 import { onShelf, shownAs } from './studio';
+import { useAhead } from './use-ahead';
 import { C, T, Theme } from './theme';
 import { kindOf } from './kinds';
 import { isRaw } from './wardrobe-tools';
@@ -21,7 +22,7 @@ type Props = {
 export function GarmentPage({ item: shown, items, data, stage, studio, canPress, onShow, onClose, onEdit, onCombine, onOpen, onLaundry, onStudio, onWanted }: Props) {
   const item = data.items.find(entry => entry.id === shown.id) ?? shown, [holding, setHolding] = useState(false), shelf = onShelf(item), reading = heard(data.profile), suited = suitOf(item, reading) >= GOOD;
   const line = useMemo(() => items.some(entry => entry.id === shown.id) ? items : [shownAs(shown, data.onlinePress)], []);
-  const outfits = useMemo(() => {
+  const { value: outfits = [] } = useAhead(() => {
     const own = [...data.saved, ...(data.plans ?? []).flatMap(plan => plan.outfit ?? [])].filter(outfit => outfit.itemIds.includes(item.id));
     const fresh = item.laundry ? [] : item.occasions.flatMap(occasion => recommend(data.items, tastes(data), occasion, data.saved, data.rejected, data.feedback, data.profile?.brands, { pinned: item.id, profile: data.profile }).slice(0, 3));
     return [...own, ...fresh].filter((outfit, index, all) => all.findIndex(other => other.itemIds.join() === outfit.itemIds.join()) === index).slice(0, 6);

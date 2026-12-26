@@ -32,11 +32,11 @@ it('comes to rest, so a still wardrobe costs nothing', async () => {
 
 it('goes on drawing after the bodies of far shoes have been put away', async () => {
   // Like the real chip: nothing is drawn while an open channel belongs to a deleted buffer.
-  let bound: any; const open = new Map<number, any>(), gone = new Set<any>(), names = new Map<string, number>(); let drawn = 0, refused = 0;
+  let bound: any; const open = new Map<number, any>(), gone = new Set<any>(), names = new Map<string, number>(); let drawn = 0, refused = 0, asked = 0;
   const draw = () => { drawn++; if ([...open.values()].some(buffer => gone.has(buffer))) refused++; };
   const chip: any = new Proxy({
     drawingBufferWidth: 800, drawingBufferHeight: 1000, bindBuffer: (kind: any, buffer: any) => { if (kind === 'ARRAY') bound = buffer; }, ARRAY_BUFFER: 'ARRAY',
-    getAttribLocation: (_: any, name: string) => ({ position: 0, uv: name === 'uv' ? 1 : 0, normal: 2 } as Record<string, number>)[name] ?? 0,
+    getAttribLocation: (_: any, name: string) => (asked++, { position: 0, uv: name === 'uv' ? 1 : 0, normal: 2 } as Record<string, number>)[name] ?? 0,
     enableVertexAttribArray: (at: number) => open.set(at, bound), vertexAttribPointer: (at: number) => open.set(at, bound), disableVertexAttribArray: (at: number) => open.delete(at),
     deleteBuffer: (buffer: any) => gone.add(buffer), createBuffer: () => ({}), drawArrays: draw, drawElements: draw, checkFramebufferStatus: () => 1,
     readPixels: (_x: any, _y: any, w: number, h: number, _f: any, _t: any, pixels: Uint8Array) => { for (let y = h >> 2; y < h * 3 >> 2; y++) for (let x = w >> 2; x < w * 3 >> 2; x++) pixels[(y * w + x) * 4] = 255; },
@@ -46,5 +46,7 @@ it('goes on drawing after the bodies of far shoes have been put away', async () 
   const run = async (frames: number) => { for (let i = 0; i < frames; i++) { engine.frame(1 / 60); await new Promise(done => setTimeout(done, 0)); } };
   await run(80); expect(engine.solid(14)).toBe(true);
   engine.put(0); await run(20);
+  // Each of these questions makes the phone wait for its graphics chip, so a moving row asks none.
+  asked = 0; await run(20); expect(asked).toBe(0);
   expect(gone.size).toBeGreaterThan(1); expect(drawn).toBeGreaterThan(0); expect(refused).toBe(0);
 });

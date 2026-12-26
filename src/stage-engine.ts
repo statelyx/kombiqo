@@ -75,10 +75,10 @@ void main() {
 }`;
 
 // A polished round bar: a bright band above, the dark of the room along its middle, light from the floor below.
-const BAR_PIXEL = `precision highp float; varying vec2 t; uniform vec4 color; uniform float soft;
+const BAR_PIXEL = `precision highp float; varying vec2 t; uniform vec4 color; uniform float soft; uniform float slide;
 float band(float at, float size) { float d = (t.y - at) / size; return exp(-d * d); }
 void main() {
-  float round = sqrt(max(0.0, 1.0 - t.y * t.y)), glint = pow(.5 + .5 * sin(t.x * 2.1), 6.0), run = .62 + .75 * glint;
+  float round = sqrt(max(0.0, 1.0 - t.y * t.y)), glint = pow(.5 + .5 * sin((t.x + slide) * 2.1), 6.0), run = .62 + .75 * glint;
   float shade = .34 + .3 * round + .42 * band(-.42, .34) - .2 * band(.3, .26) + .2 * band(.74, .16);
   vec3 body = color.rgb * shade * 1.12 + vec3(1.0, .985, .96) * .72 * band(-.46, .115 + .05 * glint) * run;
   float a = 1.0 - smoothstep(1.0 - soft, 1.0, abs(t.y));
@@ -119,6 +119,8 @@ export function eraseMask(strokes: BrushStroke[], width = 200, height = 240): Ui
   return mask;
 }
 
+/** A shape that already lies on the graphics chip. */
+type Kept = { buffer: WebGLBuffer; count: number };
 type Hung = { key: string; picture?: Picture; hang?: ReturnType<typeof hangFor>; sway: Sway; cloth?: Cloth; mask?: WebGLTexture; solid?: WebGLBuffer; shown: number; /** Quick to open and kept. */ small?: Picture; /** `picture` is the full one. */ sharp?: boolean; /** The full one could not be read. */ spoilt?: boolean; /** How the tag of a new piece swings. */ dangle?: Sway };
 const LIGHT = '#FFF1DA', LAMP = '#FFDFA8';
 // How far the rail has climbed at a place along it: a calm sweep that grows steeper, like a line drawn in one movement.
@@ -144,7 +146,7 @@ export class StageEngine {
   private cloths: WebGLProgram; private hangs: WebGLProgram; private lines: WebGLProgram; private bars: WebGLProgram;
   private buffers: Record<'position' | 'normal' | 'uv' | 'index' | 'line', WebGLBuffer>;
   private solids: WebGLProgram; private copies: WebGLProgram; private solidOrder: [WebGLBuffer, WebGLBuffer]; private solidCount = 0;
-  private places: Record<string, WebGLUniformLocation | null> = {};
+  private places: Record<string, WebGLUniformLocation | null> = {}; private slots = new Map<WebGLProgram, Record<string, number>>(); private kept = new Map<string, Kept>(); private standing = '';
   private indexCount: number;
 
   constructor(private gl: GL, private mode: 'rack' | 'solo', stage: Theme['stage']) {
@@ -166,6 +168,7 @@ export class StageEngine {
     for (const name of ['view', 'color', 'look', 'fit', 'art', 'erased', 'show', 'place', 'turn', 'cut', 'grow', 'lit']) this.places[`hang-${name}`] = gl.getUniformLocation(this.hangs, name);
     for (const name of ['view', 'place', 'turn', 'middle', 'art', 'erased', 'fit']) this.places[`solid-${name}`] = gl.getUniformLocation(this.solids, name);
     for (const name of ['view', 'color', 'soft']) { this.places[`line-${name}`] = gl.getUniformLocation(this.lines, name); this.places[`bar-${name}`] = gl.getUniformLocation(this.bars, name); }
+    this.places['bar-slide'] = gl.getUniformLocation(this.bars, 'slide');
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
   }
   close() { this.closed = true; }
@@ -340,6 +343,8 @@ export class StageEngine {
     if (index !== this.lastIndex) { this.lastIndex = index; this.onIndex?.(index); }
 
     const half = this.halfHeight, view: [number, number, number, number] = [1, 1 / half, EYE, this.zoom];
+    // Waits for the picture before, so that a phone that draws slowly never collects a queue of old ones behind the finger.
+    gl.flushEXP?.();
     this.fresh(); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.clear(gl.COLOR_BUFFER_BIT);
     const reach = this.mode === 'solo' ? 1 : 3, first = Math.max(0, Math.ceil(this.scroll - 1.2)), lastSeen = Math.min(this.items.length - 1, Math.floor(this.scroll + reach));
     let lively = 0;
@@ -368,18 +373,18 @@ export class StageEngine {
   }
   // One bent piece of polished metal with a line of light under it, which washes down the wall.
   private rail(view: number[]) {
-    const solo = this.mode === 'solo', points: Vec[] = [], thick = solo ? BAR * 1.1 : BAR, dark = this.stage.glow < .3;
-    for (let d = solo ? -.9 : -1.3; d <= (solo ? .9 : 2.6); d += solo ? .06 : .09) points.push(this.along(d));
-    const moved = (x: number, y: number, z: number) => points.map(point => ({ x: point.x + x, y: point.y + y, z: point.z + z }));
-    this.stroke(view, moved(.02, -.16, -.1), .34, LIGHT, dark ? .2 : .42, true);
-    this.stroke(view, moved(.04, -.1, -.06), thick * 2.2, this.stage.shade, dark ? .3 : .2, true);
+    const solo = this.mode === 'solo', thick = solo ? BAR * 1.1 : BAR, dark = this.stage.glow < .3;
+    // The rail stands still, so its shape is sent to the graphics chip once.
+    const moved = (x: number, y: number, z: number) => () => { const points: Vec[] = []; for (let d = solo ? -.9 : -1.3; d <= (solo ? .9 : 2.6); d += solo ? .06 : .09) { const at = this.along(d); points.push({ x: at.x + x, y: at.y + y, z: at.z + z }); } return points; };
+    this.fixed(view, 'wash', moved(.02, -.16, -.1), .34, LIGHT, dark ? .2 : .42, true);
+    this.fixed(view, 'shade', moved(.04, -.1, -.06), thick * 2.2, this.stage.shade, dark ? .3 : .2, true);
     // A brighter stretch of the light waits above the front piece and runs ahead of a swipe.
     const lead = solo ? 0 : clamp(this.glide.speed * .09, -.7, .9), bright: Vec[] = [];
     for (let i = -8; i <= 8; i++) { const point = this.along(lead + i * .07); bright.push({ x: point.x, y: point.y - thick, z: point.z }); }
-    this.stroke(view, moved(0, -thick, 0), thick * 1.9, LAMP, dark ? .42 : .5, true);
+    this.fixed(view, 'lamp', moved(0, -thick, 0), thick * 1.9, LAMP, dark ? .42 : .5, true);
     this.stroke(view, bright, thick * 3.8, LAMP, dark ? .8 : .9, true, true);
-    this.stroke(view, moved(0, -thick * 1.02, 0), thick * .24, LIGHT);
-    this.stroke(view, points, thick, this.stage.line);
+    this.fixed(view, 'edge', moved(0, -thick * 1.02, 0), thick * .24, LIGHT);
+    this.fixed(view, 'bar', moved(0, 0, 0), thick, this.stage.line);
     this.stroke(view, bright, thick * .5, '#FFFFFF', 1, true, true);
   }
   // The light that stays where the front piece hangs.
@@ -390,24 +395,44 @@ export class StageEngine {
   }
   // A ribbon that always faces the viewer, shaded across its width so it reads as round.
   private stroke(view: number[], points: Vec[], width: number, color: string, opacity = 1, soft = false, ends = false) {
-    const data: number[] = []; let run = this.scroll * .5;
+    this.ribbon(view, this.shapeOf(points, width, soft, ends), width, color, opacity, soft);
+  }
+  /** A stroke that keeps its shape from frame to frame. */
+  private fixed(view: number[], name: string, points: () => Vec[], width: number, color: string, opacity = 1, soft = false) {
+    const { gl } = this, stand = `${this.halfHeight}|${this.entry}`;
+    if (stand !== this.standing) { this.kept.forEach(({ buffer }) => gl.deleteBuffer(buffer)); this.kept.clear(); this.standing = stand; }
+    let kept = this.kept.get(name);
+    if (!kept) {
+      const data = this.shapeOf(points(), width, soft, false), buffer = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+      this.kept.set(name, kept = { buffer, count: data.length / 5 });
+    }
+    this.ribbon(view, kept, width, color, opacity, soft);
+  }
+  private shapeOf(points: Vec[], width: number, soft: boolean, ends: boolean): number[] {
+    const data: number[] = []; let run = 0;
     points.forEach((point, i) => {
       const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], length = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / length * width, ny = (b.x - a.x) / length * width;
       if (i) run += Math.hypot(point.x - a.x, point.y - a.y);
       const along = ends ? 2 * i / (points.length - 1) - 1 : soft ? 0 : run;
       data.push(point.x + nx, point.y + ny, point.z, along, -1, point.x - nx, point.y - ny, point.z, along, 1);
     });
+    return data;
+  }
+  private ribbon(view: number[], data: number[] | Kept, width: number, color: string, opacity: number, soft: boolean) {
     if (soft) this.strip(view, data, [...rgb(color), opacity], true);
     else this.strip(view, data, [...rgb(color), opacity], false, Math.min(.6, 2.2 / Math.max(1, width * this.zoom * this.gl.drawingBufferWidth / 2)));
   }
   // `metal` draws a polished bar; it is the share of its width that is left for a smooth edge.
-  private strip(view: number[], data: number[], color: number[], soft: boolean, metal?: number) {
+  private strip(view: number[], data: number[] | Kept, color: number[], soft: boolean, metal?: number) {
     const { gl } = this, owner = metal ? this.bars : this.lines, name = metal ? 'bar' : 'line';
     gl.useProgram(owner);
     gl.uniform4f(this.places[`${name}-view`], view[0], view[1], view[2], view[3]); gl.uniform4f(this.places[`${name}-color`], color[0], color[1], color[2], color[3]); gl.uniform1f(this.places[`${name}-soft`], metal ?? (soft ? 1 : 0));
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.line); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW);
+    if (metal) gl.uniform1f(this.places['bar-slide'], this.scroll * .5);
+    if (Array.isArray(data)) { gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.line); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW); }
+    else gl.bindBuffer(gl.ARRAY_BUFFER, data.buffer);
     this.attribute(owner, 'position', 3, 20, 0); this.attribute(owner, 'uv', 2, 20, 12);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, data.length / 5);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, Array.isArray(data) ? data.length / 5 : data.count);
   }
   // A round plinth: the side, darker towards the right, then its lit top and the shade of what stands on it.
   private block(view: number[], at: Vec, radius: number) {
@@ -423,7 +448,10 @@ export class StageEngine {
   // A channel still tied to the body of a shoe that has been put away would stop every further drawing, so each round starts with all of them closed.
   private fresh() { for (let i = 0; i < 4; i++) this.gl.disableVertexAttribArray(i); }
   private attribute(owner: WebGLProgram, name: string, count: number, stride = 0, offset = 0) {
-    const place = this.gl.getAttribLocation(owner, name);
+    // Asking the graphics chip makes everything wait until it has caught up, so each place is asked for only once.
+    let known = this.slots.get(owner);
+    if (!known) this.slots.set(owner, known = {});
+    const place = known[name] ??= this.gl.getAttribLocation(owner, name);
     this.gl.enableVertexAttribArray(place); this.gl.vertexAttribPointer(place, count, this.gl.FLOAT, false, stride, offset);
   }
 
