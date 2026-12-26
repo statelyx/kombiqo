@@ -54,7 +54,7 @@ Gardırop › “+” ve İçgörü'den açılır (`shopping-check.tsx`, hesap `
 
 - `src/app.tsx`: sekmeler, bölümler ve sayfa geçişleri. `discover`, `openWardrobe`, `openOutfits`, `openBalance` başka sayfadan doğru bölümü açar.
 - `src/page-ui.tsx`: sayfa başlığı, bölüm seçici, satır, tam sayfa ve alt sayfa.
-- `src/outfit-view.tsx`: kombinin askıda görünümü; her yerde aynı bileşen.
+- `src/outfit-view.tsx`: kombinin giyilmiş görünümü; her yerde aynı bileşen.
 - iPhone aynı anda tek kök modal açar. Bir sayfadan diğerine geçerken önce kapat, sonra `next(...)` ile aç.
 - Kapsüllerde yalnızca görselleri tamamlanmış mevsimler görünür.
 - `src/hold-scroll.tsx`: içindeki bir şeyin sabit tutabildiği sayfa. Askıda parmağın ilk yönü ya askıyı gezdirir ya sayfayı kaydırır, ikisini birden yapmaz.
