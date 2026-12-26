@@ -3,14 +3,7 @@ import { turkeyDate } from './turkey-date';
 
 export type Weather = { temperature: number; rain: boolean; wind: number; source: 'manual' | 'forecast'; fetchedAt?: string; expiresAt?: string };
 export type DayPlan = { id: string; title: string; date: string; time: string; endTime: string; city: string; venue: string; outdoors: boolean; occasion: Occasion; weather?: Weather; outfit?: Outfit };
-export const CITIES = [
-  { name: 'İstanbul', lat: 41.01, lon: 28.98 }, { name: 'Ankara', lat: 39.93, lon: 32.86 },
-  { name: 'İzmir', lat: 38.42, lon: 27.14 }, { name: 'Antalya', lat: 36.9, lon: 30.7 },
-  { name: 'Bursa', lat: 40.19, lon: 29.06 }, { name: 'Adana', lat: 37, lon: 35.32 },
-  { name: 'Eskişehir', lat: 39.77, lon: 30.52 }, { name: 'Konya', lat: 37.87, lon: 32.48 },
-  { name: 'Gaziantep', lat: 37.07, lon: 37.38 }, { name: 'Trabzon', lat: 41, lon: 39.72 },
-  { name: 'Samsun', lat: 41.29, lon: 36.33 }, { name: 'Erzurum', lat: 39.9, lon: 41.27 },
-];
+export { CITIES } from './cities';
 export { turkeyDate };
 export function planRange(plan: Pick<DayPlan, 'date' | 'time' | 'endTime'>) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(plan.date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(plan.time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(plan.endTime)) throw new Error('Tarihi YYYY-AA-GG, saatleri SS:DD olarak gir.');
@@ -35,7 +28,8 @@ export function dayOutfits(data: AppData, plan: DayPlan): Outfit[] {
     weather: weather && { temperature: weather.temperature, rain: plan.outdoors && weather.rain, wind: plan.outdoors ? weather.wind : 0 },
   }).slice(0, 3);
 }
-export type Forecast = { fetchedAt: string; expiresAt: string; hours: { time: string; temperature: number; wind: number; rain: boolean }[] };
+/** `lat` and `lon` say where it is for, so that day and night follow the sun of that place. */
+export type Forecast = { fetchedAt: string; expiresAt: string; lat?: number; lon?: number; hours: { time: string; temperature: number; wind: number; rain: boolean }[] };
 export function weatherForPlan(forecast: Forecast, plan: DayPlan, now = Date.now()): Weather | undefined {
   if (!Number.isFinite(Date.parse(forecast.expiresAt)) || Date.parse(forecast.expiresAt) <= now) return;
   const { start, end } = planRange(plan);

@@ -1,14 +1,14 @@
 import type { Forecast } from './day-planner';
 import { turkeyDate } from './turkey-date';
 
-export type Hour = { time: number; hour: number; date: string; temperature: number; rain: boolean };
+export type Hour = { time: number; hour: number; date: string; temperature: number; rain: boolean; night: boolean };
 /** The forecast hour by hour, Turkey time, from the current hour on. */
 export function hoursFrom(forecast: Forecast | undefined, now = Date.now(), count = 24): Hour[] {
   // The outfit does not listen to an expired forecast either; both must tell the same story.
   if (!forecast || Date.parse(forecast.expiresAt) <= now) return [];
   const start = Math.floor(now / 3600000) * 3600000;
   return forecast.hours.map(entry => ({ ...entry, at: Date.parse(entry.time) })).filter(entry => entry.at >= start).slice(0, count)
-    .map(entry => ({ time: entry.at, hour: new Date(entry.at + 10800000).getUTCHours(), date: turkeyDate(new Date(entry.at)), temperature: Math.round(entry.temperature), rain: entry.rain }));
+    .map(entry => ({ time: entry.at, hour: new Date(entry.at + 10800000).getUTCHours(), date: turkeyDate(new Date(entry.at)), temperature: Math.round(entry.temperature), rain: entry.rain, night: isNight(entry.at, forecast) }));
 }
 const two = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 /** What the next hours bring, in one sentence. */
@@ -24,14 +24,14 @@ export function outlook(hours: Hour[]): string {
 }
 /**
  * Whether the sun is down for most of the hour that begins at `time`. Clock hours alone showed a sun
- * at 18:00 in December. The sun is worked out for the middle of Turkey (39° N, 32° E), because the app
- * knows only the name of the city; its edges are off by about half an hour.
+ * at 18:00 in December. Without a place the middle of Turkey counts (39° N, 32° E), whose edges are off
+ * by about half an hour.
  */
-export function isNight(time: number): boolean {
+export function isNight(time: number, { lat = 39, lon = 32 }: { lat?: number; lon?: number } = {}): boolean {
   const middle = time + 1800000, date = new Date(middle), rad = Math.PI / 180;
   const day = (middle - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000, turn = 2 * Math.PI * (day - 81) / 365;
   const tilt = 23.44 * Math.sin(turn) * rad, equation = 9.87 * Math.sin(2 * turn) - 7.53 * Math.cos(turn) - 1.5 * Math.sin(turn);
-  const solar = date.getUTCHours() + date.getUTCMinutes() / 60 + 32 / 15 + equation / 60;
-  const height = Math.sin(39 * rad) * Math.sin(tilt) + Math.cos(39 * rad) * Math.cos(tilt) * Math.cos((solar - 12) * 15 * rad);
+  const solar = date.getUTCHours() + date.getUTCMinutes() / 60 + lon / 15 + equation / 60;
+  const height = Math.sin(lat * rad) * Math.sin(tilt) + Math.cos(lat * rad) * Math.cos(tilt) * Math.cos((solar - 12) * 15 * rad);
   return height < Math.sin(-.833 * rad);
 }
