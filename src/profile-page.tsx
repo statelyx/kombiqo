@@ -54,7 +54,7 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings
       <Row icon="archive-outline" label="Yedek ve verilerim" onPress={() => onSettings('data')} />
       <Row icon="refresh-outline" label="Karşılamayı ve soruları yeniden aç" onPress={onAgain} last={!data.feedback?.length} />
       {!!data.feedback?.length && <Row icon="heart-dislike-outline" label="Öğrenilen beğenileri sıfırla" onPress={onResetLearned} last />}
-    </View><Text style={[s.muted, { marginTop: 12 }]}>Üyelik yok. Bilgilerin telefonunda saklanır; telefon değiştirmeden önce yedek al.</Text></Section>
+    </View><Text style={[s.muted, { marginTop: 12 }]}>Kayıtların telefonunda durur; telefon değiştirmeden önce yedek al.</Text></Section>
   </>;
 }
 function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
