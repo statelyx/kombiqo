@@ -215,3 +215,30 @@ describe('current outfit standard', () => {
     for (const look of looks.filter(entry => entry.includes(bag))) expect(look.some(item => item !== bag && item.colorName === 'Kahve')).toBe(true);
   });
 });
+
+describe('no uniforms', () => {
+  const FIRST = DEMO_ITEMS.slice(0, 14), named = (items: Garment[], ids: string[]) => ids.map(id => items.find(item => item.id === id)!);
+  const wardrobes: [string, Garment[]][] = [['samples', DEMO_ITEMS], ['first samples', FIRST], ['his', HIS], ['hers', HERS]];
+  const looks = (items: Garment[], temperature: number, rain = false) => recommend(items, DEFAULT_PREFERENCES, 'Günlük', [], [], [], [], { weather: { temperature, rain } });
+  it('does not offer leather jacket, plain knit or tee, blue jeans and black boots or sneakers', () => {
+    for (const [who, items] of wardrobes) for (const temperature of [2, 6, 10, 14, 18]) for (const look of looks(items, temperature)) {
+      const parts = named(items, look.itemIds), has = (name: RegExp) => parts.some(item => name.test(item.name.toLocaleLowerCase('tr')));
+      const uniform = has(/deri ceket|denim ceket|mont/) && has(/mavi.* jean/) && parts.every(item => ['Siyah', 'Beyaz', 'Gri', 'Mavi', 'Lacivert'].includes(item.colorName)) && parts.length === 4 && !has(/çizgili|desenli/);
+      expect(uniform, `${who} ${temperature}: ${parts.map(item => item.name).join(' + ')}`).toBe(false);
+    }
+  });
+  it('still gives the look to someone who chose it by name', () => {
+    const rock = recommend(FIRST, { ...DEFAULT_PREFERENCES, directions: ['rock'] }, 'Günlük', [], [], [], [], { weather: { temperature: 6 } });
+    expect(rock[0].direction).toBe('rock');
+  });
+  it('explains an outfit only with pieces that are in it', () => {
+    const words: [RegExp, RegExp][] = [[/tişört/, /tişört/], [/gömle[kğ]/, /gömlek/], [/triko/, /triko|örgü|kazak/], [/hırka/, /hırka/], [/yele[kğ]/, /yelek/], [/blazer/, /blazer/], [/kaban/, /kaban/], [/palto/, /palto|kaban/], [/trençkot/, /trençkot/], [/deri ceket/, /deri ceket/], [/jean/, /jean/], [/ete[kğ]/, /etek/], [/loafer/, /loafer/], [/sneaker/, /sneaker|ayakkabı/], [/\bbot(?!ç)/, /bot|postal/], [/çizme/, /çizme/], [/kemer/, /kemer/], [/kapüşon/, /kapüşon/]];
+    const wrong = new Set<string>();
+    for (const [, items] of wardrobes) for (const temperature of [2, 6, 10, 14, 18, 22, 27]) for (const look of looks(items, temperature)) {
+      if (!look.direction) continue;
+      const names = named(items, look.itemIds).map(item => item.name.toLocaleLowerCase('tr')).join(' + '), reason = look.reason.toLocaleLowerCase('tr');
+      for (const [said, worn] of words) if (said.test(reason) && !worn.test(names)) wrong.add(`${reason} | ${names}`);
+    }
+    expect([...wrong]).toEqual([]);
+  });
+});

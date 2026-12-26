@@ -28,7 +28,12 @@ The user rejected ready-made outfits of three plain pieces. Capsules and suggest
 
 Every capsule in `src/capsules.ts` has at least four pieces, two fabrics and a note on how to wear it. `tests/capsules.test.ts` and "current outfit standard" in `tests/stylist.test.ts` guard this.
 
-Sources read for this: apetogentleman.com (men's autumn and winter colour combinations), whowhatwear.com (winter 2026 outfit formulas, Pinterest outfits, 2027 trends), fashionunited.com (Pinterest Predicts 2027), purewow.com (winter colour combinations), mrporter.com (tonal brown), hm.com (autumn men, winter women), theeverygirl.com (Pinterest winter outfits). Pinterest and Instagram themselves were not opened.
+- **No uniforms.** On 26 December the user was shown a black leather jacket, grey knit, blue jeans and black Chelsea boots, and rejected it as they had rejected the tee version the day before. The old check (`everyday`) knew only the tee and let boots pass. `interest` now counts what there is to look at: a colour beyond black, white, grey and denim, a print, a visible layer, a long line, a wide cut, a rich fabric, a matching set. Below two (0.5 in the heat) the outfit has no look name and is used only when the wardrobe offers nothing else. A look chosen by name is exempt.
+- **Honest advice.** `howToWear` and the lines in the library mention only pieces that are in the outfit; a test checks this.
+
+Pinterest was looked at on 27 December 2026 (searches "winter outfit men / women", "leather jacket", "spring" and "summer", each with "flat lay"). Common there: brown as the main colour next to grey, ecru and washed black; ecru knits with black jeans; olive with beige; wide trousers; short brown suede and wool jackets. No picture was saved.
+
+Sources read for this: apetogentleman.com (men's autumn and winter colour combinations), whowhatwear.com (winter 2026 outfit formulas, Pinterest outfits, 2027 trends), fashionunited.com (Pinterest Predicts 2027), purewow.com (winter colour combinations), mrporter.com (tonal brown), hm.com (autumn men, winter women), theeverygirl.com (Pinterest winter outfits). Instagram was not opened.
 
 ## Adding a look
 Add an entry to `DIRECTIONS` in `src/style-library.ts` with a stable `id` (people's choices are stored by id in `preferences.directions`). `for` limits a look to a women's or men's wardrobe. `marks` names what makes a look recognisable: without such a piece it is not called western or grunge. `tests/stylist.test.ts` dresses all fifty subjects and checks each against `RULES`, written apart from the library: add a line there too. No three subjects may get the same clothes. Read real results before shipping.
