@@ -7,7 +7,7 @@ import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { Cast } from './garment-art';
 import { knock } from './feel';
 import { PAGES, introLine } from './intro-line';
-import { DayScene, Follow, Glow, Metal, PlateScene, TagScene } from './intro-scenes';
+import { DayScene, Follow, Glow, Look, Metal, PlateScene, TagScene } from './intro-scenes';
 import { STARTERS } from './starters';
 import { T } from './theme';
 
@@ -18,15 +18,22 @@ const ROOMS = [
   { wall: '#D5E3EC', ink: '#22334A', title: 'Sana yakışanı\nnedeniyle söyleriz.', body: 'Rengi, kumaşı ve havayı birlikte düşünürüz. Önce elindekilerle kurar, eksik olanı açıkça söyleriz.' },
   { wall: '#F2DCC9', ink: '#4A2F22', title: 'Sofrandan vazgeçmeden\ndengeni bul.', body: 'Ne yediğini yaz, yaklaşık kalorisini gör. Menün, alıştığın öğünlerden ve sevdiğin yemeklerden kurulur.' },
   { wall: '#1A2540', ink: '#F1F3F8', title: 'Günün küçük işleri\nbizim aklımızda.', body: 'Vitamin ve ilaç saatini hatırlatırız. Suyun ve boş vaktine sığan kısa hareketler de aynı yerde durur.' },
-  { wall: '#EFE8DA', ink: '#282F29', title: 'İşimiz satmak değil,\nyol göstermek.', body: 'Fotoğrafın ancak sen izin verirsen telefonundan çıkar. Tahmine tahmin deriz, sağlıkta karar senin ve doktorunundur.' },
+  { wall: '#EFE8DA', ink: '#282F29', title: 'Hepsi bir askıda,\nhepsi sana göre.', body: 'Kombinin, sofran ve günün birlikte ilerler. Biz seni dinler ve öneririz, son söz hep senindir.' },
 ];
 const NEXT = 'Devam', LAST = 'Tanışalım';
 
-// `x` is where a piece hangs on the first page and, if it is chosen for the outfit, on the second. Heights are parts of the scene.
-type Piece = { art: string; ratio: number; tall: number; x: number; to?: number };
+const cloth = (art: string, ratio: number, tall: number) => ({ art, ratio, tall });
+// Outfits from the app's own rules (docs/stylist.md): layers for the weather, and a colour that comes back in the shoes or the pattern.
+const LOOKS: Look[] = [
+  { coat: cloth('palto-camel', .683, .64), top: cloth('balikci-ekru', .823, .42), legs: cloth('pantolon-kahve', .363, .62), shoes: cloth('loafer-kahve', 1.871, 0), note: '9° · yün palto, birbirine yakın tonlar', spoken: '9 derece için camel palto, ekru balıkçı yaka, kahve pantolon ve kahve loafer. Tonları birbirine yakın.' },
+  { coat: cloth('blazer-lacivert', .794, .47), top: cloth('gomlek-cizgili', .745, .48), legs: cloth('pantolon-gri', .363, .62), shoes: cloth('loafer-bordo', 1.871, 0), note: '17° · blazer yeter, çizgisi de mavi', spoken: '17 derece için lacivert blazer, mavi çizgili gömlek, gri pantolon ve bordo loafer. Gömleğin çizgisi blazerin rengini tekrarlar.' },
+  { coat: cloth('deri-kahve', .827, .45), top: cloth('triko-cizgili', .922, .37), legs: cloth('jean-ekru', .374, .62), shoes: cloth('bot-suet', 1.287, 0), note: '12° · deri ceket, botuyla aynı kahve', spoken: '12 derece için kahve deri ceket, çizgili triko, ekru jean ve süet bot. Botun kahvesi ceketi tekrarlar.' },
+];
+// `x` is where a piece hangs on the first page and, if it belongs to the outfit, on the second. Heights are parts of the scene.
+type Piece = { x: number; to?: number; slot?: 'coat' | 'top' | 'legs'; own?: { art: string; ratio: number; tall: number } };
 const HUNG: Piece[] = [
-  { art: 'jean-indigo', ratio: .374, tall: .62, x: -.005 }, { art: 'deri-kahve', ratio: .827, tall: .44, x: 1.3 }, { art: 'pantolon-kahve', ratio: .363, tall: .62, x: .99, to: .865 },
-  { art: 'triko-visne', ratio: .922, tall: .37, x: .185 }, { art: 'balikci-ekru', ratio: .823, tall: .42, x: .765, to: .6 }, { art: 'palto-camel', ratio: .683, tall: .64, x: .47, to: .255 },
+  { own: cloth('jean-indigo', .374, .62), x: -.005 }, { own: cloth('ceket-denim', .818, .44), x: 1.3 }, { slot: 'legs', x: .99, to: .865 },
+  { own: cloth('triko-visne', .922, .37), x: .185 }, { slot: 'top', x: .765, to: .6 }, { slot: 'coat', x: .47, to: .255 },
 ];
 const LEAVE = [0, .125, .25, .375, .5, .625, .75, .875, 1, 1.125, 1.25, 1.375, 1.5, 1.625, 1.75];
 
@@ -35,8 +42,23 @@ export function Intro({ calm, onDone }: { calm: boolean; onDone: () => void }) {
   const insets = useSafeAreaInsets(), { width, height } = useWindowDimensions(), scroll = useRef(new Animated.Value(0)).current, pager = useRef<ScrollView>(null);
   const [page, setPage] = useState(0), sway = useRef(new Animated.Value(0)).current, arrive = useRef(new Animated.Value(calm ? 1 : 0)).current, beat = useRef(new Animated.Value(0)).current;
   const drops = useRef(HUNG.map(() => new Animated.Value(calm ? 1 : 0))).current;
+  const [look, setLook] = useState(0), shoe = useRef(new Animated.Value(1)).current, changing = useRef(false), worn = LOOKS[look];
+  // The outfit leaves along the line and the next one comes in the same way, piece by piece.
+  function change() {
+    if (changing.current) return;
+    changing.current = true; knock();
+    const moving = [...HUNG.flatMap((piece, i) => piece.slot ? [drops[i]] : []).reverse(), shoe], done = () => { changing.current = false; };
+    if (calm) { setLook(value => (value + 1) % LOOKS.length); done(); return; }
+    Animated.stagger(45, moving.map(value => Animated.timing(value, { toValue: 0, duration: 190, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE }))).start(() => {
+      setLook(value => (value + 1) % LOOKS.length);
+      Animated.stagger(75, moving.map(value => Animated.spring(value, { toValue: 1, friction: 6.5, tension: 42, delay: 40, useNativeDriver: NATIVE }))).start();
+      setTimeout(done, 450);
+    });
+  }
   const small = height < 720, controls = Math.max(insets.bottom, 14) + 84, words = small ? 172 : 194, top = insets.top + 52, bottom = height - controls - words;
   const line = useMemo(() => introLine({ width, top, bottom }), [width, top, bottom]);
+  // Boots are high, so they are drawn narrower: nothing may cover the note above them.
+  const foot = line.depth * Math.min(.35, .186 * worn.shoes.ratio);
   const follow: Follow = useMemo(() => (pages, values) => scroll.interpolate({ inputRange: pages.map(at => at * width), outputRange: values as any, extrapolate: 'clamp' }) as any, [scroll, width]);
 
   useEffect(() => {
@@ -72,10 +94,10 @@ export function Intro({ calm, onDone }: { calm: boolean; onDone: () => void }) {
         {i ? <Metal d={line.draw(i)} width={width + 1} height={height} dark={i === DARK} />
           // The line is drawn from left to right: a window opens over it while the line itself stands still.
           : <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: width + 1, height, overflow: 'hidden', transform: [{ translateX: arrive.interpolate({ inputRange: [0, 1], outputRange: [-width - 1, 0] }) }] }}><Animated.View style={{ width: width + 1, height, transform: [{ translateX: arrive.interpolate({ inputRange: [0, 1], outputRange: [width + 1, 0] }) }] }}><Metal d={line.draw(i)} width={width + 1} height={height} /></Animated.View></Animated.View>}
-        {i === 1 && <Notes line={line} follow={follow} width={width} ink={ink} bottom={bottom} />}
+        {i === 1 && <Notes line={line} follow={follow} width={width} ink={ink} bottom={bottom} top={top} look={worn} onChange={change} />}
         {i === 2 && <PlateScene line={line} follow={follow} width={width} ink={ink} />}
         {i === 3 && <DayScene line={line} follow={follow} width={width} ink={ink} />}
-        {i === 4 && <TagScene line={line} follow={follow} width={width} ink={ink} sway={sway} />}
+        {i === 4 && <TagScene line={line} follow={follow} width={width} ink={ink} sway={sway} outfit={worn} />}
         <Animated.View style={{ position: 'absolute', left: 26, right: 26, top: bottom + 12, opacity: i ? 1 : arrive }}>
           {heading.split('\n').map((words, row) => <Animated.Text key={row} accessibilityRole={row ? undefined : 'header'} maxFontSizeMultiplier={1.12} numberOfLines={1} adjustsFontSizeToFit style={[T.title(title), { color: ink, opacity: follow([i - .7, i - .1, i + .1, i + .7], [0, 1, 1, 0]), transform: [{ translateX: calm ? 0 : follow([i - 1, i, i + 1], [width * (.22 + row * .24), 0, -width * (.05 + row * .1)]) }] }]}>{words}</Animated.Text>)}
           <Animated.Text maxFontSizeMultiplier={1.15} style={{ color: ink, fontSize: small ? 15 : 16, lineHeight: small ? 22 : 24, marginTop: 10, maxWidth: 520, opacity: follow([i - .6, i, i + .6], [0, .86, 0]), transform: [{ translateX: calm ? 0 : follow([i - 1, i, i + 1], [width * .7, 0, -width * .1]) }] }}>{body}</Animated.Text>
@@ -85,8 +107,8 @@ export function Intro({ calm, onDone }: { calm: boolean; onDone: () => void }) {
 
     <Animated.View pointerEvents="none" style={{ position: 'absolute', left: -42, top: -42, opacity: arrive, transform: [{ translateX: light.x }, { translateY: light.y }, { scale: beat.interpolate({ inputRange: [-1, 1], outputRange: [.9, 1.08] }) }, { scale: follow([0, 1, 2, 3, 4], [.8, 1.7, 1, 1.05, 1]) }] }}><Glow size={84} /></Animated.View>
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
-      {HUNG.map((piece, i) => <Hanging key={piece.art} piece={piece} line={line} width={width} follow={follow} drop={drops[i]} sway={sway} odd={i % 2 === 1} calm={calm} />)}
-      <Animated.View style={{ position: 'absolute', left: width * .64 - line.depth * .19, top: bottom - line.depth * .215, opacity: follow([.45, .8, 1.35, 1.7], [0, 1, 1, 0]), transform: [{ translateY: follow([.4, 1], [70, 0]) }, { translateX: follow([.4, 1, 1.8], [width * .25, 0, -width]) }] }}><Picture art="loafer-kahve" width={line.depth * .35} height={line.depth * .35 * .534} /></Animated.View>
+      {HUNG.map((piece, i) => <Hanging key={i} piece={piece} cloth={piece.slot ? worn[piece.slot] : piece.own!} line={line} width={width} follow={follow} drop={drops[i]} sway={sway} odd={i % 2 === 1} calm={calm} />)}
+      <Animated.View style={{ position: 'absolute', left: width * .64 - line.depth * .19, top: bottom - line.depth * .028 - foot / worn.shoes.ratio, opacity: follow([.45, .8, 1.35, 1.7], [0, 1, 1, 0]), transform: [{ translateY: follow([.4, 1], [70, 0]) }, { translateX: follow([.4, 1, 1.8], [width * .25, 0, -width]) }] }}><Animated.View style={{ opacity: shoe, transform: [{ translateX: shoe.interpolate({ inputRange: [0, 1], outputRange: [width * .22, 0] }) }] }}><Picture art={worn.shoes.art} width={foot} height={foot / worn.shoes.ratio} /></Animated.View></Animated.View>
     </View>
 
     <View style={{ position: 'absolute', left: 26, right: 14, top: insets.top + 4, height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -105,22 +127,24 @@ function Picture({ art, width, height }: { art: string; width: number; height: n
   return <View><Cast source={source} box={{ width, height }} /><Image source={source} accessible={false} style={{ width, height }} /></View>;
 }
 // A garment that hangs from the line at every moment: it slides along the curve, so its hook never leaves the metal.
-function Hanging({ piece, line, width, follow, drop, sway, odd, calm }: { piece: Piece; line: ReturnType<typeof introLine>; width: number; follow: Follow; drop: Animated.Value; sway: Animated.Value; odd: boolean; calm: boolean }) {
-  const { art, ratio, tall, x, to } = piece, high = tall * line.depth, wide = high * ratio;
+function Hanging({ piece, cloth: { art, ratio, tall }, line, width, follow, drop, sway, odd, calm }: { piece: Piece; cloth: { art: string; ratio: number; tall: number }; line: ReturnType<typeof introLine>; width: number; follow: Follow; drop: Animated.Value; sway: Animated.Value; odd: boolean; calm: boolean }) {
+  const { x, to } = piece, high = tall * line.depth, wide = high * ratio;
   const path = useMemo(() => {
     const ease = (t: number) => t * t * (3 - 2 * t), across = (at: number) => to === undefined ? x - at * 1.25 : at <= 1 ? x + (to - x) * ease(at) : to - (at - 1) * 1.15;
     const places = LEAVE.map(at => { const place = across(at); return { x: place * width - wide / 2, y: line.height(Math.max(-.1, Math.min(1.84, at + place))) - high * .012 }; });
     return { x: follow(LEAVE, places.map(place => place.x)), y: follow(LEAVE, places.map(place => place.y)) };
-  }, [line, follow, width]);
+  }, [line, follow, width, wide, high]);
   const gone = to === undefined ? follow([.35, .85], [1, 0]) : follow([1.3, 1.7], [1, 0]);
   return <Animated.View style={{ position: 'absolute', left: 0, top: 0, opacity: gone, transform: [{ translateX: path.x }, { translateY: path.y }] }}>
     <Animated.View style={{ transformOrigin: 'top', opacity: drop.interpolate({ inputRange: [0, .4], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateX: drop.interpolate({ inputRange: [0, 1], outputRange: [width * .3, 0] }) }, { rotate: drop.interpolate({ inputRange: [0, 1], outputRange: ['9deg', '0deg'] }) }, { rotate: calm ? '0deg' : follow([0, .35, .75, 1, 1.4], ['0deg', odd ? '5deg' : '3.5deg', '-2deg', '0deg', '5deg']) }, { rotate: sway.interpolate({ inputRange: [-1, 1], outputRange: odd ? ['.7deg', '-.7deg'] : ['-.6deg', '.6deg'] }) }] }}><Picture art={art} width={wide} height={high} /></Animated.View>
   </Animated.View>;
 }
-/** Why these pieces go together, said next to them. */
-function Notes({ line, follow, width, ink, bottom }: { line: ReturnType<typeof introLine>; follow: Follow; width: number; ink: string; bottom: number }) {
-  const note = (icon: React.ComponentProps<typeof Ionicons>['name'], text: string, place: object, at: number) => <Animated.View key={text} style={[{ position: 'absolute', flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFFEE', borderRadius: 18, paddingHorizontal: 13, height: 36, opacity: follow([at, at + .16], [0, 1]), transform: [{ translateX: follow([at, 1], [width * .3, 0]) }] }, place]}><Ionicons name={icon} size={16} color="#A84A32" /><Text allowFontScaling={false} style={{ color: ink, fontSize: 13, fontWeight: '500' }}>{text}</Text></Animated.View>;
-  return <View accessible accessibilityLabel="Örnek kombin: camel palto, ekru triko, kahve pantolon ve loafer. 9 derecede sıcak tutar, tonları birbirini tamamlar." pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width, height: bottom }}>
-    {note('partly-sunny-outline', '9° için sıcak tutar', { left: 22, top: bottom - line.depth * .19 }, .6)}{note('color-palette-outline', 'Camel, ekru, kahve: yakın tonlar', { right: 18, top: bottom - line.depth * .308 }, .74)}
-  </View>;
+/** Why these pieces go together, said next to them, and a way to see others. A tap on the clothes does the same. */
+function Notes({ line, follow, width, ink, top, bottom, look, onChange }: { line: ReturnType<typeof introLine>; follow: Follow; width: number; ink: string; top: number; bottom: number; look: Look; onChange: () => void }) {
+  const come = (at: number) => ({ opacity: follow([at, at + .16], [0, 1]), transform: [{ translateX: follow([at, 1], [width * .3, 0]) }] });
+  return <>
+    <Pressable accessible={false} onPress={onChange} style={{ position: 'absolute', left: 0, top, width, height: bottom - top }} />
+    <Animated.View accessible accessibilityLiveRegion="polite" accessibilityLabel={`Örnek kombin. ${look.spoken}`} pointerEvents="none" style={[{ position: 'absolute', right: 18, top: bottom - line.depth * .285, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#FFFFFFEE', borderRadius: 18, paddingHorizontal: 13, height: 36 }, come(.6)]}><Ionicons name="partly-sunny-outline" size={16} color="#A84A32" /><Text allowFontScaling={false} style={{ color: ink, fontSize: 13, fontWeight: '500' }}>{look.note}</Text></Animated.View>
+    <Animated.View style={[{ position: 'absolute', left: 22, top: bottom - line.depth * .285 + 46 }, come(.74)]}><Pressable accessibilityRole="button" accessibilityLabel="Başka bir kombin göster" hitSlop={8} onPress={onChange} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, height: 38, borderRadius: 19, paddingHorizontal: 14, borderWidth: 1.2, borderColor: ink, opacity: pressed ? .55 : 1 })}><Ionicons name="shuffle" size={16} color={ink} /><Text allowFontScaling={false} style={{ color: ink, fontSize: 13.5, fontWeight: '600' }}>Başka göster</Text></Pressable></Animated.View>
+  </>;
 }
