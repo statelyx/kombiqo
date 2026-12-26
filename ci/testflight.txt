@@ -1,2 +1,2 @@
-1.12.0
-weather never waits
+1.12.1
+the paste button is always there
