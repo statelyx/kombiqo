@@ -35,6 +35,22 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v5
         with: { node-version: 22.19.0, cache: npm }
+      - name: Is there an App Store Connect key
+        id: key
+        env:
+          ID: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          if [ -n "$ID" ] && [ -n "$ISSUER" ] && [ -n "$KEY" ]; then echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice title=Compiled, not sent::The App Store Connect secrets are missing, so nothing was signed or sent to Apple."; fi
+      - name: Does Apple accept the key
+        if: steps.key.outputs.ready == 'yes'
+        env: &store
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: fastlane ios knock
       - run: npm ci
       - name: Check the garment networks
         working-directory: modules/kombiqo-cutout
@@ -56,21 +72,9 @@ jobs:
             || { grep -E "error:" "$RUNNER_TEMP/xcodebuild.log" | sort -u | head -8 | sed "s/^/::error::/"; tail -60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
       - name: Write the app group into the archive
         run: bash scripts/seal-archive.sh "$RUNNER_TEMP/Kombiqo.xcarchive"
-      - name: Is there an App Store Connect key
-        id: key
-        env:
-          ID: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
-          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-        run: |
-          if [ -n "$ID" ] && [ -n "$ISSUER" ] && [ -n "$KEY" ]; then echo "ready=yes" >> "$GITHUB_OUTPUT"
-          else echo "::notice title=Compiled, not sent::The App Store Connect secrets are missing, so nothing was signed or sent to Apple."; fi
       - name: Sign and check
         if: steps.key.outputs.ready == 'yes'
-        env: &store
-          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        env: *store
         run: fastlane ios sign archive:"$RUNNER_TEMP/Kombiqo.xcarchive" out:"$RUNNER_TEMP/signed"
       - name: Wait for the tests
         if: steps.key.outputs.ready == 'yes'

@@ -30,7 +30,7 @@ platform :ios do
     require "net/http"
     version = ENV.fetch("APP_VERSION")
     app = store_read("apps", "filter[bundleId]" => "com.kombiqo.app").fetch("data").first.fetch("id")
-    20.times do |turn|
+    60.times do |turn|
       sleep(30) if turn > 0
       builds = store_read("builds", "filter[app]" => app, "filter[preReleaseVersion.version]" => version, "sort" => "-uploadedDate", "limit" => 1, "include" => "buildBetaDetail")
       processing = builds["data"].first&.dig("attributes", "processingState")
@@ -45,8 +45,15 @@ platform :ios do
       end
       UI.user_error!("#{version} refused: #{reasons}") if upload["state"] == "FAILED" || %w[FAILED INVALID].include?(processing)
       UI.user_error!("#{version} waits: #{testing}") if %w[MISSING_EXPORT_COMPLIANCE PROCESSING_EXCEPTION].include?(testing)
-      UI.user_error!("#{version} is not there yet") if turn == 19
+      UI.user_error!("#{version} is not there yet") if turn == 59
     end
+  end
+
+  # Finds a wrongly pasted key before the long compile.
+  lane :knock do
+    require "net/http"
+    UI.user_error!("The key does not see com.kombiqo.app") if store_read("apps", "filter[bundleId]" => "com.kombiqo.app").fetch("data").empty?
+    UI.success("Apple accepts the key")
   end
 
   # Signs the compiled archive with the certificate that Apple keeps for the team, so none has to be stored with us.
