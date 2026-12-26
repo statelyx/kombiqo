@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Switch } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { choicesFor } from './choices';
 import { DailyOutfit, dailyOutfits } from './daily';
@@ -43,7 +44,7 @@ function DayRow({ day, date, settled, outfit, plans, data, onGarment, onEdit, on
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
       <View style={{ width: 48, height: 52, borderRadius: T.r(15), alignItems: 'center', justifyContent: 'center', backgroundColor: today ? C.ink : C.panel }}><Text style={{ fontSize: 11, color: today ? C.white : C.muted }}>{dayName(date)}</Text><Text style={[T.title(20), { color: today ? C.white : C.ink }]}>{Number(date.slice(8))}</Text></View>
       <View style={{ flex: 1 }}><Text numberOfLines={2} style={[T.title(20), { color: C.ink }]}>{outfit.title}</Text><Text numberOfLines={1} style={s.muted}>{settled && !(today && data.worn?.date === date) && washNote(outfit, data.items) || (plans.length ? plans.join(', ') : settled ? 'Güne kondu' : 'Öneri')}</Text></View>
-      {weather && <View accessible accessibilityLabel={weather.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Ionicons name={weather.rain ? 'rainy' : 'partly-sunny'} size={17} color={weather.rain ? '#6F93BE' : '#DFA548'} /><Text style={[s.text, { fontWeight: '600' }]}>{weather.temperature}</Text></View>}
+      {weather && <View accessible accessibilityLabel={weather.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Ionicons name={weather.rain ? 'rainy' : weather.night ? 'moon' : 'partly-sunny'} size={17} color={weather.rain ? '#6F93BE' : weather.night ? '#8A8FBC' : '#DFA548'} /><Text style={[s.text, { fontWeight: '600' }]}>{weather.temperature}</Text></View>}
     </View>
     <OutfitRack parts={partsOf(outfit, data.items)} height={210} onSelect={onGarment} />
     <View style={{ position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', gap: 8 }}>{settled ? <Pill icon="create-outline" label={`${dayLabel(date)}, kombini düzenle`} onPress={onEdit} /> : <><Pill icon="shuffle" label={`${dayLabel(date)} için başka kombin`} onPress={onTurn} /><Pill icon="checkmark" label={`${dayLabel(date)} için bunu seç`} onPress={onSettle} /></>}</View>

@@ -124,9 +124,16 @@ export function shopKind(value: string): { category: Category; subtype?: string 
 const ENGLISH = /^(fit|slim|basic|skinny|chino|midi|mini|maxi|wide|print|printed|striped?|biker|limited|edition|knit|technical|straight|high|pique|denim|viscose|linen|hoodie|cardigan|trim|zip|ribbed|rib|vintage|classic|signature|active|suit|t-?shirt|sweatshirt|shirt|bikini|jogging|training|running|collection|origins|silk|satin|tie|dye|cashmere|regular)$/;
 const calmer = (word: string) => { const english = word.toLowerCase(); return ENGLISH.test(english) ? english : word.toLocaleLowerCase('tr'); };
 const LOUD = (value: string) => value.length > 3 && value === value.toLocaleUpperCase('tr');
+const SIZE = /^(?:(?:beden|size)\s*:?\s*)?(?:\d?x{0,3}[sml]|xx?s|\d{1,3}(?:[-/]\d{1,3})?|std|standart|tek beden|one size)(?:\s*\([^)]*\))?$/i;
+/** Shops add the chosen colour, size and article number behind the name. */
+function bareName(value: string): string {
+  const parts = value.replace(/\s+/g, ' ').trim().split(/\s+[-–|/]\s+/);
+  while (parts.length > 1) { const last = parts[parts.length - 1]; if (SIZE.test(last) || /^[\d/. ]{4,}$/.test(last) || (shopColour(last) && !shopKind(last) && last.split(' ').length < 4)) parts.pop(); else break; }
+  return parts.join(' - ');
+}
 /** Shop names in capitals read calmer in sentence case, and never end in the middle of a word. */
 export function productName(value: string): string {
-  const plain = value.replace(/\s*-\s*\d{5,}\s*$/, '').replace(/\s+/g, ' ').trim(), calm = LOUD(plain) ? plain.split(' ').map(calmer).join(' ') : plain;
+  const plain = bareName(value), calm = LOUD(plain) ? plain.split(' ').map(calmer).join(' ') : plain;
   const short = calm.length > 60 ? calm.slice(0, 61).replace(/[\s,;-]+\S*$/, '') : calm;
   return short.charAt(0).toLocaleUpperCase('tr') + short.slice(1);
 }
@@ -162,7 +169,8 @@ export function readProduct(facts: PageFacts): Product | undefined {
   const single = /\d{5,}|\/p\/|-p-?\d/.test(here), looksOwn = !!shopKind(heading) && (single || !!shopKind(words)), outfit = / (look|kombin|outfit) /.test(low(`${heading} ${facts.title}`));
   if (!own && !cover && !looksOwn) return undefined;
   const title = text(own?.name) || text(own && group?.name) || (looksOwn ? heading : '') || (fits ? text(facts.meta['og:title']) : '').split(/\s[|–]\s/)[0] || heading || text(facts.title).split(/\s[|–]\s/)[0];
-  const maker = (entry: any) => text(entry?.brand && typeof entry.brand === 'object' ? entry.brand.name : entry?.brand, 40);
+  // A brand the app knows is written as everywhere else in the app.
+  const maker = (entry: any) => { const said = text(entry?.brand && typeof entry.brand === 'object' ? entry.brand.name : entry?.brand, 40); return BRANDS.find(brand => low(brand) === low(said)) ?? said; };
   const known = BRANDS.find(brand => low(facts.meta['og:site_name'] ?? '').includes(low(brand)) || low(new URL(facts.url).hostname.replace(/\./g, ' ')).includes(low(brand)));
   const kind = shopKind(title) ?? shopKind(heading) ?? shopKind(words) ?? (own || looksOwn || (single && !outfit) ? facts.alts?.map(describedKind).find(Boolean) : undefined);
   const images = [...list(own?.image).map(entry => picture(entry, facts.url)), cover, ...list(own && group?.image).map(entry => picture(entry, facts.url)), ...facts.pictures.map(entry => picture(entry, facts.url))]

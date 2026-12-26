@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Text, View } from 'react-native';
+import { TextInput } from './controls';
 import { locate, PlaceError } from './location';
 import { Big, FullPage, Line, s } from './page-ui';
 import { CITIES } from './cities';

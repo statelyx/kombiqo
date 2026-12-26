@@ -3,7 +3,7 @@ const pressGarment = vi.fn(), removeBackground = vi.fn(), productPicture = vi.fn
 vi.mock('../src/cutout', () => ({ pressAvailable: true, coverLogos: (...a: unknown[]) => coverLogos(...a), productPicture: (...a: unknown[]) => productPicture(...a), pressGarment: (...a: unknown[]) => pressGarment(...a), removeBackground: (...a: unknown[]) => removeBackground(...a) }));
 vi.mock('../src/local-analysis', () => ({ localEvidence: (...a: unknown[]) => localEvidence(...a) }));
 import { DEMO_ITEMS } from '../src/domain';
-import { displayed, onShelf, pressPiece, shownAs, studioDay, studioPicture, stuck, waiting } from '../src/studio';
+import { displayed, ironed, onShelf, pressPiece, shownAs, studioDay, studioPicture, stuck, waiting } from '../src/studio';
 import { PressError } from '../src/press-domain';
 
 const piece = { category: 'Altlar' as const, subtype: 'Jean', colorName: 'Mavi', worn: true };
@@ -58,6 +58,18 @@ it('draws the same garment without its logo when the logo is refused', async () 
   pressGarment.mockRejectedValueOnce(new PressError('logo', true)).mockResolvedValueOnce(drawn('same', .04));
   expect(await pressPiece('cut', piece)).toEqual({ image: 'same', similar: true });
   expect(pressGarment).toHaveBeenLastCalledWith('plain', 'Altlar', true);
+});
+it('irons only when the piece stays the same, and never takes a lookalike or covers a logo', async () => {
+  removeBackground.mockResolvedValue('cut'); localEvidence.mockResolvedValue(jeans);
+  pressGarment.mockResolvedValue(drawn('flat', .01));
+  expect(await ironed('photo', { ...piece, worn: false })).toBe('flat');
+  expect(pressGarment.mock.calls).toEqual([['cut', 'Altlar', false, undefined, true]]);
+  pressGarment.mockReset().mockResolvedValue(drawn('other', .13));
+  await expect(ironed('photo', piece)).rejects.toThrow('aynı kalacak'); expect(pressGarment).toHaveBeenCalledTimes(2);
+  pressGarment.mockReset().mockRejectedValue(new PressError('logo', true));
+  await expect(ironed('photo', piece)).rejects.toThrow('aynı kalacak'); expect(coverLogos).not.toHaveBeenCalled();
+  pressGarment.mockReset().mockRejectedValue(new PressError('Hak doldu.'));
+  await expect(ironed('photo', piece)).rejects.toThrow('Hak doldu');
 });
 it('prefers the real photo of a shop to a lookalike', async () => {
   localEvidence.mockResolvedValue(jeans); pressGarment.mockResolvedValue(drawn('other', .6)); productPicture.mockResolvedValue('real');

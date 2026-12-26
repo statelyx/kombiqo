@@ -38,3 +38,9 @@ describe('day planning', () => {
     expect(removeItem(full, outfit.itemIds[0]).plans?.[0].outfit).toBeUndefined();
   });
 });
+it('covers later days, whose forecast comes in steps of six hours', () => {
+  const start = Date.parse('2026-12-26T18:00:00Z'), hours = [...Array.from({ length: 54 }, (_, i) => i), ...Array.from({ length: 30 }, (_, i) => 54 + i * 6)].map(i => ({ time: new Date(start + i * 3600000).toISOString(), temperature: 5 + i % 10, wind: 2, rain: false }));
+  const forecast = { fetchedAt: new Date(start).toISOString(), expiresAt: new Date(start + 1800000).toISOString(), hours }, on = (date: string) => ({ ...plan, date, time: '08:00', endTime: '20:00' });
+  for (const day of ['27', '28', '29', '30', '31']) expect(weatherForPlan(forecast, on(`2026-12-${day}`), start), day).toBeDefined();
+  expect(weatherForPlan(forecast, on('2027-01-20'), start)).toBeUndefined(); expect(weatherForPlan({ ...forecast, hours: hours.filter(hour => !hour.time.startsWith('2026-12-30')) }, on('2026-12-30'), start)).toBeUndefined();
+});

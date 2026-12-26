@@ -21,7 +21,8 @@ export type StudioPicture = { image: string; similar: boolean };
 type Piece = Pick<Garment, 'category' | 'subtype' | 'colorName' | 'worn'> & { /** The shop's photo of the product alone, where there is one. */ photo?: string };
 
 // How far a drawn picture may be from the garment before another try is worth a free picture, and before it is not the same garment.
-const CLOSE = .08, OTHER = .3;
+// `SAME` is for a piece that already has its own picture: there a drawing must be hard to tell from it.
+const CLOSE = .08, SAME = .1, OTHER = .3;
 /**
  * Draws a product picture of that very item. The studio draws a little differently every time: it may turn a jacket round or
  * add a panel. So each picture is compared with the garment, a poor one gets a second try, and the closest is kept. When the
@@ -33,7 +34,8 @@ export async function pressPiece(cut: string, piece: Piece): Promise<StudioPictu
   let best: (Pressed & { similar: boolean }) | undefined, source = cut, covered = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const made = await pressGarment(source, piece.category, piece.worn);
+      // A garment nobody wears is whole already: ironing it changes less than drawing it anew on a hanger.
+      const made = await (piece.worn || covered || attempt ? pressGarment(source, piece.category, piece.worn) : pressGarment(source, piece.category, false, undefined, true));
       await checkPicture(made.image, piece);
       if (!best || made.strays < best.strays) best = { ...made, similar: covered };
       if (best.strays <= CLOSE) break;
@@ -53,6 +55,24 @@ export async function pressPiece(cut: string, piece: Piece): Promise<StudioPictu
   const { image } = await pressGarment(cut, piece.category, piece.worn, { subtype: piece.subtype, colorName: piece.colorName });
   await checkPicture(image, piece);
   return { image, similar: true };
+}
+/**
+ * Irons a piece on the person's wish. The picture is drawn anew from the photo, so it has to pass for the very same garment:
+ * nothing is covered and no lookalike is ever taken. Throws when neither of two attempts comes close enough.
+ */
+export async function ironed(source: string, piece: Piece): Promise<string> {
+  const cut = await removeBackground(source, piece.category === 'Ayakkabılar', partOf(piece.category));
+  let best: Pressed | undefined, last: unknown;
+  for (let attempt = 0; attempt < 2 && !(best && best.strays <= CLOSE); attempt++) {
+    try {
+      const made = await (piece.worn ? pressGarment(cut, piece.category, true) : pressGarment(cut, piece.category, false, undefined, true));
+      await checkPicture(made.image, piece);
+      if (!best || made.strays < best.strays) best = made;
+    } catch (error) { last = error; if (error instanceof PressError) break; }
+  }
+  if (best && best.strays < SAME) return best.image;
+  if (last instanceof PressError && !last.refused) throw last;
+  throw new Error('Ürün aynı kalacak şekilde ütülenemedi. Görselini değiştirmedim.');
 }
 export async function studioPicture(item: Garment): Promise<StudioPicture> {
   const source = item.originalImage ?? item.image!;

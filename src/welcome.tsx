@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { TextInput } from './controls';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -11,11 +12,11 @@ import { Glow } from './intro-scenes';
 import { Intro } from './intro';
 import { OutfitRack, partsOf } from './outfit-rack';
 import { SelectList } from './profile';
+import { anyPlaceWorks, fetchWeather } from './weather-client';
 import { Man, Woman } from './people';
 import { NEWS, News, NewsPreview } from './welcome-news';
 import { allowLocation, locate } from './location';
 import { remindersAvailable, requestReminderPermission } from './reminders';
-import { anyPlaceWorks } from './weather-client';
 import { Rail } from './rail';
 import { ColorPicker, forWomen, StylePicker } from './style-picker';
 import { Tape } from './tape';
@@ -116,7 +117,7 @@ function Questions({ data, known, calm, onDesign, onColor, onFinish, onClose, on
         if (wanted('weather') && !allowed) no.push('konumu');
         setHere(allowed); follow.current = allowed;
         // The name of the place may take some seconds; nobody waits for it.
-        if (allowed) { setCity(undefined); void locate().then(place => { if (follow.current) setCity(place.name); }, () => {}); } else if (data.weatherHere) setCity(undefined);
+        if (allowed) { setCity(undefined); void locate().then(place => { if (follow.current) setCity(place.name); void fetchWeather(place).catch(() => {}); }, () => {}); } else if (data.weatherHere) setCity(undefined);
       }
     } finally { setAsking(false); }
     setRefused(no.length ? `Sorun değil, böyle de devam edebilirsin. Fikrini değiştirirsen ${no.join(' ve ')} telefonunun Ayarlar bölümünden açabilirsin.` : '');
@@ -162,7 +163,7 @@ function Questions({ data, known, calm, onDesign, onColor, onFinish, onClose, on
       {page === 'ready' && <>{head(called ? `Hazırsın, ${called}.` : 'Hazırsın.', mine ? 'Cevapların kaydedilecek. Kombinlerin ve Dengem bunlara göre ilerler.' : 'Söylediklerine göre ilk örnek kombinin bu. Kendi parçalarınla çok daha iyisi olacak.')}
         {outfit && <Animated.View style={[{ paddingHorizontal: 24, marginTop: 20 }, rise(2)]}><View style={{ borderRadius: T.r(24), overflow: 'hidden', backgroundColor: STAGE.wall }}><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '27%', backgroundColor: STAGE.floor }} /><Animated.View style={{ transformOrigin: 'top', transform: [{ rotate: hang.interpolate({ inputRange: [-1, 1], outputRange: ['-2.6deg', '2.6deg'] }) }] }}><OutfitRack plain parts={partsOf(outfit, [...pieces, ...DEMO_ITEMS])} height={250} /></Animated.View></View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}><Text style={[T.title(20), { color: C.ink, flex: 1 }]}>{outfit.title}</Text>{ideas.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel="Başka bir kombin göster" hitSlop={8} onPress={() => setIdea(value => value + 1)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, opacity: pressed ? .5 : 1 })}><Ionicons name="shuffle" size={17} color={C.coral} /><Text style={{ color: C.coral, fontSize: 14, fontWeight: '600' }}>Başka göster</Text></Pressable>}</View><Text style={s.fine}>{outfit.reason}</Text></Animated.View>}
-        <Animated.View style={[{ paddingHorizontal: 24, marginTop: 18 }, rise(3)]}>{!!refused && <Text style={[s.fine, { marginTop: 0, marginBottom: 14 }]}>{refused}</Text>}<View style={s.list}><SelectList row label={here ? 'Havan nereden?' : 'Hava için şehrin'} options={CITIES.map(entry => entry.name)} values={here ? [city ?? 'Bulunduğun yer'] : city ? [city] : []} onChange={values => { if (here && values[0] === (city ?? 'Bulunduğun yer')) return; follow.current = false; setHere(false); setCity(values[0]); }} /></View>
+        <Animated.View style={[{ paddingHorizontal: 24, marginTop: 18 }, rise(3)]}>{!!refused && <Text style={[s.fine, { marginTop: 0, marginBottom: 14 }]}>{refused}</Text>}<View style={s.list}><SelectList row label={here ? 'Havan nereden?' : 'Hava için şehrin'} options={CITIES.map(entry => entry.name)} values={here ? [city ?? 'Bulunduğun yer'] : city ? [city] : []} onChange={values => { if (here && values[0] === (city ?? 'Bulunduğun yer')) return; follow.current = false; setHere(false); setCity(values[0]); const place = CITIES.find(entry => entry.name === values[0]); if (place) void fetchWeather(place).catch(() => {}); }} /></View>
           {!mine && <View style={{ gap: 10, marginTop: 18 }}><Text style={s.label}>Nereden başlayalım?</Text>{STARTS.filter(start => start.id !== 'wellness' || !data.wellness).map(start => <Pressable key={start.id} accessibilityRole="button" onPress={() => onFinish(answers(), start.id)} style={({ pressed }) => [s.start, { opacity: pressed ? .75 : 1 }]}><View style={s.startIcon}><Ionicons name={start.icon} size={22} color={C.coral} /></View><View style={{ flex: 1 }}><Text style={s.startTitle}>{start.title}</Text><Text style={s.fine}>{start.id === 'wellness' && !answers().body ? 'Birkaç soruyla günlük kalorini hesapla.' : start.body}</Text></View><Ionicons name="chevron-forward" size={18} color={C.muted} /></Pressable>)}</View>}
         </Animated.View></>}
     </ScrollView>

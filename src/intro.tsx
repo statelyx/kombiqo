@@ -83,7 +83,8 @@ export function Intro({ calm, onDone }: { calm: boolean; onDone: () => void }) {
   const night = follow([DARK - .6, DARK - .35, DARK + .35, DARK + .6], [0, 1, 1, 0]), day = follow([DARK - .6, DARK - .35, DARK + .35, DARK + .6], [1, 0, 0, 1]);
   // Letters and buttons above the pages, once for the light rooms and once for the dark one.
   const both = (render: (ink: string, wall: string) => React.ReactNode) => <><Animated.View style={{ opacity: day }}>{render('#282F29', '#FFFFFF')}</Animated.View><Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { opacity: night }]}>{render('#F6EBD6', '#1A2540')}</Animated.View></>;
-  const title = small ? 27 : Math.min(33, width * .083);
+  // The wide letters of some designs need room for the longest line.
+  const title = (small ? 27 : Math.min(33, width * .083)) * (/Archivo|Caslon/.test(T.display ?? '') ? .87 : 1);
 
   return <View style={[StyleSheet.absoluteFill, { backgroundColor: ROOMS[0].wall, overflow: 'hidden' }]}><StatusBar style={page === DARK ? 'light' : 'dark'} animated />
     {ROOMS.slice(1).map(({ wall }, i) => <Animated.View key={i} style={[StyleSheet.absoluteFill, { backgroundColor: wall, opacity: follow([i + .1, i + .9], [0, 1]) }]} />)}

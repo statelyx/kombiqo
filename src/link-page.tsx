@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { TextInput } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinkHandle, LinkView } from './link-view';
 import { Big, RoundButton, s as p } from './page-ui';
@@ -22,6 +23,8 @@ export function LinkPage({ start, action = ADD, onClose, onPick }: { start?: str
   const [read, setRead] = useState<{ place: string; product: Product }>(), [looked, setLooked] = useState(false), [choosing, setChoosing] = useState(false), [taking, setTaking] = useState(''), [notice, setNotice] = useState('');
   const view = useRef<LinkHandle>(null), alive = useRef(true), product = read?.product;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  // Shops fill their page in after it has loaded: only when nothing has come for a while is there really no product.
+  useEffect(() => { if (!url || loading || looked) return; const timer = setTimeout(() => setLooked(true), 6500); return () => clearTimeout(timer); }, [url, loading, looked]);
   function go(link: string) { Keyboard.dismiss(); setNotice(''); setRead(undefined); setLooked(false); setChoosing(false); setLoading(true); setAddress(link); setUrl(link); }
   function open() {
     const link = findLink(address);
@@ -29,7 +32,7 @@ export function LinkPage({ start, action = ADD, onClose, onPick }: { start?: str
   }
   function take(facts: PageFacts) {
     const found = readProduct(facts), place = pathOf(facts.url);
-    setLooked(true);
+    if (found || facts.refused) setLooked(true);
     // Later readings of the same page only add to the first one.
     setRead(previous => previous?.place === place ? found && found.images.length >= previous.product.images.length ? { place, product: found } : previous : found && { place, product: found });
     return found;

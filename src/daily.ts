@@ -1,8 +1,9 @@
 import { AppData, Garment, Occasion, Outfit, recommend, tastes } from './domain';
-import { DayPlan, Forecast, planRange, seasonBonus, settledOutfit, turkeyDate, Weather, weatherForPlan } from './day-planner';
+import { DayPlan, Forecast, hoursOver, planRange, seasonBonus, settledOutfit, turkeyDate, Weather, weatherForPlan } from './day-planner';
+import { isNight } from './hours';
 import { Look, lookFor } from './look';
 
-export type DayWeather = { label: string; temperature: string; rain: boolean; low: number; wind: number };
+export type DayWeather = { label: string; temperature: string; rain: boolean; low: number; wind: number; /** What is left of the day is dark. */ night?: boolean };
 export type DailyOutfit = { date: Date; outfit: Outfit; items: Garment[]; weather?: DayWeather };
 type Day = { date: Date; turn: number; outfit?: Outfit; weather?: DayWeather };
 export const dailyOccasion = (data: AppData): Occasion => data.profile?.occasions?.[0] ?? 'Günlük';
@@ -17,11 +18,10 @@ function planFor(data: AppData, date: Date, now: Date): DayPlan {
   return { id: 'daily', title: '', date: turkeyDate(date), time: `${two(start)}:00`, endTime: `${two(Math.max(20, start + 2) % 24)}:00`, city: data.weatherCity ?? '', venue: '', outdoors: true, occasion: dailyOccasion(data) };
 }
 function describe(forecast: Forecast, plan: DayPlan, { rain, wind }: Weather): DayWeather {
-  const { start, end } = planRange(plan), from = +start - 3600000, to = +end;
-  const degrees = forecast.hours.filter(hour => Date.parse(hour.time) >= from && Date.parse(hour.time) <= to).map(hour => hour.temperature);
+  const { start, end } = planRange(plan), degrees = hoursOver(forecast, plan).map(hour => hour.temperature), night = isNight(+start, forecast) && isNight(+end - 3600000, forecast);
   const low = Math.round(Math.min(...degrees)), high = Math.round(Math.max(...degrees));
   const temperature = low === high ? `${low}°` : `${low}° / ${high}°`;
-  return { temperature, rain, low, wind, label: `${plan.city} ${temperature}${rain ? ', yağışlı' : ''}` };
+  return { temperature, rain, low, wind, night, label: `${plan.city} ${temperature}${rain ? ', yağışlı' : ''}` };
 }
 
 export type WeekOptions = { /** Also dress the days with pieces the person is thinking of buying. */ wanted?: boolean };

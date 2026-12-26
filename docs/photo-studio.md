@@ -50,6 +50,10 @@ Sonuç tek ekranda görünür; diğer alanlar kapalı “Ayrıntılar” bölüm
 
 `src/product-finder.ts` ilk 12 fotoğrafı telefona indirip telefonda inceler ve kişinin olmadığı, düz zeminde tek başına duran çekimi arar. Bulursa `productPicture` onu keser ve askısı yoksa bizim askımıza (`assets/hangers/`) asar; hiçbir şey çizilmez, sunucu kullanılmaz. Önce bütün fotoğraflarda düz zemin ve dik duruş aranır (`pose` 0), sonra renkli zemin ya da eğik duruş da kabul edilir ve eğik kıyafet doğrultulur (`pose` 1). Hiçbiri yoksa ürünün en net göründüğü fotoğraf alınır, kıyafet kesilir ve stüdyo servisine gider. Birden çok ürün gösteren "look" sayfalarında kişi kendi ürününü seçer. Mağaza engellerse basılı tutup kopyalama yolu gösterilir; engeli aşmaya çalışılmaz.
 
+**Askıya oturtma** (`GarmentPixels.hung`): `neck` yakanın iki köşesini ve iç kenarlarını bulur; askı bu açıklığın önüne, kıyafetin önünün arkasına çizilir ve kolları yakanın kenarında kaybolur. Balıkçı yakada ya da yaka bulunamazsa askı bütünüyle arkada durur. `removeRim` koyu kumaşın kenarında kalan açık zemini siler. Uzun palto ve elbise rafta biraz daha uzun durur (`hangFor`).
+
+**Ütüle** (`ironed`, parça sayfasında ve düzenlemede): yalnızca kişi isteyince çalışır. Giyilmemiş parça askısız, "yalnızca kırışığı gider" yönergesiyle gönderilir (`bare`, Worker’ın `shop: false` yolu) ve telefonda bizim askımıza asılır. Sonuç `strays` 0,1’in altında değilse kullanılmaz; logo kapatılmaz, benzeri konmaz. Kişi ütülü ve ütüsüz hâli karşılaştırıp seçer.
+
 Eklenen parça hemen askıda kendi grubunun sonunda yerini alır, ama ham kesim hiçbir ekranda gösterilmez (`displayed`): görseli hazır olana kadar yerinde türünün ve renginin sade çizimi durur, üstünde "görseli sırada", "iznini bekliyor" ya da "net görsel ister" yazar. Yalnızca düzenleme ekranı kişinin üzerinde çalıştığı fotoğrafı gösterir (`raw`).
 
 Durum (25 Aralık 2026): buluttaki tarayıcıda Boyner’in bir ürün sayfası bir kez okundu, sonraki denemeler reddedildi; Zara reddetti; Mavi yurt dışı sitesine yönlendirdi. Üçü de gerçek iPhone’da henüz denenmedi.

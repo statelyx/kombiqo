@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { dailyLooks } from '../src/daily';
 import type { Forecast } from '../src/day-planner';
 import { DEMO_ITEMS, emptyData } from '../src/domain';
-import { coatFor, lookFor, shoesFor, tone } from '../src/look';
+import { advice, coatFor, lookFor, shoesFor, tone } from '../src/look';
 
 const pick = (...ids: string[]) => ids.map(id => DEMO_ITEMS.find(item => item.id === id)!);
 const cold = { low: 9, rain: true, wind: 3 };
@@ -33,4 +33,13 @@ it('works from the weather alone, and says nothing without weather or outfit', (
   expect(days[0].look.map(row => row.slot)).toEqual(['Üst', 'Alt', 'Ayakkabı', 'Mont']);
   expect(days[0].look[0].text).not.toBe(days[1].look[0].text);
   expect(days[6]).toMatchObject({ look: [], weather: undefined });
+});
+it('gives advice about the clothes that are shown, not about others', () => {
+  const at = (low: number, rain = false) => ({ low, rain, wind: 2, temperature: `${low}°` }), named = (name: string) => DEMO_ITEMS.find(item => item.name === name)!;
+  const blazer = named('Lacivert blazer'), coat = named('Camel yün palto'), loafer = named('Siyah loafer');
+  expect(advice([blazer, loafer], at(7))).toBe('Hava 7°. Dışarıda uzun kalacaksan üstüne bir mont al.');
+  expect(advice([coat, loafer], at(7))).toBe('Hava 7°, bu kombin ona göre seçildi.');
+  expect(advice([loafer], at(7))).toBe('Hava 7°. Yanına mont al.'); expect(advice([loafer], at(26))).toBe('Hava 26°, bu kombin ona göre seçildi.');
+  expect(advice([coat, loafer], at(7, true))).toMatch(/şemsiyeni/); expect(advice([coat], undefined)).toBe('');
+  for (let low = -10; low < 35; low++) expect(advice([blazer, loafer], at(low))).not.toMatch(/sneaker|bot/);
 });

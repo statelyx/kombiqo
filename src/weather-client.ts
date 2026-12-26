@@ -4,6 +4,14 @@ import { Forecast } from './day-planner';
 import type { Place } from './cities';
 
 const PREFIX = 'kombiqo-weather:', SERVE_OLD = 12 * 3600000, KEEP = 12;
+/** What this phone fetched last, while that still says something about now. */
+export async function lastWeather(place: Place): Promise<Forecast | undefined> {
+  try {
+    const found = JSON.parse(await AsyncStorage.getItem(`${PREFIX}${place.lat},${place.lon}`) ?? 'null') as Forecast | null;
+    if (!found || !Array.isArray(found.hours) || !(Date.now() - Date.parse(found.fetchedAt) < SERVE_OLD)) return undefined;
+    return { ...found, lat: place.lat, lon: place.lon, expiresAt: new Date(Math.max(Date.now() + 600000, Date.parse(found.expiresAt))).toISOString() };
+  } catch { return undefined; }
+}
 /** The current forecast of a place. Without a connection, the one this phone fetched in the last hours. */
 export async function fetchWeather(place: Place): Promise<Forecast> {
   const key = `${PREFIX}${place.lat},${place.lon}`, at = { lat: place.lat, lon: place.lon };

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Switch } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppData, OCCASIONS, Occasion, toggleValue } from './domain';
 import { addDays, prettyDate } from './day-date';

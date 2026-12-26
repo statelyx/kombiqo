@@ -48,6 +48,13 @@ describe('pages that say little about themselves', () => {
     expect(readProduct(page({ url: 'https://www.zara.com/tr/tr/look-p99999999.html', heading: 'LOOK', meta: { 'og:title': 'LOOK | ZARA', 'og:image': 'https://static.zara.net/look.jpg' }, offers }))?.offers?.map(offer => offer.name)).toEqual(['Kaban', 'Pantolon']);
     expect(readProduct(page({ ...tee, offers }))?.offers).toBeUndefined();
   });
+  it('leaves colour, size and article number out of the name, and writes a known brand its usual way', () => {
+    const named = (name: string) => readProduct(page({ url: 'https://www.zara.com/tr/tr/kaban-p1.html', data: [JSON.stringify({ '@type': 'Product', name, brand: 'ZARA', image: 'https://static.zara.net/1.jpg' })] }))!;
+    expect(named('KEMERLİ YÜN KARIŞIMLI KRUVAZE KABAN - Siyah - S (US S)')).toMatchObject({ name: 'Kemerli yün karışımlı kruvaze kaban', brand: 'Zara', category: 'Dış giyim', subtype: 'Kaban' });
+    expect(named('Bol Kesim Jean - Açık Mavi - 42').name).toBe('Bol Kesim Jean');
+    expect(named('Triko Kazak - Lacivert | 36-38').name).toBe('Triko Kazak');
+    expect(named('Basic T-Shirt - Polo Yaka').name).toBe('Basic T-Shirt - Polo Yaka');
+  });
   it('never ends a name in the middle of a word', () => {
     expect(readProduct(page({ ...tee, heading: 'Kapüşonlu Fermuarlı Yanları Şeritli Oversize Pamuklu Uzun Kollu Sweatshirt' }))!.name).toBe('Kapüşonlu Fermuarlı Yanları Şeritli Oversize Pamuklu Uzun');
   });

@@ -79,7 +79,7 @@ public class KombiqoCutoutModule: Module {
       let photo = try loadImage(source, longestSide: 1024), whole = try pixels(of: photo), pose = pose ?? 0
       guard pose > 0 || whole.plainBackdrop(), !hasPerson(VNImageRequestHandler(cgImage: photo, options: [:])) else { return "" }
       var garment = try cutGarment(photo, person: false, pair: view == .shoes, part: .all)
-      if whole.plainBackdrop() { garment.fillInside(from: whole) }
+      if whole.plainBackdrop() { garment.fillInside(from: whole); garment.removeRim(of: whole.ground()) }
       if pose > 0 || view == .hung, garment.trimmed()?.hook() == nil, garment.touchesEdge() { return "" }
       guard let product = try finished(garment, view: view, hanger: hanger, clips: clips ?? false, pose: pose), product.width >= 200,
             let image = cgImage(from: product), let png = UIImage(cgImage: image).pngData() else { return "" }

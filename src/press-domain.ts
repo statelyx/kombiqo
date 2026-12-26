@@ -23,12 +23,12 @@ const NEAREST: Record<string, string> = { Palto: 'Kaban', Parka: 'Mont', 'Şişm
 /** How the finished picture shows the item: clothes on a hanger, shoes from the side, the rest as it lies. */
 export const showing = (category: Category) => category === 'Ayakkabılar' ? 'shoes' : category === 'Çantalar' || category === 'Aksesuarlar' ? 'loose' : 'hung';
 
-export type PressRequest = { image: string; backdrop: string; category: Category; worn?: boolean; similar?: Similar };
+export type PressRequest = { image: string; backdrop: string; category: Category; worn?: boolean; similar?: Similar; /** Only irons the garment and leaves the hanger to the phone: the change is the smallest possible. */ bare?: boolean };
 /** Sends one cleaned garment picture and returns the pressed JPEG as a data URL. */
-export async function requestPress({ image, backdrop, category, worn = false, similar }: PressRequest, signal: AbortSignal, request: typeof fetch = fetch): Promise<string> {
+export async function requestPress({ image, backdrop, category, worn = false, similar, bare = false }: PressRequest, signal: AbortSignal, request: typeof fetch = fetch): Promise<string> {
   let response: Response, value: { image?: unknown; error?: unknown };
   try {
-    response = await request(STUDIO_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: KINDS[category], backdrop, image, shop: true, worn, ...(similar && { similar: { type: NEAREST[similar.subtype ?? ''] ?? similar.subtype, colour: similar.colorName } }) }), signal });
+    response = await request(STUDIO_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: KINDS[category], backdrop, image, shop: !bare, worn, ...(similar && { similar: { type: NEAREST[similar.subtype ?? ''] ?? similar.subtype, colour: similar.colorName } }) }), signal });
     value = await response.json();
   } catch { throw new PressError('Stüdyoya ulaşılamadı. Parçanı kaydedebilirsin; bağlantı gelince mağaza görünümü hazırlanır.'); }
   if (!response.ok || typeof value?.image !== 'string' || !/^[A-Za-z0-9+/]{100,}={0,2}$/.test(value.image)) {
