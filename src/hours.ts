@@ -22,4 +22,16 @@ export function outlook(hours: Hour[]): string {
   if (warm.temperature - cold.temperature < 3) return 'Yağış yok, hava pek değişmiyor.';
   return cold.time > warm.time ? `Yağış yok. En serin saat ${at(cold)}, ${cold.temperature}°.` : `Yağış yok. En sıcak saat ${at(warm)}, ${warm.temperature}°.`;
 }
-export const isNight = (hour: number) => hour < 7 || hour >= 19;
+/**
+ * Whether the sun is down for most of the hour that begins at `time`. Clock hours alone showed a sun
+ * at 18:00 in December. The sun is worked out for the middle of Turkey (39° N, 32° E), because the app
+ * knows only the name of the city; its edges are off by about half an hour.
+ */
+export function isNight(time: number): boolean {
+  const middle = time + 1800000, date = new Date(middle), rad = Math.PI / 180;
+  const day = (middle - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000, turn = 2 * Math.PI * (day - 81) / 365;
+  const tilt = 23.44 * Math.sin(turn) * rad, equation = 9.87 * Math.sin(2 * turn) - 7.53 * Math.cos(turn) - 1.5 * Math.sin(turn);
+  const solar = date.getUTCHours() + date.getUTCMinutes() / 60 + 32 / 15 + equation / 60;
+  const height = Math.sin(39 * rad) * Math.sin(tilt) + Math.cos(39 * rad) * Math.cos(tilt) * Math.cos((solar - 12) * 15 * rad);
+  return height < Math.sin(-.833 * rad);
+}
