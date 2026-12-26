@@ -1,16 +1,32 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DEFAULT_ANALYSIS_URL } from './analysis-config';
 import { Forecast } from './day-planner';
-export async function fetchWeather(city: string): Promise<Forecast> {
-  const key = `kombiqo-weather:${city}`;
-  try { const cached = JSON.parse(await AsyncStorage.getItem(key) ?? 'null'); if (cached && Date.parse(cached.expiresAt) > Date.now() && Array.isArray(cached.hours)) return cached; } catch { /* A cache failure must not block manual planning. */ }
+import type { Place } from './cities';
+
+const PREFIX = 'kombiqo-weather:', SERVE_OLD = 12 * 3600000, KEEP = 12;
+/** The current forecast of a place. Without a connection, the one this phone fetched in the last hours. */
+export async function fetchWeather(place: Place): Promise<Forecast> {
+  const key = `${PREFIX}${place.lat},${place.lon}`, at = { lat: place.lat, lon: place.lon };
+  let cached: Forecast | undefined;
+  try { const found = JSON.parse(await AsyncStorage.getItem(key) ?? 'null'); if (found && Array.isArray(found.hours)) cached = { ...found, ...at }; } catch { /* A cache failure must not block the forecast. */ }
+  if (cached && Date.parse(cached.expiresAt) > Date.now()) return cached;
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
   try {
-    const response = await fetch(`${DEFAULT_ANALYSIS_URL.replace(/\/analyze$/, '/weather')}?city=${encodeURIComponent(city)}`, { signal: controller.signal });
+    // The name helps a service that is older than this app; the phone's own place goes without one.
+    const query = `${place.here ? '' : `city=${encodeURIComponent(place.name)}&`}lat=${place.lat}&lon=${place.lon}`;
+    const response = await fetch(`${DEFAULT_ANALYSIS_URL.replace(/\/analyze$/, '/weather')}?${query}`, { signal: controller.signal });
     if (!response.ok) throw new Error('Hava bilgisi alınamadı. Koşulları elle seçebilirsin.');
     const result = await response.json() as Forecast;
     if (!Array.isArray(result.hours) || !result.hours.length || !Number.isFinite(Date.parse(result.expiresAt)) || !result.hours.every(h => Number.isFinite(h.temperature) && Number.isFinite(h.wind) && Number.isFinite(Date.parse(h.time)) && typeof h.rain === 'boolean')) throw new Error('Hava verisi doğrulanamadı.');
-    await AsyncStorage.setItem(key, JSON.stringify(result)).catch(() => {});
-    return result;
+    await AsyncStorage.setItem(key, JSON.stringify(result)).then(() => tidy(key)).catch(() => {});
+    return { ...result, ...at };
+  } catch (error) {
+    if (cached && Date.now() - Date.parse(cached.fetchedAt) < SERVE_OLD) return { ...cached, expiresAt: new Date(Date.now() + 600000).toISOString() };
+    throw error;
   } finally { clearTimeout(timer); }
+}
+/** Someone who travels leaves a forecast behind at every stop. */
+async function tidy(current: string) {
+  const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(PREFIX));
+  if (keys.length > KEEP) await AsyncStorage.multiRemove(keys.filter(key => key !== current));
 }

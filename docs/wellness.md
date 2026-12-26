@@ -34,14 +34,14 @@ Bunlar kullanıcının güvenliği ve App Store 1.4.1 için var; kaldırmadan ö
 ## Yenmeyecekler
 - Liste `src/avoid.ts` içindedir. Anahtarlar kullanıcının kaydında saklanır, adları değiştirilmemeli.
 - Seçilenler menüden çıkar; eklenen yemeğin tarifinde varsa uyarı görünür.
-- Hardal, kereviz, acı bakla ve yumuşakçalar listede yok: malzeme kayıtlarımız bunları izlemiyor, sunmak yanlış güven verirdi. Ekranda etiketi okuma uyarısı vardır, kaldırılmamalı.
+- Hardal, kereviz, acı bakla ve yumuşakçalar listede yok: kereviz ve midye bazı tariflerde kayıtlı ama hepsinde izlenmiyor, sunmak yanlış güven verirdi. Ekranda etiketi okuma uyarısı vardır, kaldırılmamalı.
 
 ## Besin değerlerinin kaynağı
 - Tek tek besinler: USDA FoodData Central SR Legacy (kamu malı). Her kayıtta `fdc` numarası vardır; `node scripts/check-foods.mjs <klasör>` değerleri indirilen listeyle karşılaştırır.
 - Kaşar ve sucuk listede yok; en yakın ürünle (provolone, kuru salam) hesaplanır ve ekranda "tahmin" diye görünür.
 - Türk yemekleri (`src/dishes.ts`): bizim yazdığımız tipik tarifin malzeme toplamı. Laboratuvar ölçümü değildir. Ekranda aralık gösterilir: ev yemeklerinde ±%20, çorba, hamur işi, döner, kızartma ve tatlılarda ±%30. Bu paylar da bizim varsayımımızdır.
 - TürKomp kullanılmaz: sitesinde tüm hakları saklıdır, ticari kullanım TÜBİTAK ile ayrı sözleşme ister. İzin alınmadan değer kopyalanmamalı.
-- Yazıyla giriş (`src/meal-text.ts`) cihazda çalışır. Tanınmayan kelime sessizce atlanmaz, kullanıcıya gösterilir.
+- Yazıyla giriş (`src/meal-text.ts`) cihazda çalışır. Tanınmayan kelime sessizce atlanmaz, kullanıcıya gösterilir. Adın yalnızca bir parçası tanınıyorsa ("perde pilavı") tahmin yürütülmez, adın tamamı sorulur. Kısa kelimelerde aynı uzunlukta yazım hatası düzeltilmez: "türlü" ile "turşu" karışıyordu. Birimsiz 50 ve üzeri sayı gram sayılır ("200 pilav"), 12 porsiyondan fazlası sorulur. Bir tanenin ağırlığı (`Food.one`, `Item.one`) bizim tipik ev ölçümüzdür, USDA değeri değildir.
 
 ## App Store
 - Uygulama kategorisi Sağlık ve Fitness yapılırsa App Store Connect'te "Regulated Medical Devices" beyanı istenir. Kombiqo tıbbi cihaz değildir.

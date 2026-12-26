@@ -1,7 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { CITIES } from './day-planner';
 import { AppData, Fit, OCCASIONS, Occasion, Profile, STYLES, Style, styleAffinity } from './domain';
 import { BRANDS } from './brands';
 import { SelectList } from './profile';
@@ -13,11 +12,10 @@ import type { SettingsSection } from './settings';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const COLLECTIONS = ['Kadın', 'Erkek', 'Unisex'];
-const NO_CITY = 'Havayı kullanma';
-type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onAgain: () => void; onSettings: (section: SettingsSection) => void; onNumber: (what: 'pieces' | 'saved' | 'worn') => void; onResetLearned: () => void };
+type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onAgain: () => void; onSettings: (section: SettingsSection) => void; onCity: () => void; onNumber: (what: 'pieces' | 'saved' | 'worn') => void; onResetLearned: () => void };
 
 // Who the person is, how the app should look, what suggestions listen to, then settings. The tools live where they are used.
-export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings, onNumber, onResetLearned }: Props) {
+export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings, onCity, onNumber, onResetLearned }: Props) {
   const { profile, preferences } = data, name = profile?.name, worn = data.items.reduce((sum, item) => sum + (item.wearCount ?? 0), 0);
   const learned = Object.entries(styleAffinity(data.feedback)).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([style]) => style).join(', ');
   const change = (values: Partial<Profile>) => onChange(previous => ({ ...previous, profile: { name: '', gender: 'Belirtmek istemiyorum', brands: [], ...previous.profile, ...values } }));
@@ -41,7 +39,7 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings
       <SelectList row label="Koleksiyonlar" options={COLLECTIONS} values={profile?.collections ?? []} multiple onChange={collections => change({ collections })} />
       <SelectList row label="Örtücülük" options={['Fark etmez', 'Daha örtücü']} values={[profile?.coverage ?? 'Fark etmez']} onChange={values => change({ coverage: values[0] })} />
       <SelectList row label="Sevdiğim markalar" options={BRANDS} values={profile?.brands ?? []} multiple custom onChange={brands => change({ brands })} />
-      <SelectList row label="Hava için şehrim" options={[NO_CITY, ...CITIES.map(city => city.name)]} values={data.weatherCity === undefined ? [] : [data.weatherCity || NO_CITY]} onChange={values => onChange(previous => ({ ...previous, weatherCity: values[0] === NO_CITY ? '' : values[0] }))} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Hava nereden: ${data.weatherCity || 'seçilmedi'}`} onPress={onCity} style={s.line}><Text style={s.text}>Hava nereden?</Text><Text numberOfLines={1} style={[s.muted, { flex: 1, textAlign: 'right', fontSize: 14 }]}>{data.weatherCity === undefined ? 'Seç' : data.weatherCity === '' ? 'Kullanılmıyor' : data.weatherHere ? `Konumum, ${data.weatherCity}` : data.weatherCity}</Text><Ionicons name="chevron-forward" size={17} color={C.muted} /></Pressable>
       <View style={[s.line, { borderBottomWidth: 0 }]}><View style={{ flex: 1 }}><Text style={s.text}>Biraz şaşırt beni</Text><Text style={s.muted}>Arada tarzının dışından da öner.</Text></View><Switch accessibilityLabel="Biraz şaşırt beni" value={preferences.exploration} onValueChange={exploration => prefer({ exploration })} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></View>
     </View>
       {!!data.feedback?.length && <Text style={[s.muted, { marginTop: 12 }]}>{data.feedback.length} kombin değerlendirdin.{learned ? ` En çok beğendiğin: ${learned}.` : ''}</Text>}

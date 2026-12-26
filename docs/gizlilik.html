@@ -37,12 +37,19 @@
 <li><strong>Kamera:</strong> Yalnızca kıyafet fotoğrafı çekmek istediğinde.</li>
 <li><strong>Fotoğraflar:</strong> Yalnızca seçtiğin fotoğraflar kullanılır.</li>
 <li><strong>Bildirimler:</strong> Yalnızca sabah veya akşam kombin bildirimini, haftalık karne bildirimini ya da ilaç hatırlatmalarını açarsan. Hatırlatmalar telefonunda hazırlanır, bir sunucudan gönderilmez.</li>
+<li><strong>Konum:</strong> Yalnızca hava için <em>Bulunduğum yer</em> seçeneğini kullanırsan ve uygulama açıkken. Yaklaşık konum yeterlidir. İzin vermezsen şehrini listeden seçebilirsin.</li>
 <li><strong>Takvim:</strong> Yalnızca telefon takviminden etkinlik seçmek istediğinde. Etkinlik bilgileri telefonunda kalır.</li>
 </ul>
 <p>İzin vermeden de uygulamayı kullanabilirsin. İzinleri telefonunun Ayarlar bölümünden kapatabilirsin.</p>
 
 <h2>Hava durumu</h2>
-<p>Hava tahmini istediğinde veya Ayarlar'da günün kombini için şehir seçtiğinde, seçtiğin şehrin adı, Cloudflare üzerinde çalışan Kombiqo servisine gönderilir. Servis tahmini Norveç Meteoroloji Enstitüsü'nden (MET Norway) alır; enstitüye yalnızca şehir merkezinin koordinatı iletilir. Konumun istenmez. Her internet bağlantısında olduğu gibi Cloudflare, isteği iletmek için IP adresini işler.</p>
+<p>Havanın nereden geleceğini sen seçersin:</p>
+<ul>
+<li><strong>Bir şehir seçersen:</strong> Şehrin adı ve merkezinin koordinatı gönderilir. Konumun istenmez.</li>
+<li><strong>Bulunduğum yer'i seçersen:</strong> Telefonunun konumu yaklaşık 5 kilometreye yuvarlanır ve yalnızca bu yuvarlanmış koordinat gönderilir. Adın veya seni tanıtan bir bilgi eklenmez. Yerin adını bulmak için aynı yuvarlanmış koordinat Apple'ın harita servisine sorulur.</li>
+</ul>
+<p>Bu bilgi Cloudflare üzerinde çalışan Kombiqo servisine gider. Servis tahmini Norveç Meteoroloji Enstitüsü'nden (MET Norway) alır ve enstitüye yalnızca koordinatı iletir, IP adresini iletmez. Tahminler koordinata göre en fazla birkaç gün saklanır; hangi isteğin kimden geldiği kaydedilmez. Kötüye kullanımı önlemek için IP adresi yalnızca geçici bellekte sayılır, kaydedilmez. Her internet bağlantısında olduğu gibi Cloudflare, isteği iletmek için IP adresini işler.</p>
+<p>Uygulama kapalıyken konumuna bakılmaz ve konum geçmişin tutulmaz. Son bulunduğun en fazla 10 yerin adı ve yuvarlanmış koordinatı, planlarının havası için yalnızca telefonunda saklanır. Konum reklam için kullanılmaz ve kimseye satılmaz.</p>
 
 <h2>Çevrimiçi fotoğraf incelemesi</h2>
 <p>Bu özellik kapalı gelir ve isteğe bağlıdır. Kapalıyken kıyafet incelemesi yalnızca telefonunda yapılır ve uygulama çalışmaya devam eder.</p>

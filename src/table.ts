@@ -23,7 +23,7 @@ const idsOf = (category: string) => CATEGORIES.find(entry => entry.name === cate
 const DRINKS = new Set(idsOf('İçecek')), SALAD = new Set([...idsOf('Sebze'), ...idsOf('Salata ve meze'), ...idsOf('Çorba')]);
 export const isDrink = (id: string) => DRINKS.has(id);
 // Recorded when eaten, but never planned: sweets, crisps, sugary drinks and alcohol.
-const UNPLANNED = new Set([...idsOf('Tatlı'), 'cips', 'kola', 'bira', 'sarap', 'helva', 'recel']);
+const UNPLANNED = new Set([...idsOf('Tatlı'), 'cips', 'kola', 'bira', 'sarap', 'helva', 'recel', 'kurabiye', 'kolaSekersiz', 'raki']);
 export const isPlanned = (id: string) => !UNPLANNED.has(id);
 
 // The foods our own recipes are made of, grouped to be ticked. Oil, onion and salad greens are taken for granted.

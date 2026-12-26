@@ -6,7 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { ProfileEditor } from './profile';
 import { ProfilePage } from './profile-page';
-import { BottomSheet, FullPage, Line, PageHead, RoundButton, Segments } from './page-ui';
+import { BottomSheet, Line, PageHead, RoundButton, Segments } from './page-ui';
 import { TodayPage } from './today-page';
 import { TomorrowPage } from './tomorrow-page';
 import { ReportPage } from './report-page';
@@ -23,13 +23,12 @@ import { WellnessPage, WellnessView } from './wellness-page';
 import type { Wellness } from './wellness';
 import { HealthPage } from './health-page';
 import { emptyHealth, toggleDose } from './health';
-import { CITIES, DayPlan, Forecast, placeOutfit, turkeyDate } from './day-planner';
+import { DayPlan, placeOutfit, turkeyDate } from './day-planner';
 import { Welcome } from './welcome';
 import { Answers, Start, applyAnswers, bodyOf, sexOf, withBody, withWellness } from './welcome-data';
 import { Chip } from './feature-ui';
 import { Settings, SettingsSection } from './settings';
 import { dailyLooks, dailyOutfits } from './daily';
-import { fetchWeather } from './weather-client';
 import { syncWidget } from './widget';
 import { onReminderOpened, remindersAvailable, requestReminderPermission, syncDoses, syncMorning, syncReminder, syncReport } from './reminders';
 import { MORNING_TIME } from './morning';
@@ -61,6 +60,9 @@ import { Greeting } from './greeting';
 import { greetedOn, setGreeted, setWelcomed, welcomed } from './greeted';
 import { Hold, HoldScroll } from './hold-scroll';
 import { hoursFrom } from './hours';
+import { CityPage } from './city-page';
+import { forgetPlaces } from './location';
+import { useWeather } from './use-weather';
 import { WeekPage } from './week-page';
 import { C, T, applyTheme, themed } from './theme';
 import { knock } from './feel';
@@ -138,7 +140,7 @@ function Main() {
   const [workshopPlan, setWorkshopPlan] = useState<DayPlan>();
   const [workshop, setWorkshop] = useState<Outfit | null>(null);
   const [pinned, setPinned] = useState<string>();
-  const [forecast, setForecast] = useState<Forecast>();
+  const { forecast, problem, retry } = useWeather(ready, data.weatherCity, !!data.weatherHere, name => setData(previous => previous.weatherHere && previous.weatherCity !== name ? { ...previous, weatherCity: name } : previous));
   const [kind, setKind] = useState<string>();
   const [wide, setWide] = useState(false), [fresh, setFresh] = useState<string>(), [greeting, setGreeting] = useState(false);
   // Tomorrow and the week open from Today or from a notification, which may come while another page is open: then they wait for it to close.
@@ -159,18 +161,6 @@ function Main() {
   useEffect(() => { if (ready) syncReport(!!data.weeklyReport).catch(() => setNotice('Haftalık karne bildirimi ayarlanamadı. Ayarlar’dan yeniden dene.')); }, [ready, data.weeklyReport, woken]);
   // The widget is a convenience: a failed refresh must not interrupt the app.
   useEffect(() => { if (!ready) return; const timer = setTimeout(() => { syncWidget(data, forecast).catch(() => {}); }, 800); return () => clearTimeout(timer); }, [ready, data, forecast]);
-  // Refresh the forecast when the city changes and whenever the app comes back to the front.
-  useEffect(() => {
-    let active = true;
-    setForecast(undefined);
-    if (!ready || !data.weatherCity) return;
-    const city = data.weatherCity;
-    // Without a forecast the daily outfit still works from style and occasion.
-    const refresh = () => { fetchWeather(city).then(result => { if (active) setForecast(result); }).catch(() => {}); };
-    refresh();
-    const listener = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
-    return () => { active = false; listener.remove(); };
-  }, [ready, data.weatherCity]);
   useEffect(() => ready ? onReminderOpened(what => what === 'dose' ? openBalance('Sağlık') : what === 'morning' ? changeTab('today') : setAsked(what === 'report' ? 'report' : 'tomorrow')) : undefined, [ready]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { scroll.current?.scrollTo(0); }, [tab, closet, style, balance, settings]);
@@ -194,9 +184,9 @@ function Main() {
     if (newcomer.current) { newcomer.current = false; void setGreeted(date); return; }
     let active = true;
     // The forecast may take a moment; without one the outfit still follows the person's style.
-    const timer = setTimeout(() => { void greetedOn().then(last => { if (!active || last === date) return; void setGreeted(date); setGreeting(true); }); }, data.weatherCity && !forecast ? 2500 : 250);
+    const timer = setTimeout(() => { void greetedOn().then(last => { if (!active || last === date) return; void setGreeted(date); setGreeting(true); }); }, data.weatherCity && !forecast && !problem ? 2500 : 250);
     return () => { active = false; clearTimeout(timer); };
-  }, [canGreet, date, forecast]);
+  }, [canGreet, date, forecast, problem]);
   const covered = !!(held || editor || workshop || planning || placing || adding || importing || shopping || cities || confirm || working || welcome || wide || editProfile || page);
   useEffect(() => {
     if (!ready || !asked || covered) return;
@@ -340,7 +330,7 @@ function Main() {
     setTimeout(() => {
       setData(emptyData()); setWelcome({ seen: false, known: false }); changeTab('today');
       try { clearBackupFiles(); } catch { /* The system also clears temporary files. */ }
-      clearLeftovers().catch(() => {});
+      void forgetPlaces(); clearLeftovers().catch(() => {});
     }, 500);
   }
   async function copyBackup() {
@@ -388,7 +378,7 @@ function Main() {
     {loadWarning ? <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>{loadWarning}</Text><Button secondary label="Anladım" onPress={() => setLoadWarning('')} /></View> : null}
     {saveError && <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>Değişiklikler cihazına kaydedilemedi. Boş alanı kontrol et ve uygulamayı kapatmadan yeniden dene.</Text><Button secondary label="Kaydetmeyi yeniden dene" onPress={() => setSaveAttempt(value => value + 1)} /></View>}
     <HoldScroll ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      {tab === 'today' && <TodayPage data={data} daily={daily} weather={weather} hours={hours} look={look} onMorning={remindersAvailable && data.morning === undefined ? wanted => void changeMorning(wanted ? MORNING_TIME : '') : undefined} onHealth={() => openBalance('Sağlık')} onDose={key => setData(previous => previous.health ? { ...previous, health: toggleDose(previous.health, turkeyDate(), key) } : previous)} start={!data.items.length ? start : undefined} onWellness={changeWellness}
+      {tab === 'today' && <TodayPage data={data} daily={daily} weather={weather} updated={forecast?.fetchedAt} problem={problem} onRetry={() => { void retry(); }} hours={hours} look={look} onMorning={remindersAvailable && data.morning === undefined ? wanted => void changeMorning(wanted ? MORNING_TIME : '') : undefined} onHealth={() => openBalance('Sağlık')} onDose={key => setData(previous => previous.health ? { ...previous, health: toggleDose(previous.health, turkeyDate(), key) } : previous)} start={!data.items.length ? start : undefined} onWellness={changeWellness}
         onWorn={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Giydiklerin kaydedildi. Kaç kez giydiğin parçaların sayfasında.'); }} onWash={outfit => { setData(previous => sendToWash(previous, outfit)); setNotice('Üstün ve altın çamaşırda. Temizlenince Gardırop › İçgörü’den geri al.'); }}
         onChange={outfit => { if (outfit) discover({ occasion: outfit.occasion }); else openOutfits('Planım'); }} onTomorrow={() => setPage('tomorrow')} onReport={() => setPage('report')} onGarment={setHeld} onOpen={setWorkshop} onPlan={plan => setPlanning({ plan })} onMenu={() => openBalance('Menüm')} onBalance={() => openBalance('Bugün')} onSport={() => discover({ occasion: 'Spor' })} onCity={() => setCities(true)} onAdd={() => setAdding(true)} />}
       {tab === 'wardrobe' && <>
@@ -423,7 +413,7 @@ function Main() {
       </>}
       {tab === 'wellness' && <WellnessPage view={balance} onView={setBalance} value={data.wellness} age={data.profile?.age} body={bodyOf(data)} sex={sexOf(data.profile?.gender)} sport={sport && <OutfitRack parts={partsOf(sport, data.items)} height={112} />} onChange={change => setData(previous => withWellness(previous, change(previous.wellness)))} onConfirm={setConfirm} onNotice={setNotice} onSportOutfit={() => discover({ occasion: 'Spor' })}
         health={<HealthPage value={data.health} until={dosesUntil} onChange={change => setData(previous => ({ ...previous, health: change(previous.health ?? emptyHealth()) }))} onSync={() => setWoken(value => value + 1)} onConfirm={setConfirm} onNotice={setNotice} />} />}
-      {tab === 'profile' && !settings && <ProfilePage data={data} stage={theme.stage} onChange={setData} onEdit={() => setEditProfile(true)} onAgain={() => setWelcome({ seen: false, known: true })} onSettings={setSettings} onNumber={what => what === 'saved' ? openOutfits('Kayıtlı') : openWardrobe(what === 'worn' ? 'İçgörü' : 'Parçalarım')} onResetLearned={() => { setData(previous => ({ ...previous, feedback: [] })); setNotice('Öğrenilen beğeniler sıfırlandı.'); }} />}
+      {tab === 'profile' && !settings && <ProfilePage data={data} stage={theme.stage} onChange={setData} onEdit={() => setEditProfile(true)} onCity={() => setCities(true)} onAgain={() => setWelcome({ seen: false, known: true })} onSettings={setSettings} onNumber={what => what === 'saved' ? openOutfits('Kayıtlı') : openWardrobe(what === 'worn' ? 'İçgörü' : 'Parçalarım')} onResetLearned={() => { setData(previous => ({ ...previous, feedback: [] })); setNotice('Öğrenilen beğeniler sıfırlandı.'); }} />}
       {tab === 'profile' && settings && <Settings section={settings} press={!!data.onlinePress} onPress={onlinePress => setData(previous => ({ ...previous, onlinePress }))} online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} report={!!data.weeklyReport} onReport={on => { void changeReport(on).then(done => { if (!done) setNotice('Bildirim izni verilmedi. Telefonunun Ayarlar bölümünden izin verebilirsin.'); }); }} morning={data.morning} onMorning={changeMorning} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => setSettings(undefined)} onNotice={setNotice}
         onExport={exportBackup} onRestoreFile={restoreFromFile} onCopy={copyBackup} onRestoreClipboard={restoreFromClipboard}
         onRestoreHidden={() => { setData(previous => ({ ...previous, rejected: [] })); setNotice('Gizlenen öneriler geri getirildi.'); }}
@@ -453,7 +443,7 @@ function Main() {
     <Line icon="leaf-outline" title="Mevsim kapsülünden seç" detail="Birbirine uyan hazır parçalar" onPress={() => { setAdding(false); openWardrobe('Kapsüller'); }} last /></View></BottomSheet>}
   {importing && <ShopImport items={data.items} onClose={() => setImporting(false)} onAdd={item => setData(previous => saveItem(previous, item))} onDone={count => { setImporting(false); setNotice(`${count} parça gardırobuna eklendi.`); if (!data.onlinePress) next(() => askStudio(latest.current.filter(item => !onShelf(item)))); }} />}
   {shopping && <ShoppingCheck data={data} onClose={() => setShopping(false)} />}
-  {cities && <FullPage title="Hangi şehirdesin?" onClose={() => setCities(false)}><Text style={s.body}>Kombinin ve araç takımın bu şehrin havasına göre hazırlanır. Tahmin için yalnızca şehrin adı gönderilir.</Text>{[...CITIES.map(city => city.name), ''].map(city => <Line key={city} title={city || 'Havayı kullanma'} detail={data.weatherCity === city ? 'Seçili' : undefined} onPress={() => { setData(previous => ({ ...previous, weatherCity: city })); setCities(false); }} />)}</FullPage>}
+  {cities && <CityPage city={data.weatherCity} here={!!data.weatherHere} onClose={() => setCities(false)} onChoose={(weatherCity, here) => { setData(previous => ({ ...previous, weatherCity, weatherHere: here || undefined })); setCities(false); }} />}
   {editor && <GarmentEditor online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} pressAllowed={!!data.onlinePress} onPressAllowed={onlinePress => setData(previous => ({ ...previous, onlinePress }))} item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={saved => { const known = data.items.find(entry => entry.id === saved.id), item = { ...saved, wanted: known ? known.wanted : wish.current || undefined }; setData(previous => saveItem(previous, item)); setEditor(null); setNotice(!known ? 'Parçan gardıroba eklendi.' : known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onSaveAll={saved => { const items = saved.map(item => ({ ...item, wanted: wish.current || undefined })); setData(previous => items.reduce(saveItem, previous)); setEditor(null); setNotice(items.length > 1 ? `${items.length} parça gardırobuna eklendi.` : 'Parçan gardıroba eklendi.'); if (!data.onlinePress) setTimeout(() => askStudio(items), 500); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
   <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => setConfirm(null)}><View style={s.backdrop}><View style={s.confirm}><Text style={s.sectionTitle}>{confirm?.title}</Text><Text style={s.body}>{confirm?.body}</Text><Button label={confirm?.label ?? ''} onPress={() => { confirm?.action(); setConfirm(null); }} /><Button secondary label="Vazgeç" onPress={() => setConfirm(null)} /></View></View></Modal>
   {working ? <View style={[StyleSheet.absoluteFill, s.backdrop]}><View accessibilityViewIsModal accessibilityLiveRegion="polite" style={s.confirm}><ActivityIndicator color={C.coral} /><Text style={[s.body, { textAlign: 'center' }]}>{working} Uygulamayı kapatma.</Text></View></View> : null}
