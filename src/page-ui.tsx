@@ -11,8 +11,8 @@ export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export function PageHead({ kicker, title, children }: { kicker?: string; title: string; children?: React.ReactNode }) {
   return <View style={s.head}><View style={{ flex: 1 }}>{!!kicker && <Text style={s.kicker}>{kicker}</Text>}<Text accessibilityRole="header" style={[T.title(34), { color: C.ink }]}>{title}</Text></View>{children}</View>;
 }
-export function RoundButton({ icon, label, onPress, filled = false }: { icon: IconName; label: string; onPress: () => void; filled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.round, filled && { backgroundColor: C.coral, borderColor: C.coral }, pressed && { opacity: .7 }]}><Ionicons name={icon} size={filled ? 25 : 20} color={filled ? C.white : C.ink} /></Pressable>;
+export function RoundButton({ icon, label, onPress, filled = false, count = 0 }: { icon: IconName; label: string; onPress: () => void; filled?: boolean; /** Shown as a small number on its corner. */ count?: number }) {
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.round, filled && { backgroundColor: C.coral, borderColor: C.coral }, pressed && { opacity: .7 }]}><Ionicons name={icon} size={filled ? 25 : 20} color={filled ? C.white : C.ink} />{count > 0 && <View style={s.count}><Text style={s.countText}>{count}</Text></View>}</Pressable>;
 }
 /** The parts of a tab. */
 export function Segments<V extends string>({ options, value, onChange }: { options: readonly V[]; value: V; onChange: (value: V) => void }) {
@@ -55,6 +55,7 @@ export function BottomSheet({ title, note, onClose, children }: { title: string;
 export const s = themed(() => StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 50 }, kicker: { color: C.muted, fontSize: 14, lineHeight: 20 },
   round: { width: 46, height: 46, borderRadius: 23, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
+  count: { position: 'absolute', right: -4, top: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: C.coral, alignItems: 'center', justifyContent: 'center' }, countText: { color: C.white, fontSize: 12, lineHeight: 16, fontWeight: '700' },
   segments: { flexDirection: 'row', backgroundColor: C.panel, borderRadius: T.r(16), padding: 4, marginTop: 16, marginBottom: 14 }, segment: { flex: 1, minHeight: 42, borderRadius: T.r(12), alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }, segmentOn: { backgroundColor: C.bg }, segmentText: { color: C.muted, fontSize: 14, fontWeight: '500' },
   line: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: C.line }, lineMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 64, paddingVertical: 10 }, lineTitle: { color: C.ink, fontSize: 15, lineHeight: 21, fontWeight: '500' }, lineAction: { minHeight: 48, justifyContent: 'center', paddingLeft: 14 },
   tile: { width: 40, height: 40, borderRadius: T.r(13), backgroundColor: C.navActive, alignItems: 'center', justifyContent: 'center' },

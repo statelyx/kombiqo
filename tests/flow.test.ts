@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { dailyLooks, dailyOutfits } from '../src/daily';
 import { placeOutfit, plansOn, settledOutfit, upcoming } from '../src/day-planner';
 import { AppData, createBackup, DEMO_ITEMS, emptyData, Outfit, outfitId, parseBackup, removeItem } from '../src/domain';
-import { longUnworn, markWorn, sendToWash } from '../src/wardrobe-tools';
+import { markWorn } from '../src/wardrobe-tools';
+import { setLaundry } from '../src/laundry';
 import { nextMeal, isEaten, toggleMeal, Wellness } from '../src/wellness';
 
 const now = new Date('2099-12-25T09:30:00+03:00'), today = '2099-12-25';
@@ -29,8 +30,7 @@ describe('one outfit travels through the app', () => {
     expect(upcoming(joined, new Date('2099-12-26T00:30:00+03:00'))).toEqual([]);
   });
   it('keeps showing what was worn after its pieces go to the wash', () => {
-    const worn = sendToWash(markWorn(data, other, today), other);
-    expect(worn.items.filter(item => item.laundry).map(item => item.category).sort()).toEqual(['Altlar', 'Üstler']);
+    const worn = setLaundry(markWorn(data, other, today), other.itemIds, true);
     expect(dailyOutfits(worn, now, undefined, 1)[0].outfit).toEqual(other);
     expect(settledOutfit(worn, '2099-12-26', now)).toBeUndefined();
   });
@@ -38,11 +38,6 @@ describe('one outfit travels through the app', () => {
     const worn = markWorn(data, outfit, today);
     expect(parseBackup(createBackup(worn)).worn).toEqual({ date: today, outfit });
     expect(removeItem(worn, outfit.itemIds[0]).worn).toBeUndefined();
-  });
-  it('points out a piece only after three weeks', () => {
-    const items = [{ ...DEMO_ITEMS[0], lastWorn: '2099-12-10' }, { ...DEMO_ITEMS[1], lastWorn: '2099-11-15' }, DEMO_ITEMS[2]];
-    expect(longUnworn(items, today)).toEqual({ item: items[1], days: 40 });
-    expect(longUnworn(items.slice(0, 1), today)).toBeUndefined();
   });
 });
 

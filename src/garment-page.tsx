@@ -37,7 +37,7 @@ export function GarmentPage({ item: shown, items, data, stage, studio, canPress,
     <View style={{ marginTop: 18 }}>
       {suited && <Line icon="color-palette-outline" title="Sana yakışan renklerden" detail={`${shadeOf(item)!.name}, yüzüne yakın giymek için iyi bir seçim`} />}
       <Line icon="bag-outline" title="Almak istiyorum" detail={item.wanted ? 'Aldığında kapat, günlük kombinlere girsin' : 'Henüz senin değilse aç; haftanda ve seyahatinde denersin'}><Switch accessibilityLabel="Almak istiyorum" value={!!item.wanted} onValueChange={wanted => onWanted(item, wanted)} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></Line>
-      <Line icon="water-outline" title="Çamaşırda" detail="Açıkken kombinlerde önerilmez"><Switch accessibilityLabel="Çamaşırda" value={!!item.laundry} onValueChange={laundry => onLaundry(item, laundry)} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></Line>
+      <Line icon="basket-outline" title="Kirli sepetinde" detail="Açıkken kombinlerde önerilmez"><Switch accessibilityLabel="Kirli sepetinde" value={!!item.laundry} onValueChange={laundry => onLaundry(item, laundry)} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></Line>
       <Line icon="time-outline" title={item.wearCount ? `${item.wearCount} kez giydin` : 'Henüz giymedin'} detail={item.lastWorn ? `Son giydiğin gün: ${prettyDate(item.lastWorn)}` : 'Bugün sayfasında “Bugün giydim” dedikçe sayılır'} last={!item.secondImage} />
       {item.secondImage && <View style={{ alignItems: 'center', paddingTop: 14, gap: 6 }}><GarmentArt item={{ ...item, studio: false, preferredAngle: 'second' }} size={150} tile={C.tile} /><Text style={s.muted}>İkinci açı</Text></View>}
     </View>

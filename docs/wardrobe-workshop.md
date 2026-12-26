@@ -7,7 +7,7 @@
 - Krem/taş/şeffaf fon ve cihazda SVG maske fırçası. Fırça kaydı görsel sunumuna uygulanır; kaynak dosyayı değiştirmez. Geri getir yalnızca fırçanın sildiğini açar, otomatik kesimde kaybolan alanı oluşturmaz.
 - Ayakkabıda isteğe bağlı ikinci fotoğraf, ana açı seçimi ve desteklenen iPhone'da ikinci açı temizleme/orijinale dönüş. İki fotoğraf gerçek 3D model değildir.
 - Parça sabitleme; atölyede tek parça değiştirme ve dış katman/aksesuar ekleme.
-- Günlük giyilme sayacı, çamaşırdaki ürünleri öneriden çıkarma, unutulan parçalar.
+- Günlük giyilme sayacı, kirli sepetindeki ürünleri öneriden çıkarma, unutulan parçalar (`docs/laundry.md`).
 - 1–7 günlük valiz/özel gün planı, alışveriş öncesi geçici ürün eşleştirmesi.
 - Renk/kesim gibi ret gerekçeleri tarzı olumsuz etkilemez.
 
