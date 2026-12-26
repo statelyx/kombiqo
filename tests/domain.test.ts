@@ -96,5 +96,10 @@ describe('sample wardrobe', () => {
     const first = { ...emptyData(), items: DEMO_ITEMS.slice(0, 14) }, grown = refreshSamples(first);
     expect(grown.items).toHaveLength(DEMO_ITEMS.length);
     expect(refreshSamples(grown)).toBe(grown);
+    // Also with own pieces in it and a few samples gone; what is deleted afterwards is not brought back.
+    const used = refreshSamples({ ...emptyData(), items: [mine, ...DEMO_ITEMS.slice(2, 12)] });
+    expect(used.items).toHaveLength(21);
+    const cleared = { ...used, items: used.items.slice(0, 11) };
+    expect(refreshSamples(cleared)).toBe(cleared);
   });
 });
