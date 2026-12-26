@@ -17,9 +17,15 @@
 
 İlk hata, profile sahip olmayan bundle ID nedeniyle build başlamadan alınan `No matching profiles found` hatasıydı. Mevcut sertifikayla uygulamaya özel profil oluşturularak çözüldü; MooTycoon'un kimliği veya gizli değişkenleri kopyalanmadı.
 
-## GitHub ile derleme (26 Aralık 2026'dan beri)
+## İki yol: GitHub ve yedeği Codemagic (26 Aralık 2026'dan beri)
 
-Codemagic'in aylık ücretsiz dakikaları bittiği için derleme `.github/workflows/ios-testflight.yml` ile GitHub'ın Mac'lerinde yapılır. Depo herkese açık kaldıkça ücretsizdir. `ci/testflight.txt` dosyasını değiştiren bir push derlemeyi başlatır.
+- Önce GitHub: `ci/testflight.txt` dosyasını değiştir. Depo herkese açık kaldıkça dakika sınırı yok.
+- GitHub derleyemezse Codemagic: `ci/codemagic.txt` dosyasını değiştir. Ayda 250 ücretsiz dakika, ayın 1'inde yenilenir.
+- Bir sürüm için yalnızca bir dosya değişir. Derleme numarası iki yolda da `scripts/build-number.sh` ile verilir ve hep artar.
+
+### GitHub
+
+Derleme `.github/workflows/ios-testflight.yml` ile GitHub'ın Mac'lerinde yapılır.
 
 Depo ayarlarında (Settings > Secrets and variables > Actions) üç gizli değer gerekir. Değerler yalnızca oraya yazılır; sohbete ve depoya yazılmaz:
 

@@ -3,8 +3,20 @@
 workflows:
   ios-testflight:
     name: Kombiqo iOS TestFlight
-    # Started by hand only: GitHub builds the app now (.github/workflows/ios-testflight.yml).
-    # Build numbers there start at 101, so this one would need a higher number than Codemagic's own.
+    # The second way, for when GitHub cannot build: 250 free minutes a month. GitHub's own workflow watches ci/testflight.txt,
+    # so change only one of the two files for a version.
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: claude/project-thread-n7xdsd
+          include: true
+          source: true
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - ci/codemagic.txt
     max_build_duration: 60
     instance_type: mac_mini_m2
     integrations:
@@ -32,7 +44,7 @@ workflows:
           /tmp/garment-check "$PWD"
       - name: Generate iOS project
         script: |
-          export BUILD_NUMBER=$((PROJECT_BUILD_NUMBER + 1))
+          export BUILD_NUMBER=$(bash scripts/build-number.sh)
           npx expo prebuild --platform ios --no-install
           cd ios && pod install
       - name: Apply signing profiles
