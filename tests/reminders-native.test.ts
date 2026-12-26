@@ -21,7 +21,7 @@ const plan = saveMedicine(emptyHealth(), { id: 'd', name: 'D vitamini', kind: 'V
 it('asks Apple for Monday and Sunday by its own numbers, with a sound', async () => {
   await syncDoses(plan);
   expect(n.scheduleNotificationAsync.mock.calls.map(([request]) => request.trigger.weekday)).toEqual([2, 1]);
-  expect(n.scheduleNotificationAsync.mock.calls[0][0]).toMatchObject({ content: { title: 'D vitamini zamanı', sound: 'kombiqo_isilti.wav' }, trigger: { type: 'weekly', hour: 9, minute: 0 } });
+  expect(n.scheduleNotificationAsync.mock.calls[0][0]).toMatchObject({ content: { title: 'D vitamini zamanı', sound: 'kombiqo_ding.wav' }, trigger: { type: 'weekly', hour: 9, minute: 0 } });
 });
 it('removes doses that left the plan and never touches the evening reminder', async () => {
   n.getAllScheduledNotificationsAsync.mockResolvedValue([{ identifier: 'kombiqo-tomorrow' }, { identifier: 'kombiqo-doz-g-0800' }, { identifier: 'kombiqo-doz-h-0-0900' }]);
@@ -32,7 +32,7 @@ it('removes doses that left the plan and never touches the evening reminder', as
   expect(n.scheduleNotificationAsync).not.toHaveBeenCalled();
   expect(n.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(2);
 });
-it('ships the melody it asks for, short enough for Apple', async () => {
+it('ships the sound it asks for, short enough for Apple', async () => {
   await syncDoses(plan);
   const file = `assets/sounds/${n.scheduleNotificationAsync.mock.calls[0][0].content.sound}`;
   expect(existsSync(file)).toBe(true);

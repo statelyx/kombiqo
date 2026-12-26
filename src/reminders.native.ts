@@ -5,8 +5,8 @@ import { DoseReminder, Health, reminderPlan, stamp } from './health';
 export const REMINDER_HOURS = [19, 20, 21, 22];
 export const remindersAvailable = true;
 const ID = 'kombiqo-tomorrow', DOSE = 'kombiqo-doz-', DOSE_CHANNEL = 'kombiqo-doz-sesli';
-// Our own melody (scripts/generate-reminder-sound.py), put into the app by app.config.ts. Android ties a sound to its channel for good: a new sound needs a new channel id.
-const DOSE_SOUND = 'kombiqo_isilti.wav';
+// Our own short ding (scripts/generate-reminder-sound.py), put into the app by app.config.ts. Android ties a sound to its channel for good: a new sound needs a new channel id.
+const DOSE_SOUND = 'kombiqo_ding.wav';
 const isDose = (id: string) => id.startsWith(DOSE);
 
 Notifications.setNotificationHandler({ handleNotification: async notification => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: isDose(notification.request.identifier), shouldSetBadge: false }) });
