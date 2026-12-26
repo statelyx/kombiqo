@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { AppData, Garment, Outfit, recommend, tastes } from './domain';
+import { GOOD, heard, shadeOf, suitOf } from './colouring';
 import { prettyDate } from './day-date';
 import { GarmentArt } from './garment-art';
 import { OutfitRack, partsOf } from './outfit-rack';
@@ -18,7 +19,7 @@ type Props = {
 };
 /** Everything about one piece, and everything that starts from it. */
 export function GarmentPage({ item: shown, items, data, stage, studio, canPress, onShow, onClose, onEdit, onCombine, onOpen, onLaundry, onStudio, onWanted }: Props) {
-  const item = data.items.find(entry => entry.id === shown.id) ?? shown, [holding, setHolding] = useState(false), shelf = onShelf(item);
+  const item = data.items.find(entry => entry.id === shown.id) ?? shown, [holding, setHolding] = useState(false), shelf = onShelf(item), reading = heard(data.profile), suited = suitOf(item, reading) >= GOOD;
   const line = useMemo(() => items.some(entry => entry.id === shown.id) ? items : [shown], []);
   const outfits = useMemo(() => {
     const own = [...data.saved, ...(data.plans ?? []).flatMap(plan => plan.outfit ?? [])].filter(outfit => outfit.itemIds.includes(item.id));
@@ -34,6 +35,7 @@ export function GarmentPage({ item: shown, items, data, stage, studio, canPress,
     <View style={{ marginTop: 16 }}><Big label="Bununla kombin yap" icon="sparkles-outline" disabled={item.laundry} onPress={() => onCombine(item)} /></View>
     {outfits.length > 0 && <Section title="Olduğu kombinler"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>{outfits.map(outfit => <Pressable key={outfit.id} accessibilityRole="button" accessibilityLabel={`${outfit.title}, kombini aç`} onPress={() => onOpen(outfit)} style={{ width: 172 }}><View pointerEvents="none"><OutfitRack parts={partsOf(outfit, data.items)} height={142} /></View></Pressable>)}</ScrollView></Section>}
     <View style={{ marginTop: 18 }}>
+      {suited && <Line icon="color-palette-outline" title="Sana yakışan renklerden" detail={`${shadeOf(item)!.name}, yüzüne yakın giymek için iyi bir seçim`} />}
       <Line icon="bag-outline" title="Almak istiyorum" detail={item.wanted ? 'Aldığında kapat, günlük kombinlere girsin' : 'Henüz senin değilse aç; haftanda ve seyahatinde denersin'}><Switch accessibilityLabel="Almak istiyorum" value={!!item.wanted} onValueChange={wanted => onWanted(item, wanted)} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></Line>
       <Line icon="water-outline" title="Çamaşırda" detail="Açıkken kombinlerde önerilmez"><Switch accessibilityLabel="Çamaşırda" value={!!item.laundry} onValueChange={laundry => onLaundry(item, laundry)} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></Line>
       <Line icon="time-outline" title={item.wearCount ? `${item.wearCount} kez giydin` : 'Henüz giymedin'} detail={item.lastWorn ? `Son giydiğin gün: ${prettyDate(item.lastWorn)}` : 'Bugün sayfasında “Bugün giydim” dedikçe sayılır'} last={!item.secondImage} />

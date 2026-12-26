@@ -33,8 +33,16 @@ export function replacePiece(outfit: Outfit, oldId: string, replacement: Garment
   const itemIds = outfit.itemIds.map(id => id === oldId ? replacement.id : id);
   return { ...outfit, layout: outfit.layout?.[oldId] ? { ...outfit.layout, [replacement.id]: outfit.layout[oldId] } : outfit.layout, id: outfitId(itemIds, outfit.occasion), itemIds, title: 'Senin dokunuşun', reason: 'Seçtiğin parçalarla düzenlendi.' };
 }
+const WEARS_KEPT = 60;
+/** Every day with something worn, oldest first. The last day of an older version is part of it too. */
+export function wearLog({ wears = [], worn }: Pick<AppData, 'wears' | 'worn'>): NonNullable<AppData['wears']> {
+  return (worn && !wears.some(day => day.date === worn.date) ? [...wears, worn] : [...wears]).sort((a, b) => a.date.localeCompare(b.date));
+}
+/** Also takes a day that has passed: that leaves what is worn today, and a later last time, as they are. */
 export function markWorn(data: AppData, outfit: Outfit, stamp = turkeyDate()): AppData {
-  return { ...data, worn: { date: stamp, outfit }, items: data.items.map(item => outfit.itemIds.includes(item.id) && item.lastWorn !== stamp ? { ...item, ...(item.wanted ? { wanted: undefined } : {}), lastWorn: stamp, wearCount: (item.wearCount ?? 0) + 1 } : item) };
+  const log = wearLog(data), before = log.find(day => day.date === stamp)?.outfit.itemIds ?? [];
+  return { ...data, worn: data.worn && data.worn.date > stamp ? data.worn : { date: stamp, outfit }, wears: [...log.filter(day => day.date !== stamp), { date: stamp, outfit }].sort((a, b) => a.date.localeCompare(b.date)).slice(-WEARS_KEPT),
+    items: data.items.map(item => outfit.itemIds.includes(item.id) && item.lastWorn !== stamp && !before.includes(item.id) ? { ...item, ...(item.wanted ? { wanted: undefined } : {}), lastWorn: item.lastWorn && item.lastWorn > stamp ? item.lastWorn : stamp, wearCount: (item.wearCount ?? 0) + 1 } : item) };
 }
 export function forgotten(items: Garment[]) {
   return items.filter(item => !item.laundry).slice().sort((a, b) => (a.lastWorn ?? '').localeCompare(b.lastWorn ?? '') || (a.wearCount ?? 0) - (b.wearCount ?? 0)).slice(0, 4);

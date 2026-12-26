@@ -11,12 +11,13 @@ import { ShopFrame } from './shop-frame';
 import { C, T, themed } from './theme';
 
 const COPY = 'Sayfadaki ürün görselinin üzerine basılı tut, Kopyala de. Sonra geri dönüp Yapıştır’a dokun.';
+const ADD = 'Gardırobuma ekle';
 const pathOf = (url: string) => { try { const { host, pathname } = new URL(url); return host + pathname; } catch { return url; } };
 /**
  * Opens a product's page in the shop, finds the picture that shows the product alone and hands it over with what the page
  * says. `found` tells more about the picture; it is missing when the person picked one themselves.
  */
-export function LinkPage({ start, action = 'Gardırobuma ekle', onClose, onPick }: { start?: string; action?: string; onClose: () => void; onPick: (image: string, product: Product, found?: Found) => void }) {
+export function LinkPage({ start, action = ADD, onClose, onPick }: { start?: string; action?: string; onClose: () => void; onPick: (image: string, product: Product, found?: Found) => void }) {
   const [address, setAddress] = useState(start ?? ''), [url, setUrl] = useState(start), [loading, setLoading] = useState(!!start);
   const [read, setRead] = useState<{ place: string; product: Product }>(), [looked, setLooked] = useState(false), [choosing, setChoosing] = useState(false), [taking, setTaking] = useState(''), [notice, setNotice] = useState('');
   const view = useRef<LinkHandle>(null), alive = useRef(true), product = read?.product;
@@ -57,7 +58,7 @@ export function LinkPage({ start, action = 'Gardırobuma ekle', onClose, onPick 
     : notice ? null : <Text style={p.muted}>Bu sayfada tek bir ürün göremedim. Ürünün kendi sayfasını aç. Yine olmazsa: {COPY}</Text>;
   return <Modal visible animationType="slide" onRequestClose={onClose}><SafePage>
     <View style={s.top}><RoundButton icon="chevron-back" label="Geri dön" onPress={onClose} /><View style={s.address}><Ionicons name="link-outline" size={18} color={C.muted} /><TextInput accessibilityLabel="Ürün linki" value={address} onChangeText={setAddress} onSubmitEditing={open} placeholder="Mağazadaki ürünün linki" placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} keyboardType="url" returnKeyType="go" selectTextOnFocus style={s.input} /></View><RoundButton filled icon="arrow-forward" label="Ürünü getir" onPress={open} /></View>
-    {url ? <ShopFrame loading={loading} guide={product && !product.offers && !taking && !choosing ? 'Ürün bu. Dolabına buradan ekleyebilirsin; en temiz fotoğrafı ben bulurum.' : undefined}
+    {url ? <ShopFrame loading={loading} guide={product && !product.offers && !taking && !choosing ? action === ADD ? 'Ürün bu. Dolabına buradan ekleyebilirsin; en temiz fotoğrafı ben bulurum.' : undefined : undefined}
       page={<LinkView ref={view} key={url} url={url} onLoading={setLoading} onFail={() => { setLoading(false); setLooked(true); setNotice('Sayfa açılamadı. Linki ve internetini kontrol et.'); }} onFacts={take} />}
       panel={<>{panel}{!!notice && <Text style={[p.muted, { color: C.warningText }]}>{notice}</Text>}</>} />
       : <View style={s.empty}><Ionicons name="link-outline" size={34} color={C.green} /><Text style={[p.muted, { textAlign: 'center' }]}>Zara, Boyner, Mavi veya başka bir mağazadaki ürünün linkini yapıştır. Sayfa burada açılır; ürünün adını, rengini, kumaşını ve en temiz fotoğrafını oradan alırım.</Text>{!!notice && <Text accessibilityLiveRegion="polite" style={[p.muted, { color: C.warningText, textAlign: 'center' }]}>{notice}</Text>}</View>}

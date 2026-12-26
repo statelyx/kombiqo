@@ -1,5 +1,6 @@
 import { CALM, Direction, DIRECTIONS, Formula, Kind, MOMENTS, STRONG } from './style-library';
 import { available } from './wardrobe-tools';
+import { heard, suitOf } from './colouring';
 import { Category, Feedback, Garment, Occasion, Outfit, outfitId, Preferences, Profile, styleAffinity } from './domain';
 
 // The stylist: what a piece is, which looks it can be part of, and why a combination works.
@@ -131,7 +132,7 @@ function shape(slots: Slots): { score: number; say: () => string } {
   return outer && outer.volume >= 1.5 ? { score: 1, say: NOTHING } : { score: 0, say: NOTHING };
 }
 /** Pieces nobody would put on in this weather, however well they match. */
-function unwearable(item: Garment, { temperature, rain }: Conditions): boolean {
+export function unwearable(item: Garment, { temperature, rain }: Conditions): boolean {
   const { kind, warm, text } = traits(item);
   return temperature < 16 && /keten/.test(text) || temperature >= 24 && /süet|nubuk|kadife|fitilli|tüvit|yün/.test(text) && item.category !== 'Ayakkabılar'
     || temperature >= 26 && (item.category === 'Dış giyim' || ['triko', 'balikci', 'kapsonlu', 'sweat', 'hirka', 'yelek', 'bot', 'cizme', 'postal', 'ugg', 'tayt'].includes(kind) || /\bbot\b/.test(lower(item.name)))
@@ -197,6 +198,13 @@ function rank(items: Garment[], preferences: Preferences, occasion: Occasion, sa
   const men = !options.profile?.collections?.length || options.profile.collections.includes('Erkek');
   const own = new Map(usable.map(item => [item, item.styles.reduce((sum, style) => sum + (preferences.styles.includes(style) ? 1 : 0) + (learned[style] ?? 0) * .8, 0)
     + (item.category === 'Ayakkabılar' || preferences.fits.includes(item.fit) ? .7 : 0) + Math.min(liked.get(item.id) ?? 0, 3) * .4 + (item.brand && brands.includes(item.brand) ? 1.5 : 0) + (options.itemBonus?.(item) ?? 0)]));
+  // Colours that suit the person's face: enough to choose between two good outfits, never enough to save a bad one.
+  const reading = heard(options.profile), face = new Map(reading ? usable.map(item => [item, suitOf(item, reading)]) : []), facing = (item?: Garment) => item && face.get(item) || 0;
+  const flatter = (slots: Slots, parts: Garment[]) => {
+    if (!reading) return 0;
+    const lights = parts.filter(item => item !== slots.shoes).map(item => traits(item).light), range = Math.max(...lights) - Math.min(...lights);
+    return facing(slots.top ?? slots.dress) * 3 + facing(slots.under) + facing(slots.outer) * 1.2 + (reading.contrast > 0 && range > 45 || reading.contrast < 0 && range < 35 ? .8 : 0);
+  };
   const pin = usable.find(item => item.id === options.pinned), of = (category: Category) => pin?.category === category ? [pin] : usable.filter(item => item.category === category);
   const extra = pin && ['Çantalar', 'Aksesuarlar'].includes(pin.category) ? pin : undefined;
 
@@ -220,7 +228,7 @@ function rank(items: Garment[], preferences: Preferences, occasion: Occasion, sa
     }
     const plain = everyday(slots) || !direction;
     const score = best + colour.score + cut.score + (colour.score < -3 ? 0 : tale.score * (chosen.size || moment ? .5 : 1)) + depth(slots, weather.temperature) + (fabrics - 2) * 1.2 - (spread > 2.4 ? (spread - 2.4) * 4 : 0) - Math.abs(levels.reduce((sum, level) => sum + level, 0) / levels.length - TARGET[occasion]) * 2.2
-      + comfort(slots, parts, weather) + (!slots.under ? 0 : traits(slots.top!).kind === 'triko' ? -.5 : .5) + (promised && (moment!.sign || moment!.under) ? 7 : 0) - (slots.top && traits(slots.top).kind === 'tisort' && weather.temperature < 20 ? 4 : 0) - (weather.temperature >= 25 && slots.top && traits(slots.top).colour === 'Siyah' && slots.bottom && traits(slots.bottom).colour === 'Siyah' ? 4 : 0) + (slots.outer && traits(slots.outer).kind === 'kaban' ? 1.2 : 0) - (everyday(slots) ? 16 : 0) + (moment ? parts.reduce((sum, item) => sum + (moment.prefer.includes(traits(item).kind) ? 1.6 : moment.avoid.includes(traits(item).kind) ? -5 : 0), 0) : 0) + parts.reduce((sum, item) => sum + (own.get(item) ?? 0), 0) / parts.length * 2;
+      + comfort(slots, parts, weather) + flatter(slots, parts) + (!slots.under ? 0 : traits(slots.top!).kind === 'triko' ? -.5 : .5) + (promised && (moment!.sign || moment!.under) ? 7 : 0) - (slots.top && traits(slots.top).kind === 'tisort' && weather.temperature < 20 ? 4 : 0) - (weather.temperature >= 25 && slots.top && traits(slots.top).colour === 'Siyah' && slots.bottom && traits(slots.bottom).colour === 'Siyah' ? 4 : 0) + (slots.outer && traits(slots.outer).kind === 'kaban' ? 1.2 : 0) - (everyday(slots) ? 16 : 0) + (moment ? parts.reduce((sum, item) => sum + (moment.prefer.includes(traits(item).kind) ? 1.6 : moment.avoid.includes(traits(item).kind) ? -5 : 0), 0) : 0) + parts.reduce((sum, item) => sum + (own.get(item) ?? 0), 0) / parts.length * 2;
     return { slots, parts, score, direction: plain ? undefined : direction, plain, line: promised ? moment!.line : line, other: () => tale.say || colour.say() || cut.say() || line };
   }
 
@@ -228,7 +236,7 @@ function rank(items: Garment[], preferences: Preferences, occasion: Occasion, sa
   const called = (item: Garment) => favourites.reduce((most, formula) => Math.max(most, (listed(formula.shoes, item) || listed(formula.outer, item) ? 3 : 0) + (formula.marks && pattern(formula.marks).test(traits(item).text) ? 3 : 0)), 0) + (picked.length ? Math.max(...picked.map(entry => known(entry, [item]))) : 0) + (moment?.prefer.includes(traits(item).kind) ? 2 : 0) + (moment?.sign?.some(group => group.includes(traits(item).kind)) ? 3 : 0);
   // The pairs that can still become a look go first; only they are tried with every pair of shoes and every coat.
   const shades = (formula: Formula, pair: Garment[]) => (!formula.palette || pair.every(item => formula.palette!.includes(item.colorName) || traits(item).fabric === 'denim')) && (formula.tone !== 'one' || ONE_COLOUR.some(family => pair.every(item => family.includes(item.colorName)))) && (formula.tone !== 'black' || pair.every(item => item.colorName === 'Siyah'));
-  const rough = (top: Garment, bottom: Garment) => { const t = traits(top).kind, b = traits(bottom).kind; const fit = open.filter(entry => entry.formulas.some(formula => formula.top?.includes(t) && formula.bottom?.includes(b) && shades(formula, [top, bottom]))); return called(top) + called(bottom) + Math.min(fit.length, 6) + (fit.some(entry => chosen.has(entry.id)) ? 20 : 0) + (fit.some(entry => moment?.suits?.includes(entry.id)) ? 4 : 0) + (own.get(top) ?? 0) + (own.get(bottom) ?? 0) + (t === 'tisort' && b === 'jean' ? -3 : 0); };
+  const rough = (top: Garment, bottom: Garment) => { const t = traits(top).kind, b = traits(bottom).kind; const fit = open.filter(entry => entry.formulas.some(formula => formula.top?.includes(t) && formula.bottom?.includes(b) && shades(formula, [top, bottom]))); return called(top) + called(bottom) + Math.min(fit.length, 6) + (fit.some(entry => chosen.has(entry.id)) ? 20 : 0) + (fit.some(entry => moment?.suits?.includes(entry.id)) ? 4 : 0) + (own.get(top) ?? 0) + (own.get(bottom) ?? 0) + facing(top) * 2 + (t === 'tisort' && b === 'jean' ? -3 : 0); };
   const pairs = of('Üstler').flatMap(top => of('Altlar').map(bottom => ({ top, bottom, value: rough(top, bottom) }))).sort((a, b) => b.value - a.value);
   const perTop = new Map<string, number>(), kept = pairs.filter(({ top }) => { const count = (perTop.get(top.id) ?? 0) + 1; perTop.set(top.id, count); return count <= 5; }).slice(0, 45);
   const bases: Omit<Slots, 'shoes' | 'outer'>[] = pin?.category === 'Elbiseler' ? [] : kept.map(({ top, bottom }) => ({ top, bottom }));

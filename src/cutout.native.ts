@@ -17,7 +17,7 @@ const native = requireOptionalNativeModule<CutoutModule>('KombiqoCutout');
 export const cutoutAvailable = Platform.OS === 'ios' && !!native?.isSupported();
 export const pressAvailable = cutoutAvailable && !!native?.prepareForPress && !!native?.finishPress;
 export const cutoutHint = Platform.OS === 'ios'
-  ? 'Temizleme için iOS 17+ ve Kombiqo TestFlight sürümü gerekir. Expo Go desteklemez.'
+  ? 'Arka plan temizleme iOS 17 ve sonrasında çalışır. Fotoğrafını olduğu gibi ekleyebilirsin.'
   : 'Bu sürümde çevrimdışı temizleme iPhone için hazırlandı. Android fotoğraflarını orijinal hâliyle ekleyebilirsin.';
 export async function removeBackground(image: string, pair = false, part?: Part): Promise<string> {
   if (!native || !cutoutAvailable) throw new Error(cutoutHint);

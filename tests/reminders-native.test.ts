@@ -8,7 +8,7 @@ vi.mock('expo-notifications', () => ({
 import { emptyHealth, saveMedicine, stamp } from '../src/health';
 import { morningCalls } from '../src/morning';
 import { REMINDER_LIMIT } from '../src/health';
-import { syncDoses, syncMorning, syncReminder } from '../src/reminders.native';
+import { syncDoses, syncMorning, syncReminder, syncReport } from '../src/reminders.native';
 beforeEach(() => { vi.clearAllMocks(); n.granted = true; });
 it('schedules one daily reminder under a fixed identifier', async () => {
   await syncReminder(21);
@@ -55,3 +55,9 @@ it('calls every morning with other words, and stops when switched off', async ()
   expect(n.cancelScheduledNotificationAsync.mock.calls).toEqual([['kombiqo-sabah-3']]);
 });
 it('fits them all, the evening and the weekly report too, into the 64 an iPhone keeps', () => { expect(REMINDER_LIMIT + morningCalls().length + 2).toBeLessThanOrEqual(64); });
+it('tells of the weekly report on Sunday evening without a sound, and stops when switched off', async () => {
+  await syncReport(true);
+  expect(n.scheduleNotificationAsync.mock.calls[0][0]).toMatchObject({ identifier: 'kombiqo-karne', content: { sound: false }, trigger: { type: 'weekly', weekday: 1, hour: 20, minute: 0 } });
+  await syncReport(false);
+  expect(n.cancelScheduledNotificationAsync).toHaveBeenCalledWith('kombiqo-karne');
+});
