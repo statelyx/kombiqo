@@ -3,6 +3,7 @@ import { Image, View } from 'react-native';
 import Svg, { Path, Line, Ellipse, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Garment } from './domain';
 import { ProductImage } from './product-image';
+import { SMALL } from './small-pictures';
 import { starterFor } from './starters';
 import { STAGE } from './theme';
 function ProductHanger({ category }: { category: Garment['category'] }) {
@@ -26,7 +27,7 @@ function GarmentArtBase({ item, size = 130, hanger = false, tile, lifted }: { it
     <View style={{ alignItems: 'center' }}><ProductImage image={item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image} strokes={item.preferredAngle === 'second' ? [] : item.brush} width={size} height={size * 1.2} /></View>
   </View>;
   const starter = starterFor(item);
-  if (starter !== undefined) return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Starter source={starter} size={size} middle={['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(item.category)} lifted={lifted} /></View>;
+  if (starter !== undefined) return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Starter source={size <= 110 && item.art && SMALL[item.art] || starter} size={size} middle={['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(item.category)} lifted={lifted} /></View>;
   return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Svg width={size} height={size * 1.2} viewBox="0 0 160 192">
     <Defs><LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={item.color} /><Stop offset="1" stopColor={item.color} stopOpacity="0.78" /></LinearGradient></Defs>
     <Ellipse cx="80" cy="181" rx="42" ry="4" fill="#30251C" opacity="0.06" />

@@ -1,4 +1,5 @@
 import React from 'react';
+import * as SplashScreen from 'expo-splash-screen';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, T, themed } from './theme';
@@ -7,7 +8,7 @@ import { C, T, themed } from './theme';
 export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error: Error, info: React.ErrorInfo) { if (__DEV__) console.error('Kombiqo arayüz hatası', error, info.componentStack); }
+  componentDidCatch(error: Error, info: React.ErrorInfo) { SplashScreen.hide(); if (__DEV__) console.error('Kombiqo arayüz hatası', error, info.componentStack); }
   retry = () => this.setState({ failed: false });
   render() {
     if (!this.state.failed) return this.props.children;

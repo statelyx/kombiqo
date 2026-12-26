@@ -15,3 +15,11 @@
 - Yazı tipleri `@expo-google-fonts` paketlerinden gelir, SIL Open Font License altındadır ve uygulamayla birlikte paketlenir.
 - Ayakkabı ve çanta gibi duran parçaların derinliği kendi dış çizgilerinden hesaplanır (`src/relief.ts`); ek görsel veya internet gerekmez. Önden bakınca görsel aynen kalır. Parmakla iki yana yaklaşık 28, yukarı ve aşağı 12 derece döner, bırakınca öne gelir. Arkası bilinmediği için tam tur dönmez. Arka planı temizlenmemiş fotoğraf düz kalır.
 - Gardıropta kategori seçilince o kategoride bulunan türler ikinci satırda çıkar (`src/kinds.ts`, adlar `wardrobe-tools.ts`).
+
+## Kaydırma ve açılış (26 Aralık 2026, kullanıcı videosundan)
+
+- Kaydırma `src/glide.ts` içindedir: bir normal kaydırma bir parça, hızlı kaydırma en çok üç parça ilerletir ve satır hedefini asla geçip geri dönmez. Hassasiyet: `PER_PIECE`, `landing`.
+- Öndeki parça yerinde kalır: araya parça girince ya da çıkınca `setItems` numaraları kaydırır, ekranda bir şey oynamaz. Sekme değişince, tam ekrandan ya da parça sayfasından dönünce satır son parçada açılır (`at`).
+- Önceki günlerden bekleyen fotoğrafların mağaza görünümü sessizce hazırlanır: yazı, bildirim ve yer değiştirme yoktur; `atRest` satır dururken çalışmasını sağlar. O gün eklenenlerin bilgisi sahnenin altında görünür.
+- Her parçanın küçük bir kopyası vardır ve hareket hâlinde de yüklenir; keskin resim yalnızca satır dururken açılır. `src/starters.ts` içine resim ekleyince `python3 scripts/small-pictures.py` çalıştırılır (test bunu denetler). Kullanıcı fotoğraflarının küçük kopyasını telefon yapar (`src/small-photo.native.ts`).
+- Açılış resmi, kayıtlar ve yazı tipleri hazır olana kadar kalır; arada "hazırlanıyor" sayfası yoktur.
