@@ -5,7 +5,7 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 | Sekme | Bölümler |
 | --- | --- |
 | Bugün | Hava, saat saat hava, günün kombini, “Bugün giydim”, sıradaki öğün, su, spor, sıradaki ilaç veya vitamin, günün planları |
-| Gardırop | Parçalarım (tam ekran da açılır), Kapsüller, İçgörü (dolabını açacak parçalar dahil). Her parçanın kendi sayfası vardır. “+” kıyafet, internetten alınanlar, almak istediğin parça veya kapsül ekler |
+| Gardırop | Parçalarım (tam ekran da açılır), Kapsüller, İçgörü (dolabını açacak parçalar ve “Almadan önce sor” dahil). Her parçanın kendi sayfası vardır. “+” kıyafet, internetten alınanlar, almak istediğin parça veya kapsül ekler |
 | Kombin | Keşfet (ilham fotoğrafı dahil), Haftam (yedi günün kombini), Planım (gün planları ve seyahatler), Kayıtlı |
 | Dengem | Bugün, Menüm, Hedefim, Sağlık (ilaç ve vitamin programı, `docs/health.md`) |
 | Profil | Tarz, kombin çizgileri, tercihler ve ayarlar |
@@ -25,6 +25,17 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 ## Almak istediklerim ve seyahat
 
 `Garment.wanted` olan parça günün kombinine girmez; Haftam ve seyahatte istenirse kullanılır, giyilince kendiliğinden dolabın parçası olur. `trip-page.tsx` yer ve tarih alır, kombinleri `trip.ts` kurar. Tahmini olmayan günlerde “mevsim ortalaması” yazar.
+
+## Almadan önce sor
+
+Gardırop › “+” ve İçgörü'den açılır (`shopping-check.tsx`, hesap `buy-advice.ts`). Ürün, linkle (`LinkPage`), yapıştırarak veya fotoğrafla gelir; hepsi telefonda çalışır ve kişi “Almak istediklerime ekle” demedikçe hiçbir şey kaydedilmez.
+
+- **Tahmin yok.** Tür, renk ve kategori bilinmeden yanıt verilmez, eksik olan sorulur.
+- **Kişinin kendi dolabı.** Örnek parçalar ve “almak istiyorum” parçaları sayılmaz. Hiç kendi parçası yoksa örnek dolapla denenir ve bu yazılır. Çamaşırdaki veya görseli bekleyen parça da onundur, hesaba girer.
+- **Benzeri.** Tür, renk, kumaş, desen ve bilinen kesim karşılaştırılır; fotoğraflar karşılaştırılmaz ve öyle denmez. Türü belli olmayan parça varsa “benzeri yok” denmez.
+- **Kombin sayısı.** Ürünle kurulan, kıyafeti veya ayakkabısı farklı olan kombinler (soğuk, ılık ve sıcak gün için). Yalnız palto veya çanta değişince yeni kombin sayılmaz. Arama sınırına gelinirse “en az” yazar.
+- **En iyiler arasında mı?** Büyük dolapta hemen her şeyle onlarca kombin olur; bu yüzden ürün zorlanmadan da önerilere giriyor mu diye ayrıca bakılır. Girmiyorsa bu açıkça söylenir. Çanta, aksesuar ve elbisede söylenmez, çünkü sıralama onları alt üst ile kıyaslamaz.
+- Dolapta ayakkabı veya alt yoksa ürün suçlanmaz, “Bunu söylemek için erken” denir.
 
 ## Kod
 
