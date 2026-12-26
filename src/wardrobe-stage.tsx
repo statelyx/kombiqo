@@ -132,9 +132,8 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
     {width > 0 && !failed && <GLView style={StyleSheet.absoluteFill} onContextCreate={create} />}
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityRole="adjustable" accessibilityLabel="Askıdaki kıyafetlerin" accessibilityValue={{ text: item ? `${item.name}${tagged?.has(item.id) ? ', yeni' : ''}, ${index + 1} / ${items.length}` : '' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'activate') { if (item) onOpen(item); } else go(index + (nativeEvent.actionName === 'increment' ? 1 : -1)); }} />
     {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18 + (full?.top ?? 0), right: full ? 20 : '34%' }}>
-      <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{item.wanted ? 'ALMAK İSTİYORUM' : (item.category === 'Dış giyim' ? kindOf(item) : item.category).toLocaleUpperCase('tr')}</Text>
+      <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{[item.wanted ? 'Almak istiyorum' : item.category === 'Dış giyim' ? kindOf(item) : item.category, rowNote(item)].filter(Boolean).join(' · ').toLocaleUpperCase('tr')}</Text>
       <Text numberOfLines={full ? 1 : 2} adjustsFontSizeToFit={!!full} minimumFontScale={.7} style={{ ...T.title(27), color: stage.ink }}>{item.name}</Text>
-      {!!rowNote(item) && <Text style={{ color: stage.ink, fontSize: 13, lineHeight: 18, marginTop: 4, opacity: .75 }}>{rowNote(item)}</Text>}
     </View>}
     {onFull && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="expand-outline" label="Gardırobu tam ekran aç" color={stage.ink} onPress={onFull} /></View>}
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 14 + (full?.bottom ?? 0), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

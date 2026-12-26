@@ -46,7 +46,7 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
   const [original, setOriginal] = useState(item?.originalImage ?? item?.image), [cut, setCut] = useState(item?.cutout && !item.studio ? item.image : undefined), [made, setMade] = useState(item?.studio ? item.image : undefined);
   const [photo, setPhoto] = useState(item?.image), [similar, setSimilar] = useState(!!item?.similar), [brush, setBrush] = useState(item?.brush ?? []);
   const [second, setSecond] = useState({ image: item?.secondImage, original: item?.secondOriginal, cutout: item?.secondCutout ?? false, angle: item?.preferredAngle ?? 'main' as 'main' | 'second' });
-  const [person, setPerson] = useState(!!item?.worn), [part, setPart] = useState<Part>('auto'), [outfit, setOutfit] = useState<OutfitPiece[]>([]);
+  const [person, setPerson] = useState(!!item?.worn), [told, setTold] = useState(false), [part, setPart] = useState<Part>('auto'), [outfit, setOutfit] = useState<OutfitPiece[]>([]);
   const [stage, setStage] = useState(''), [need, setNeed] = useState<Need>(item && stuck([item]).length ? 'poor' : ''), [failed, setFailed] = useState(false), [note, setNote] = useState(''), [error, setError] = useState('');
   const [details, setDetails] = useState(false), [link, setLink] = useState<string | true>(), [brushOpen, setBrushOpen] = useState(false), [confirmDelete, setConfirmDelete] = useState(false);
   const busy = !!stage, isNew = original !== (item?.originalImage ?? item?.image);
@@ -133,7 +133,7 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
   }
   /** `shop`: the picture comes from a shop's page or was copied, so clothes may be shown without a hanger. */
   async function start(source: string, known?: Analysis, shop = false, finished?: string) {
-    latest.current++; fromShop.current = shop;
+    latest.current++; fromShop.current = shop; setTold(!!known?.category);
     setOriginal(source); setPhoto(source); setCut(undefined); setMade(undefined); setSimilar(false); setBrush([]); setSecond(previous => ({ ...previous, angle: 'main' })); setPart('auto'); setOutfit([]); setPerson(false);
     scroll.current?.scrollTo({ y: 0, animated: true });
     // What was read from the previous photo does not describe this one. What the person typed does.
@@ -231,7 +231,7 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
           {!busy && problem && <View accessibilityLiveRegion="polite" style={s.panel}><Text style={p.lineTitle}>Daha net bir görsel gerekiyor</Text><Text style={p.text}>Ürününün net görünmesi ve iyi kombinlenebilmesi için, ürünün internet mağazasındaki stüdyo çekim görselini eklemeni rica ediyoruz.</Text><Text style={p.muted}>Mağazada veya Google’da görselin üzerine basılı tut, Kopyala de, sonra Yapıştır’a dokun.</Text>{sources}{!!note && <Text style={p.muted}>{note}</Text>}</View>}
           {!busy && need === 'later' && <View style={s.tip}><Ionicons name="time-outline" size={20} color={C.green} /><Text style={[p.muted, { flex: 1 }]}>{note}</Text></View>}
           {!busy && !need && !!note && <Text style={[p.muted, { marginTop: 12 }]}>{note}</Text>}
-          {person && isNew && cutoutAvailable && !busy && <View style={{ marginTop: 14 }}><Text style={p.muted}>Fotoğrafta bir kişi var. Hangi parçayı ekleyelim?</Text><View style={s.wrap}>{([['upper', 'Üstteki'], ['lower', 'Alttaki'], ['all', 'Tek parça']] as const).map(([value, label]) => <Chip key={value} label={label} selected={part === value || (part === 'auto' && partOf(category) === value)} onPress={() => { if (!original) return; own.current.delete('category'); own.current.delete('subtype'); setPart(value); void prepare(original, value); }} />)}</View></View>}
+          {person && !told && isNew && cutoutAvailable && !busy && <View style={{ marginTop: 14 }}><Text style={p.muted}>Fotoğrafta bir kişi var. Hangi parçayı ekleyelim?</Text><View style={s.wrap}>{([['upper', 'Üstteki'], ['lower', 'Alttaki'], ['all', 'Tek parça']] as const).map(([value, label]) => <Chip key={value} label={label} selected={part === value || (part === 'auto' && partOf(category) === value)} onPress={() => { if (!original) return; own.current.delete('category'); own.current.delete('subtype'); setPart(value); void prepare(original, value); }} />)}</View></View>}
 
           <Text style={p.label}>Adı</Text><TextInput accessibilityLabel="Parçanın adı" value={name} onChangeText={value => { own.current.add('name'); setName(value); }} maxLength={60} placeholder="Örn. Mavi bol kesim gömlek" placeholderTextColor={C.muted} style={p.input} />
           {!details && complaint}

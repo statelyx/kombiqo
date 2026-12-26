@@ -40,7 +40,7 @@ it('shows only drawings and studio pictures on the line', () => {
 it('gives a cut-out piece its place in the row at once, and says what it waits for', () => {
   const cut = { ...DEMO_ITEMS[0], image: 'x', cutout: true };
   expect([inRow(cut), inRow({ image: 'x' }), inRow({})]).toEqual([true, false, true]);
-  expect([rowNote(cut), rowNote({ ...cut, studioTries: 2 }), rowNote({ ...cut, studio: true })]).toEqual(['Mağaza görünümü bekleniyor', 'Daha net bir görsel ister', undefined]);
+  expect([rowNote(cut), rowNote({ ...cut, studioTries: 2 }), rowNote({ ...cut, studio: true })]).toEqual(['görseli sırada', 'net görsel ister', undefined]);
 });
 it('uses the picture of the shop as it is, and draws only when there is none', async () => {
   const shoe = { ...DEMO_ITEMS[0], art: undefined, image: 'cut', originalImage: 'photo', cutout: true };

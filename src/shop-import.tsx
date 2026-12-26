@@ -23,7 +23,7 @@ function productHere(facts?: PageFacts): Product | undefined {
 
 /** Past purchases: the person signs in to a shop, opens their orders and picks what goes into the wardrobe. */
 export function ShopImport({ items, onClose, onAdd, onDone }: { items: Garment[]; onClose: () => void; onAdd: (item: Garment) => void; onDone: (count: number) => void }) {
-  const [shop, setShop] = useState<{ name: string; url: string }>(), [query, setQuery] = useState(''), [notice, setNotice] = useState('');
+  const [shop, setShop] = useState<{ name: string; url: string }>(), [query, setQuery] = useState(''), [notice, setNotice] = useState(''), [good, setGood] = useState('');
   const [loading, setLoading] = useState(false), [reading, setReading] = useState(false), [found, setFound] = useState<Purchase[]>(), [chosen, setChosen] = useState(new Set<string>());
   const [step, setStep] = useState(''), [product, setProduct] = useState<Product>(), [added, setAdded] = useState(0);
   const view = useRef<ShopHandle>(null), place = useRef(''), alive = useRef(true);
@@ -40,7 +40,7 @@ export function ShopImport({ items, onClose, onAdd, onDone }: { items: Garment[]
   async function read() {
     if (reading || step) return;
     if (isClosedShop(place.current)) { setNotice('Bu sayfa okunmuyor.'); return; }
-    setNotice(''); setProduct(undefined); setReading(true);
+    setNotice(''); setGood(''); setProduct(undefined); setReading(true);
     const page = await view.current?.read();
     if (!alive.current) return;
     setReading(false);
@@ -56,7 +56,7 @@ export function ShopImport({ items, onClose, onAdd, onDone }: { items: Garment[]
     try {
       const item = await bringIn(product, await findPicture(product, () => alive.current));
       if (!alive.current) return;
-      if (item) { onAdd(item); setAdded(value => value + 1); setProduct(undefined); setNotice(`${item.name} gardırobuna eklendi. Başka ürün de açabilirsin.`); }
+      if (item) { onAdd(item); setAdded(value => value + 1); setProduct(undefined); setGood(`${item.name} gardırobuna eklendi. Başka ürün de açabilirsin.`); }
       else setNotice('Bunun bir kıyafet olduğunu anlayamadım.');
     } catch { if (alive.current) setNotice('Mağaza görsellerin indirilmesine izin vermedi. Görseli kopyalayıp “Kıyafetlerimi ekle” bölümüne yapıştırabilirsin.'); }
     if (alive.current) setStep('');
@@ -88,10 +88,10 @@ export function ShopImport({ items, onClose, onAdd, onDone }: { items: Garment[]
       {!!notice && <Text accessibilityLiveRegion="polite" style={[s.notice, { marginTop: 12 }]}>{notice}</Text>}
     </ScrollView>}
     {shop && <View style={{ flex: 1 }}>
-      <ShopFrame loading={loading} guide={step || reading || notice || product ? undefined : 'Bir ürünü veya siparişlerim sayfanı aç. Kıyafeti dolabına şuradan ekleyebilirsin.'}
+      <ShopFrame loading={loading} guide={step || reading || notice || good || product ? undefined : 'Bir ürünü veya siparişlerim sayfanı aç. Kıyafeti dolabına şuradan ekleyebilirsin.'}
         page={<ShopView ref={view} url={shop.url} onLoading={setLoading} onPlace={url => { if (url !== place.current) setProduct(undefined); place.current = url; }} onFail={() => { setLoading(false); setNotice('Sayfa açılamadı. İnternetini kontrol edip geri dön ve yeniden dene.'); }} />}
         panel={step && !found ? <View style={s.busy}><ActivityIndicator color={C.coral} /><Text style={p.muted}>{step}</Text></View> : <>
-          {product ? <ProductRow product={product} picture={product.images[0]} /> : <Text style={notice ? s.notice : p.muted}>{notice || 'Bir ürünün sayfasını veya giriş yapıp siparişlerini aç, sonra düğmeye dokun.'}</Text>}
+          {product ? <ProductRow product={product} picture={product.images[0]} /> : <Text style={notice ? s.notice : good ? p.text : p.muted}>{notice || good || 'Bir ürünün sayfasını veya giriş yapıp siparişlerini aç, sonra düğmeye dokun.'}</Text>}
           {!!product && !!notice && <Text style={s.notice}>{notice}</Text>}
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><RoundButton icon="arrow-back" label="Önceki sayfa" onPress={() => view.current?.back()} />{product ? <Big flex={1} label="Gardırobuma ekle" icon="add" onPress={() => { void addProduct(); }} /> : <Big flex={1} label={reading ? 'Okunuyor…' : loading ? 'Sayfa açılıyor…' : 'Bu sayfadaki kıyafetleri bul'} icon="shirt-outline" disabled={reading} onPress={() => { void read(); }} />}</View>
         </>} />

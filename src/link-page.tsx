@@ -65,7 +65,7 @@ export function LinkPage({ start, action = 'Gardırobuma ekle', onClose, onPick 
 }
 const s = themed(() => StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingTop: 6, paddingBottom: 12, width: '100%', maxWidth: 700, alignSelf: 'center' },
-  address: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 14, borderRadius: 23, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }, input: { flex: 1, minHeight: 44, color: C.ink, fontSize: 16 },
+  address: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46, paddingHorizontal: 14, borderRadius: 23, borderWidth: 1, borderColor: C.line, backgroundColor: C.panel }, input: { flex: 1, minWidth: 0, minHeight: 44, color: C.ink, fontSize: 16 },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 34 }, row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }, more: { minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   thumb: { width: 84, height: 108, borderRadius: T.r(12), borderWidth: 1, borderColor: C.line, backgroundColor: '#FFFFFF' }, small: { color: C.ink, fontSize: 12, lineHeight: 16 },
 }));
