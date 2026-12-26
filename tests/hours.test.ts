@@ -12,3 +12,8 @@ it('follows the sun through the seasons, not the clock', () => {
   expect(['2026-12-26T18:00', '2026-12-26T06:00', '2026-06-21T22:00', '2026-06-21T03:00'].map(at)).toEqual([true, true, true, true]);
   expect(['2026-12-26T09:00', '2026-12-26T16:00', '2026-06-21T19:00', '2026-06-21T06:00'].map(at)).toEqual([false, false, false, false]);
 });
+it('follows the sun of the place the forecast is for', () => {
+  // On 26 December the sun sets about 16:10 in Iğdır and 17:55 in Çanakkale, Turkey time.
+  const at = Date.parse('2026-12-26T17:00:00+03:00'); expect(isNight(at, { lat: 39.92, lon: 44.05 })).toBe(true); expect(isNight(at, { lat: 40.16, lon: 26.41 })).toBe(false);
+  expect(hoursFrom({ ...forecast(() => false), lat: 39.92, lon: 44.05 }, base).every(hour => typeof hour.night === 'boolean')).toBe(true);
+});

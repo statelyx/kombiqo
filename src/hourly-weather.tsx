@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { Hour, isNight } from './hours';
+import type { Hour } from './hours';
 import { C, T } from './theme';
 
 const CELL = 50, HIGH = 44;
@@ -18,7 +18,7 @@ export function HourlyWeather({ hours, mark, now = true }: { hours: Hour[]; mark
         <Text style={{ color: C.ink, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{hour.temperature}°</Text></View>; })}</View>
       <Svg width={width} height={HIGH} style={{ position: 'absolute', top: 30 }} pointerEvents="none"><Defs><LinearGradient id="warm" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={C.coral} stopOpacity={.22} /><Stop offset="1" stopColor={C.coral} stopOpacity={0} /></LinearGradient></Defs>
         <Path d={`${curve} L${points[points.length - 1].x} ${HIGH} L${points[0].x} ${HIGH} Z`} fill="url(#warm)" /><Path d={curve} stroke={C.coral} strokeWidth={2} fill="none" strokeLinecap="round" />{now && <Circle cx={points[0].x} cy={points[0].y} r={4} fill={C.coral} />}</Svg>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, bottom: 6, flexDirection: 'row' }}>{hours.map((hour, i) => <View key={hour.time} style={{ width: CELL, alignItems: 'center', gap: 2 }}><Ionicons name={hour.rain ? 'rainy' : isNight(hour.time) ? 'moon' : 'sunny'} size={15} color={hour.rain ? '#6F93BE' : isNight(hour.time) ? '#8A8FBC' : '#DFA548'} /><Text style={{ color: C.muted, fontSize: 12, fontWeight: now && !i ? '700' : '400' }}>{now && !i ? 'Şimdi' : hour.hour === 0 ? 'Yarın' : `${String(hour.hour).padStart(2, '0')}`}</Text></View>)}</View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, bottom: 6, flexDirection: 'row' }}>{hours.map((hour, i) => <View key={hour.time} style={{ width: CELL, alignItems: 'center', gap: 2 }}><Ionicons name={hour.rain ? 'rainy' : hour.night ? 'moon' : 'sunny'} size={15} color={hour.rain ? '#6F93BE' : hour.night ? '#8A8FBC' : '#DFA548'} /><Text style={{ color: C.muted, fontSize: 12, fontWeight: now && !i ? '700' : '400' }}>{now && !i ? 'Şimdi' : hour.hour === 0 ? 'Yarın' : `${String(hour.hour).padStart(2, '0')}`}</Text></View>)}</View>
     </View>
   </ScrollView>;
 }

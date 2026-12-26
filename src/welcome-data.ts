@@ -31,7 +31,7 @@ export function applyAnswers(data: AppData, { name, gender, body, directions, ci
   const styles: Style[] = !before && data.design ? [data.design] : data.preferences.styles;
   const next: AppData = {
     ...data, profile: { brands: [], ...before, name, gender: chosen, collections },
-    preferences: { ...data.preferences, directions, styles }, weatherCity: city ?? data.weatherCity,
+    preferences: { ...data.preferences, directions, styles }, weatherCity: city ?? data.weatherCity, weatherHere: city === undefined || city === data.weatherCity ? data.weatherHere : undefined,
     wellness: data.wellness && before && changed ? { ...data.wellness, sex: sexOf(chosen) } : data.wellness,
     ...(start === 'demo' ? { items: [...DEMO_ITEMS], onboarded: true } : {}),
   };
