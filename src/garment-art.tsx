@@ -13,7 +13,7 @@ function ProductHanger({ category }: { category: Garment['category'] }) {
   </>;
 }
 // What a piece casts on the wall behind it: its own outline, dark and soft. It keeps pale clothes apart from a pale wall.
-const Cast = ({ source, box }: { source: number; box: { width: number; height: number } }) => <Image source={source} accessible={false} resizeMode="contain" blurRadius={3} style={{ position: 'absolute', left: box.width * .022, top: box.width * .026, ...box, tintColor: STAGE.shade, opacity: .24 }} />;
+export const Cast = ({ source, box }: { source: number; box: { width: number; height: number } }) => <Image source={source} accessible={false} resizeMode="contain" blurRadius={3} style={{ position: 'absolute', left: box.width * .022, top: box.width * .026, ...box, tintColor: STAGE.shade, opacity: .24 }} />;
 // A plain image view: the phone scales it once to the size it is shown at, which keeps lists quick and edges clean.
 function Starter({ source, size, middle, lifted }: { source: number; size: number; middle: boolean; lifted?: boolean }) {
   const own = Image.resolveAssetSource?.(source), ratio = own?.width && own.height ? own.width / own.height : 0, height = size * 1.2;

@@ -8,10 +8,11 @@ import { SelectList } from './profile';
 import { DirectionsLine } from './directions';
 import { ColorPicker, forWomen, StylePicker } from './style-picker';
 import { C, T, Theme, themed } from './theme';
-import { COLLECTIONS } from './welcome';
+
 import type { SettingsSection } from './settings';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
+const COLLECTIONS = ['Kadın', 'Erkek', 'Unisex'];
 const NO_CITY = 'Havayı kullanma';
 type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onAgain: () => void; onSettings: (section: SettingsSection) => void; onNumber: (what: 'pieces' | 'saved' | 'worn') => void; onResetLearned: () => void };
 
@@ -51,7 +52,7 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings
       <Row icon="notifications-outline" label="Hatırlatma ve widget" onPress={() => onSettings('reminder')} />
       <Row icon="cloud-outline" label="Çevrimiçi özellikler ve gizlilik" onPress={() => onSettings('privacy')} />
       <Row icon="archive-outline" label="Yedek ve verilerim" onPress={() => onSettings('data')} />
-      <Row icon="refresh-outline" label="Tanışma sorularını yeniden yanıtla" onPress={onAgain} last={!data.feedback?.length} />
+      <Row icon="refresh-outline" label="Karşılamayı ve soruları yeniden aç" onPress={onAgain} last={!data.feedback?.length} />
       {!!data.feedback?.length && <Row icon="heart-dislike-outline" label="Öğrenilen beğenileri sıfırla" onPress={onResetLearned} last />}
     </View><Text style={[s.muted, { marginTop: 12 }]}>Üyelik yok. Bilgilerin telefonunda saklanır; telefon değiştirmeden önce yedek al.</Text></Section>
   </>;

@@ -12,6 +12,7 @@ import { readMeal } from './meal-text';
 import { MINUTES, Minutes, PLACES, Place, Routine, burned, freeTimes, sumRanges, validateRoutine, weekSessions } from './moves';
 import { Eaten, LIKES, Table, avoidedFoods, isPlanned, merged } from './table';
 import { C, T } from './theme';
+import type { Body } from './welcome-data';
 import { ACTIVITIES, DIETS, GOALS, Goal, SEXES, Wellness, currentWeight, mealFits, nutrition, parseNumber, rangeText, spreadOf, tr, validateWellness } from './wellness';
 import { AvoidField, Check, Primary, Sheet, Tile, f, range, suggest } from './wellness-ui';
 
@@ -33,11 +34,11 @@ export function Small({ name, on, onPress, disabled }: { name: string; on: boole
 export const Week = ({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) => <View style={{ flexDirection: 'row', gap: 5 }}>{DAYS.map((name, day) => <Small key={name} name={name} on={days.includes(day)} onPress={() => onChange(toggleValue(days, day))} />)}</View>;
 
 /** The three questions behind the programme: the person, their table, their time. With `only`, just one of them. */
-export function Setup({ value, age: profileAge, only, onSave, onClose }: { value?: Wellness; age?: number; only?: Step; onSave: (w: Omit<Wellness, 'weights' | 'days'>, kg: number) => void; onClose: () => void }) {
+export function Setup({ value, age: profileAge, body, sex: profileSex, only, onSave, onClose }: { value?: Wellness; age?: number; body?: Body; sex?: Wellness['sex']; only?: Step; onSave: (w: Omit<Wellness, 'weights' | 'days'>, kg: number) => void; onClose: () => void }) {
   const kgNow = value && currentWeight(value), saved = value?.routine;
   const [step, setStep] = useState<Step>(only ?? 'Sen'), [error, setError] = useState('');
-  const [height, setHeight] = useState(value ? tr(value.height) : ''), [weight, setWeight] = useState(kgNow ? tr(kgNow) : ''), [age, setAge] = useState(String(value?.age ?? profileAge ?? ''));
-  const [sex, setSex] = useState<Wellness['sex']>(value?.sex ?? 'Belirtmek istemiyorum'), [activity, setActivity] = useState(value?.activity ?? 1), [goal, setGoal] = useState<Goal>(value?.goal ?? 'koru');
+  const [height, setHeight] = useState(value ? tr(value.height) : body ? tr(body.height) : ''), [weight, setWeight] = useState(kgNow ? tr(kgNow) : body ? tr(body.kg) : ''), [age, setAge] = useState(String(value?.age ?? profileAge ?? ''));
+  const [sex, setSex] = useState<Wellness['sex']>(value?.sex ?? profileSex ?? 'Belirtmek istemiyorum'), [activity, setActivity] = useState(value?.activity ?? 1), [goal, setGoal] = useState<Goal>(value?.goal ?? 'koru');
   const [target, setTarget] = useState(value?.target ? tr(value.target) : ''), [pace, setPace] = useState(value?.pace ?? .25), [care, setCare] = useState(value?.care ?? false);
   const [diet, setDiet] = useState<Wellness['diet']>(value?.diet ?? DIETS[0]), [avoid, setAvoid] = useState<AvoidId[]>(value?.avoid ?? []);
   const [usual, setUsual] = useState<Table['usual']>(value?.table?.usual ?? {}), [texts, setTexts] = useState<Partial<Record<Slot, string>>>({}), [likes, setLikes] = useState(value?.table?.likes ?? []);

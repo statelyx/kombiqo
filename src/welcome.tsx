@@ -1,89 +1,129 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { CITIES } from './day-planner';
-import { AppData, DEMO_ITEMS, Fit, OCCASIONS, Occasion, Style, toggleValue } from './domain';
-import { Chip } from './feature-ui';
-import { GarmentArt } from './garment-art';
+import { CITIES, turkeyDate } from './day-planner';
+import { AppData, DEMO_ITEMS, Style, recommend, tastes } from './domain';
+import { DirectionList } from './directions';
+import { knock, tick } from './feel';
+import { Glow } from './intro-scenes';
+import { Intro } from './intro';
+import { OutfitRack, partsOf } from './outfit-rack';
 import { SelectList } from './profile';
 import { Rail } from './rail';
-import { StageBackdrop } from './stage-backdrop';
-import { DirectionList } from './directions';
 import { ColorPicker, forWomen, StylePicker } from './style-picker';
-import { C, T, Theme, themed } from './theme';
+import { GarmentArt } from './garment-art';
+import { Tape } from './tape';
+import { C, STAGE, T, themeFor, themed } from './theme';
+import { Answers, NO_GENDER, Start, applyAnswers, bodyOf } from './welcome-data';
 
-export const COLLECTIONS = ['Kadın', 'Erkek', 'Unisex'];
-export type Answers = { name: string; collections: string[]; fits: Fit[]; directions: string[]; occasions: Occasion[]; city?: string };
-export type Start = 'add' | 'demo' | 'wellness';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const STARTS: { id: Start; icon: IconName; title: string; body: string }[] = [
   { id: 'add', icon: 'camera-outline', title: 'İlk kıyafetimi ekle', body: 'Fotoğrafını çek veya galeriden seç.' },
   { id: 'demo', icon: 'shirt-outline', title: 'Örnek dolapla gez', body: 'Kombinleri hemen gör, kendi parçalarını sonra ekle.' },
-  { id: 'wellness', icon: 'nutrition-outline', title: 'Beslenme planımı kur', body: 'Boyun, kilon ve hedefinle günlük kalorini hesapla.' },
+  { id: 'wellness', icon: 'nutrition-outline', title: 'Beslenme planımı kur', body: 'Boyunla kilon hazır, birkaç soru kaldı.' },
 ];
-const LAST = 6;
+const STEPS = ['name', 'gender', 'body', 'style', 'looks', 'ready'] as const;
+const NATIVE = Platform.OS !== 'web';
+const TILES = [{ value: 'Kadın', art: 'palto-camel' }, { value: 'Erkek', art: 'palto-lacivert' }] as const;
 
-// First launch: one question per screen, every answer optional. With `again` the same questions
-// can be answered anew from the profile, without the opening and the starting choices.
-export function Welcome({ data, stage, again, onDesign, onColor, onFinish, onClose, onRestore, restoreError }: { data: AppData; stage: Theme['stage']; again?: boolean; onDesign: (design?: Style) => void; onColor: (color?: string) => void; onFinish: (answers: Answers, start?: Start) => void; onClose?: () => void; onRestore?: () => Promise<void>; restoreError?: string }) {
-  const insets = useSafeAreaInsets();
-  const [step, setStep] = useState(again ? 1 : 0), [name, setName] = useState(data.profile?.name ?? ''), [collections, setCollections] = useState(data.profile?.collections ?? []);
-  const [fits, setFits] = useState<Fit[]>(again ? data.preferences.fits : []), [occasions, setOccasions] = useState<Occasion[]>(data.profile?.occasions ?? []), [city, setCity] = useState(data.weatherCity || undefined);
-  const [directions, setDirections] = useState(data.preferences.directions ?? []);
-  const [area, setArea] = useState({ width: 0, height: 0 }), [restoring, setRestoring] = useState(false);
-  const first = again ? 1 : 0, last = again ? LAST - 1 : LAST;
-  const finish = (start?: Start) => onFinish({ name: name.trim(), collections, fits, directions, occasions, city }, start);
-  const next = () => step === last ? finish() : setStep(step + 1);
-  const back = () => step > first ? setStep(step - 1) : onClose?.();
+type Props = { data: AppData; /** Skips the five pages when they were already seen. */ seen: boolean; /** Someone who already uses the app may close the questions. */ known: boolean; onSeen: () => void; onDesign: (design?: Style) => void; onColor: (color?: string) => void; onFinish: (answers: Answers, start?: Start) => void; /** The welcome has faded out. */ onGone: () => void; onRestore?: () => Promise<boolean>; restoreError?: string };
+
+/** Five pages about the app, once; then the person: name, gender, height and weight, and if they like, their style. */
+export function Welcome({ data, seen, known, onSeen, onDesign, onColor, onFinish, onGone, onRestore, restoreError }: Props) {
+  const [calm, setCalm] = useState<boolean>(), [telling, setTelling] = useState(!seen), [asking, setAsking] = useState(seen);
+  const turn = useRef(new Animated.Value(seen ? 1 : 0)).current, leave = useRef(new Animated.Value(0)).current, leaving = useRef(false);
+  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setCalm, () => setCalm(false)); }, []);
+  function ask() {
+    if (asking) return;
+    onSeen(); setAsking(true); knock();
+    Animated.timing(turn, { toValue: 1, duration: calm ? 200 : 520, easing: Easing.inOut(Easing.cubic), useNativeDriver: NATIVE }).start(() => setTelling(false));
+  }
+  function close() {
+    if (leaving.current) return;
+    leaving.current = true;
+    Animated.timing(leave, { toValue: 1, duration: calm ? 150 : 420, easing: Easing.inOut(Easing.quad), useNativeDriver: NATIVE }).start(onGone);
+  }
+  // One frame at most: the phone answers whether it wants less motion.
+  if (calm === undefined) return <View style={[StyleSheet.absoluteFill, { backgroundColor: seen ? C.bg : '#EFE8DA' }]} />;
+  return <Animated.View accessibilityViewIsModal style={[StyleSheet.absoluteFill, { opacity: leave.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ scale: leave.interpolate({ inputRange: [0, 1], outputRange: [1, calm ? 1 : 1.04] }) }] }]}>
+    {asking && <Questions data={data} known={known} calm={calm} onDesign={onDesign} onColor={onColor} onRestore={onRestore && (() => onRestore().then(done => { if (done) close(); }))} restoreError={restoreError} onClose={close} onFinish={(answers, start) => { if (leaving.current) return; onFinish(answers, start); close(); }} />}
+    {telling && <Animated.View pointerEvents={asking ? 'none' : 'auto'} style={[StyleSheet.absoluteFill, { opacity: turn.interpolate({ inputRange: [0, .75], outputRange: [1, 0], extrapolate: 'clamp' }), transform: [{ scale: turn.interpolate({ inputRange: [0, 1], outputRange: [1, calm ? 1 : 1.12] }) }] }]}><Intro calm={calm} onDone={ask} /></Animated.View>}
+  </Animated.View>;
+}
+
+function Questions({ data, known, calm, onDesign, onColor, onFinish, onClose, onRestore, restoreError }: { data: AppData; known: boolean; calm: boolean; onDesign: (design?: Style) => void; onColor: (color?: string) => void; onFinish: (answers: Answers, start?: Start) => void; onClose: () => void; onRestore?: () => Promise<void>; restoreError?: string }) {
+  const insets = useSafeAreaInsets(), own = bodyOf(data);
+  const [step, setStep] = useState(0), [name, setName] = useState(data.profile?.name ?? ''), [gender, setGender] = useState(data.profile?.gender);
+  const [height, setHeight] = useState(own?.height ?? 170), [kg, setKg] = useState(own?.kg ?? 65), [told, setTold] = useState(!!own);
+  const [directions, setDirections] = useState(data.preferences.directions ?? []), [city, setCity] = useState(data.weatherCity || undefined), [restoring, setRestoring] = useState(false), [track, setTrack] = useState(0);
+  const show = useRef(new Animated.Value(0)).current, side = useRef(new Animated.Value(1)).current, along = useRef(new Animated.Value(0)).current, busy = useRef(false);
+  const page = STEPS[step], women = forWomen(gender, data.profile?.collections), called = name.trim();
+  const answers = (): Answers => ({ name: called, gender, body: told ? { height, kg } : own, directions, city });
+
+  // Runs after the new question is on the screen: an animation started earlier would stop when the old one leaves.
+  useEffect(() => { show.setValue(0); Animated.timing(show, { toValue: 1, duration: calm ? 160 : 620, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start(); }, [step]);
+  function go(to: number) {
+    if (busy.current) return;
+    busy.current = true; tick();
+    side.setValue(to > step ? 1 : -1);
+    Animated.timing(along, { toValue: to / (STEPS.length - 1), duration: calm ? 0 : 700, easing: Easing.inOut(Easing.cubic), useNativeDriver: NATIVE }).start();
+    Animated.timing(show, { toValue: 0, duration: 150, easing: Easing.in(Easing.quad), useNativeDriver: NATIVE }).start(() => { busy.current = false; setStep(to); });
+  }
+  const back = () => step ? go(step - 1) : known && onClose();
+  useEffect(() => { const listener = BackHandler.addEventListener('hardwareBackPress', () => { if (!step && !known) return false; back(); return true; }); return () => listener.remove(); });
   async function restore() { setRestoring(true); try { await onRestore?.(); } finally { setRestoring(false); } }
-  const group = (label: string, body: React.ReactNode) => <View style={{ marginTop: 28 }}><Text style={s.label}>{label}</Text><View style={s.wrap}>{body}</View></View>;
+  // The parts of a question arrive one after the other, from the side the person is heading to.
+  const rise = (order: number) => ({ opacity: show.interpolate({ inputRange: [order * .13, order * .13 + .55], outputRange: [0, 1], extrapolate: 'clamp' as const }), transform: [{ translateX: calm ? 0 : Animated.multiply(side, show.interpolate({ inputRange: [order * .1, order * .1 + .7], outputRange: [46 + order * 26, 0], extrapolate: 'clamp' as const })) }] });
+  const head = (title: string, body: string) => <View style={{ paddingHorizontal: 24 }}><Animated.View style={rise(0)}><Text accessibilityRole="header" style={s.title}>{title}</Text></Animated.View><Animated.View style={rise(1)}><Text style={s.body}>{body}</Text></Animated.View></View>;
+  const optional = page === 'style' || page === 'looks', blocked = page === 'name' ? !called : page === 'gender' ? !gender : false;
+  // Told apart from the plain button: leaving a personal question open is always possible, only quieter.
+  const later = page === 'name' ? { label: 'Adımı sonra yazarım', act: () => { setName(''); go(step + 1); } } : page === 'body' && !own ? { label: 'Şimdi söylemek istemiyorum', act: () => { setTold(false); go(step + 1); } } : undefined;
+  const forward = () => { if (page === 'body') setTold(true); go(step + 1); };
+  const mine = known && data.items.length > 0, pieces = data.items.length > 5 ? data.items : DEMO_ITEMS;
+  const preview = page === 'ready' ? applyAnswers(data, answers(), turkeyDate()) : undefined, outfit = preview && (recommend(pieces, tastes(preview), 'Günlük', [], [], [], [], { profile: preview.profile })[0] ?? recommend(DEMO_ITEMS, tastes(preview), 'Günlük', [], [], [], [], { profile: preview.profile })[0]);
 
-  const opening = <ScrollView bounces={false} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ flexGrow: 1 }}>
-    <View style={{ flex: 1, minHeight: insets.top + 250, overflow: 'hidden', backgroundColor: stage.wall }} onLayout={event => setArea(event.nativeEvent.layout)}>
-      <StageBackdrop stage={stage} width={area.width} height={area.height} horizon={.8} />
-      <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 84 }}><Rail width={area.width} color={stage.line} thick={5} /></View>
-      <Text style={[s.brand, { marginTop: insets.top + 22 }]}>kombiqo<Text style={{ color: C.coral }}>.</Text></Text>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 80, flexDirection: 'row', justifyContent: 'center' }}>{(['Üstler', 'Dış giyim', 'Altlar'] as const).map((category, i) => <View key={category} style={{ marginHorizontal: -8, transform: [{ rotate: `${(i - 1) * -2}deg` }] }}><GarmentArt item={DEMO_ITEMS.find(item => item.category === category)!} size={Math.min(150, Math.max(100, area.width / 2.7))} hanger /></View>)}</View>
+  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><StatusBar style={themeFor(data.design, data.color).dark ? 'light' : 'dark'} />
+    <View style={s.bar}>
+      {step > 0 || known ? <Pressable accessibilityRole="button" accessibilityLabel={step ? 'Geri' : 'Kapat'} onPress={back} style={s.corner}><Ionicons name={step ? 'chevron-back' : 'close'} size={23} color={C.ink} /></Pressable> : <View style={s.corner} />}
+      <View accessible accessibilityRole="progressbar" accessibilityLabel={`Adım ${step + 1} / ${STEPS.length}`} onLayout={event => setTrack(event.nativeEvent.layout.width)} style={{ flex: 1, height: 44, justifyContent: 'center' }}>
+        {track > 0 && <><View style={{ position: 'absolute', left: 0, top: 17 }}><Rail bare width={track} color={STAGE.line} thick={4} /></View><Animated.View pointerEvents="none" style={{ position: 'absolute', left: -24, top: -3, transform: [{ translateX: along.interpolate({ inputRange: [0, 1], outputRange: [6, track - 6] }) }] }}><Glow size={48} /></Animated.View></>}
+      </View>
+      {optional ? <Pressable accessibilityRole="button" accessibilityLabel="Bu soruyu geç" onPress={() => go(step + 1)} style={s.corner}><Text style={s.quietText}>Geç</Text></Pressable> : <View style={s.corner} />}
     </View>
-    <View style={{ padding: 24, paddingBottom: insets.bottom + 14, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
-      <Text accessibilityRole="header" style={[s.title, T.title(34)]}>{'Dolabın, tarzın, dengen.\nHepsi bir arada.'}</Text>
-      <Text style={s.body}>Kıyafetlerinden havaya uygun kombinler, sana göre bir görünüm ve isteğe bağlı bir beslenme planı.</Text>
-      <Pressable accessibilityRole="button" onPress={() => setStep(1)} style={s.primary}><Text style={s.primaryText}>Başlayalım</Text></Pressable>
-      {onRestore && <Pressable accessibilityRole="button" disabled={restoring} onPress={() => { void restore(); }} style={s.quiet}>{restoring ? <ActivityIndicator color={C.coral} /> : <Text style={s.quietText}>Yedeğim var, geri yükle</Text>}</Pressable>}
-      {!!restoreError && !restoring && <Text accessibilityLiveRegion="polite" style={{ color: C.warningText, fontSize: 13, lineHeight: 19, textAlign: 'center' }}>{restoreError}</Text>}
-      <Text style={[s.fine, { textAlign: 'center' }]}>Üyelik gerekmez. Bilgilerin telefonunda saklanır.</Text>
-    </View>
-  </ScrollView>;
-
-  const questions = <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, height: 56, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={again && step === first ? 'Kapat' : 'Geri'} onPress={back} style={s.corner}><Ionicons name={again && step === first ? 'close' : 'chevron-back'} size={23} color={C.ink} /></Pressable>
-      <View accessible accessibilityRole="progressbar" accessibilityLabel={`Adım ${step} / ${last}`} style={{ flex: 1, flexDirection: 'row', gap: 5 }}>{Array.from({ length: last }, (_, i) => <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i < step ? C.coral : C.line }} />)}</View>
-      {step < last ? <Pressable accessibilityRole="button" accessibilityLabel="Bu soruyu geç" onPress={() => setStep(step + 1)} style={s.corner}><Text style={s.quietText}>Geç</Text></Pressable> : <View style={s.corner} />}
-    </View>
-    <ScrollView key={step} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, paddingTop: 18, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
-      {step === 1 && <><Text accessibilityRole="header" style={s.title}>Seni tanıyalım.</Text><Text style={s.body}>Kısa birkaç soru. İstediğini boş bırakabilirsin.</Text>
-        <View style={{ marginTop: 28 }}><Text style={s.label}>Sana nasıl seslenelim?</Text><TextInput accessibilityLabel="Adın veya takma adın" value={name} onChangeText={setName} maxLength={40} placeholder="Adın veya takma adın" placeholderTextColor={C.muted} returnKeyType="done" style={s.input} /></View>
-        {group('Hangi koleksiyonlardan giyinirsin?', COLLECTIONS.map(value => <Chip key={value} label={value} selected={collections.includes(value)} onPress={() => setCollections(toggleValue(collections, value))} />))}</>}
-      {step === 2 && <><Text accessibilityRole="header" style={s.title}>Genelde nasıl giyinirsin?</Text><Text style={s.body}>Dokun ve gör: uygulama seçtiğin tarza bürünür.</Text><View style={{ marginTop: 10 }}><StylePicker value={data.design} color={data.color} onChange={onDesign} /></View><View style={{ marginTop: 28 }}><Text style={s.label}>Hangi renkte olsun?</Text><ColorPicker value={data.color} design={data.design} women={forWomen(data.profile?.gender, collections)} onChange={onColor} /></View></>}
-      {step === 3 && <><Text accessibilityRole="header" style={s.title}>Hangi kombinler senlik?</Text><Text style={s.body}>Sevdiklerini seç. Kombinlerin önce bu çizgilerin kurallarıyla kurulur.</Text><View style={{ marginTop: 20 }}><DirectionList value={directions} collections={collections} onChange={setDirections} /></View></>}
-      {step === 4 && <><Text accessibilityRole="header" style={s.title}>Günlerin nasıl geçiyor?</Text><Text style={s.body}>Kombinlerini gittiğin yerlere ve rahat ettiğin kesime göre seçelim.</Text>
-        {group('En çok nerelerde giyiniyorsun?', OCCASIONS.map(value => <Chip key={value} label={value} selected={occasions.includes(value)} onPress={() => setOccasions(toggleValue(occasions, value))} />))}
-        {group('Hangi kesimde rahatsın?', (['Dar', 'Düz', 'Bol'] as Fit[]).map(value => <Chip key={value} label={value} selected={fits.includes(value)} onPress={() => setFits(toggleValue(fits, value))} />))}</>}
-      {step === 5 && <><Text accessibilityRole="header" style={s.title}>Hangi şehirdesin?</Text><Text style={s.body}>Yağmurda bot, sıcakta keten. Günün kombinini hava tahminine göre hazırlarız.</Text>
-        <SelectList label="Şehrin" options={CITIES.map(entry => entry.name)} values={city ? [city] : []} onChange={values => setCity(values[0])} />
-        <Text style={s.fine}>Konum izni istemiyoruz. Tahmin için yalnızca seçtiğin şehrin adı gönderilir.</Text></>}
-      {step === 6 && <><Text accessibilityRole="header" style={s.title}>{name.trim() ? `Hazırsın, ${name.trim()}.` : 'Hazırsın.'}</Text><Text style={s.body}>Nereden başlamak istersin? Diğerlerini sonra da yapabilirsin.</Text>
-        <View style={{ gap: 12, marginTop: 26 }}>{STARTS.map(start => <Pressable key={start.id} accessibilityRole="button" onPress={() => finish(start.id)} style={({ pressed }) => [s.start, { opacity: pressed ? .75 : 1 }]}><View style={s.startIcon}><Ionicons name={start.icon} size={23} color={C.coral} /></View><View style={{ flex: 1 }}><Text style={s.startTitle}>{start.title}</Text><Text style={s.fine}>{start.body}</Text></View><Ionicons name="chevron-forward" size={18} color={C.muted} /></Pressable>)}</View></>}
+    <ScrollView key={step} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={s.page}>
+      {page === 'name' && <>{head('Önce tanışalım.', 'Sana nasıl seslenelim?')}
+        <Animated.View style={[{ marginTop: 54, paddingHorizontal: 24 }, rise(2)]}><TextInput accessibilityLabel="Adın veya takma adın" value={name} onChangeText={setName} maxLength={40} placeholder="Adın" placeholderTextColor={C.rail} autoComplete="given-name" textContentType="givenName" autoCapitalize="words" autoCorrect={false} returnKeyType="next" onSubmitEditing={() => { if (called) forward(); }} style={[T.title(40), { color: C.ink, paddingVertical: 8, minHeight: 66, lineHeight: undefined }]} /><View style={{ marginTop: -2, marginHorizontal: -24 }}><Rail bare width={760} color={STAGE.line} thick={5} /></View></Animated.View></>}
+      {page === 'gender' && <>{head(called ? `Memnun olduk, ${called}.` : 'Memnun olduk.', 'Cinsiyetin ne? İlk önerilerin ve kalori formülün buna göre başlar, hiçbir seçeneği kapatmaz.')}
+        <Animated.View style={[{ marginTop: 26 }, rise(2)]}><View style={{ height: 270, flexDirection: 'row', gap: 12, paddingHorizontal: 24 }}>{TILES.map(({ value, art }) => { const on = gender === value; return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={value} onPress={() => { tick(); setGender(value); }} style={({ pressed }) => ({ flex: 1, borderRadius: T.r(24), overflow: 'hidden', backgroundColor: STAGE.wall, borderWidth: 2.5, borderColor: on ? C.coral : 'transparent', transform: [{ scale: pressed ? .97 : 1 }] })}>
+          <View style={{ position: 'absolute', left: 0, top: 18 }}><Rail width={400} color={STAGE.line} thick={4} /></View><View style={{ alignItems: 'center', marginTop: 19 }}><GarmentArt item={{ id: art, name: value, category: 'Dış giyim', art, color: '', colorName: '' } as any} size={158} lifted /></View>
+          <View style={{ position: 'absolute', left: 16, right: 14, bottom: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: STAGE.ink, fontSize: 17, fontWeight: '600' }}>{value}</Text><Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={STAGE.ink} style={{ opacity: on ? 1 : .4 }} /></View></Pressable>; })}</View></Animated.View>
+        <Animated.View style={[{ flexDirection: 'row', gap: 12, paddingHorizontal: 24, marginTop: 12 }, rise(3)]}>{['Nonbinary', NO_GENDER].map((value, i) => { const on = gender === value; return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { tick(); setGender(value); }} style={{ flex: i ? 1.7 : 1, minHeight: 52, borderRadius: T.r(18), borderWidth: 1.5, borderColor: on ? C.coral : C.line, backgroundColor: on ? C.navActive : 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}><Text style={{ color: C.ink, fontSize: 14, fontWeight: on ? '600' : '400' }}>{value}</Text></Pressable>; })}</Animated.View></>}
+      {page === 'body' && <>{head('Ölçünü alalım.', 'Mezurayı kaydır. Bu bilgi telefonunda kalır ve yalnızca Dengem hesaplarında kullanılır.')}
+        <Animated.View style={[{ marginTop: 34 }, rise(2)]}><Tape label="Boyun" unit="cm" value={height} low={120} high={230} step={1} onChange={setHeight} /></Animated.View>
+        <Animated.View style={[{ marginTop: 30 }, rise(3)]}><Tape label="Kilon" unit="kg" value={kg} low={30} high={300} step={.5} onChange={setKg} /></Animated.View></>}
+      {page === 'style' && <>{head('Genelde nasıl giyinirsin?', 'Dokun ve gör: uygulama seçtiğin tarza bürünür. İstersen bu adımı geç.')}
+        <Animated.View style={[{ paddingHorizontal: 24, marginTop: 6 }, rise(2)]}><StylePicker value={data.design} color={data.color} onChange={onDesign} /><Text style={[s.label, { marginTop: 28 }]}>Hangi renkte olsun?</Text><ColorPicker value={data.color} design={data.design} women={women} onChange={onColor} /></Animated.View></>}
+      {page === 'looks' && <>{head('Hangi kombinler senlik?', 'Sevdiklerini seç, kombinlerin önce bu çizgilerin kurallarıyla kurulsun. Boş da bırakabilirsin.')}
+        <Animated.View style={[{ paddingHorizontal: 24, marginTop: 20 }, rise(2)]}><DirectionList value={directions} collections={gender === 'Kadın' || gender === 'Erkek' ? [gender] : []} onChange={setDirections} /></Animated.View></>}
+      {page === 'ready' && <>{head(called ? `Hazırsın, ${called}.` : 'Hazırsın.', mine ? 'Cevapların kaydedilecek. Kombinlerin ve Dengem bunlara göre ilerler.' : 'Söylediklerine göre ilk örnek kombinin bu. Kendi parçalarınla çok daha iyisi olacak.')}
+        {outfit && <Animated.View style={[{ paddingHorizontal: 24, marginTop: 20 }, rise(2)]}><OutfitRack parts={partsOf(outfit, [...pieces, ...DEMO_ITEMS])} height={250} /><Text style={[T.title(20), { color: C.ink, marginTop: 14 }]}>{outfit.title}</Text><Text style={s.fine}>{outfit.reason}</Text></Animated.View>}
+        <Animated.View style={[{ paddingHorizontal: 24, marginTop: 18 }, rise(3)]}><View style={s.list}><SelectList row label="Hava için şehrin" options={CITIES.map(entry => entry.name)} values={city ? [city] : []} onChange={values => setCity(values[0])} /></View>
+          {!mine && <View style={{ gap: 10, marginTop: 18 }}><Text style={s.label}>Nereden başlayalım?</Text>{STARTS.filter(start => start.id !== 'wellness' || !data.wellness).map(start => <Pressable key={start.id} accessibilityRole="button" onPress={() => onFinish(answers(), start.id)} style={({ pressed }) => [s.start, { opacity: pressed ? .75 : 1 }]}><View style={s.startIcon}><Ionicons name={start.icon} size={22} color={C.coral} /></View><View style={{ flex: 1 }}><Text style={s.startTitle}>{start.title}</Text><Text style={s.fine}>{start.id === 'wellness' && !answers().body ? 'Birkaç soruyla günlük kalorini hesapla.' : start.body}</Text></View><Ionicons name="chevron-forward" size={18} color={C.muted} /></Pressable>)}</View>}
+        </Animated.View></>}
     </ScrollView>
-    {(step < LAST || again) && <View style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 10, width: '100%', maxWidth: 760, alignSelf: 'center' }}><Pressable accessibilityRole="button" onPress={next} style={s.primary}><Text style={s.primaryText}>{step === last ? 'Kaydet' : 'Devam et'}</Text></Pressable></View>}
+    {(page !== 'ready' || known) && <View style={{ paddingHorizontal: 24, paddingTop: 10, paddingBottom: insets.bottom + 10, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={page === 'ready' ? () => onFinish(answers()) : forward} style={({ pressed }) => [s.primary, { opacity: blocked ? .35 : 1, transform: [{ scale: pressed ? .98 : 1 }] }]}><Text style={s.primaryText}>{page === 'ready' ? 'Kaydet ve başla' : 'Devam et'}</Text></Pressable>
+      {later && <Pressable accessibilityRole="button" onPress={later.act} style={s.quiet}><Text style={s.quietText}>{later.label}</Text></Pressable>}
+      {page === 'name' && !known && onRestore && <Pressable accessibilityRole="button" disabled={restoring} onPress={() => { void restore(); }} style={[s.quiet, { marginTop: 0 }]}>{restoring ? <ActivityIndicator color={C.coral} /> : <Text style={[s.quietText, { color: C.muted, fontWeight: '400' }]}>Yedeğim var, geri yükle</Text>}</Pressable>}
+      {page === 'name' && !!restoreError && !restoring && <Text accessibilityLiveRegion="polite" style={{ color: C.warningText, fontSize: 13, lineHeight: 19, textAlign: 'center' }}>{restoreError}</Text>}
+    </View>}
   </KeyboardAvoidingView>;
-  return <Modal visible animationType={again ? 'slide' : 'fade'} onRequestClose={back}>{step === 0 ? opening : questions}</Modal>;
 }
 const s = themed(() => StyleSheet.create({
-  brand: { fontSize: 31, fontWeight: '800', letterSpacing: -1.5, color: C.ink, textAlign: 'center' }, title: { ...T.title(32), color: C.ink, marginBottom: 10 }, body: { fontSize: 15, lineHeight: 23, color: C.muted }, fine: { fontSize: 12, lineHeight: 18, color: C.muted, marginTop: 4 },
-  label: { fontSize: 14, fontWeight: '600', color: C.ink, marginBottom: 12 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, input: { borderWidth: 1, borderColor: C.line, borderRadius: T.r(12), padding: 15, backgroundColor: C.field, fontSize: 16, color: C.ink },
-  primary: { minHeight: 52, borderRadius: T.r(15), backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', marginTop: 18 }, primaryText: { color: C.white, fontSize: 15, fontWeight: '600' }, quiet: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 4 }, quietText: { color: C.green, fontSize: 14, fontWeight: '600' }, corner: { minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  start: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: T.r(18), backgroundColor: C.panel, minHeight: 82 }, startIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.navActive, alignItems: 'center', justifyContent: 'center' }, startTitle: { fontSize: 16, fontWeight: '600', color: C.ink },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 56, width: '100%', maxWidth: 760, alignSelf: 'center' }, page: { paddingTop: 18, paddingBottom: 30, width: '100%', maxWidth: 760, alignSelf: 'center' },
+  title: { ...T.title(34), color: C.ink, marginBottom: 10 }, body: { fontSize: 16, lineHeight: 24, color: C.muted }, fine: { fontSize: 13, lineHeight: 19, color: C.muted, marginTop: 3 }, label: { fontSize: 14, fontWeight: '600', color: C.ink, marginBottom: 10 },
+  primary: { minHeight: 56, borderRadius: T.r(28), backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }, primaryText: { color: C.white, fontSize: 16, fontWeight: '600' }, quiet: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 }, quietText: { color: C.green, fontSize: 15, fontWeight: '600' }, corner: { minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  list: { borderRadius: T.r(18), backgroundColor: C.panel, paddingHorizontal: 16 }, start: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: T.r(18), backgroundColor: C.panel, minHeight: 76 }, startIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.navActive, alignItems: 'center', justifyContent: 'center' }, startTitle: { fontSize: 16, fontWeight: '600', color: C.ink },
 }));

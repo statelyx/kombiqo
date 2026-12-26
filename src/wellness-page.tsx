@@ -16,6 +16,7 @@ import { estimate, readMeal } from './meal-text';
 import { Session, burned } from './moves';
 import { C, T } from './theme';
 import { ACTIVITIES, Entry, GOALS, PlannedMeal, WATER_GLASSES, WORKOUTS, Wellness, amount, bmi, canSwap, currentWeight, dayLog, dayMenu, editDay, emptySlots, guided, habits, isEaten, logWeight, milestones, movesCounted, parseNumber, rangeText, sessions, swapMeal, targets, toggleMeal, total, tr, usualDay, weekBurn, weekFrom, weekProgress, weekday, weeksTo, workoutOn } from './wellness';
+import type { Body } from './welcome-data';
 import { Setup, Step } from './wellness-setup';
 import { CATALOG, Check, Primary, Round, Sheet, Tile, entryId, f, kcalText, range, suggest } from './wellness-ui';
 
@@ -33,13 +34,13 @@ const SOURCES: [string, string][] = [
 ];
 const shortDate = (date: string) => prettyDate(date).replace(/ \d{4}$/, '');
 type Confirm = { title: string; body: string; label: string; action: () => void };
-type Props = { view: WellnessView; onView: (view: WellnessView) => void; value?: Wellness; age?: number; onChange: (change: (previous?: Wellness) => Wellness | undefined) => void; onConfirm: (confirm: Confirm) => void; onNotice: (text: string) => void; sport?: React.ReactNode; onSportOutfit: () => void; /** The medicine plan, kept apart from the calorie records. */ health: React.ReactNode };
+type Props = { view: WellnessView; onView: (view: WellnessView) => void; value?: Wellness; age?: number; /** Told at the welcome, so the plan does not ask again. */ body?: Body; sex?: Wellness['sex']; onChange: (change: (previous?: Wellness) => Wellness | undefined) => void; onConfirm: (confirm: Confirm) => void; onNotice: (text: string) => void; sport?: React.ReactNode; onSportOutfit: () => void; /** The medicine plan, kept apart from the calorie records. */ health: React.ReactNode };
 
-export function WellnessPage({ view, onView, sport, health, value, age, onChange, onConfirm, onNotice, onSportOutfit }: Props) {
+export function WellnessPage({ view, onView, sport, health, value, age, body, sex, onChange, onConfirm, onNotice, onSportOutfit }: Props) {
   const [editing, setEditing] = useState<Step | 'hepsi'>();
   const today = turkeyDate();
   const update = (change: (w: Wellness) => Wellness) => onChange(previous => previous && change(previous));
-  const setup = editing && <Setup value={value} age={age} only={editing === 'hepsi' ? undefined : editing} onClose={() => setEditing(undefined)} onSave={(next, kg) => { onChange(previous => { const w = { ...next, weights: previous?.weights ?? [], days: previous?.days ?? {} }; return previous && currentWeight(previous) === kg ? w : logWeight(w, today, kg); }); setEditing(undefined); }} />;
+  const setup = editing && <Setup value={value} age={age} body={body} sex={sex} only={editing === 'hepsi' ? undefined : editing} onClose={() => setEditing(undefined)} onSave={(next, kg) => { onChange(previous => { const w = { ...next, weights: previous?.weights ?? [], days: previous?.days ?? {} }; return previous && currentWeight(previous) === kg ? w : logWeight(w, today, kg); }); setEditing(undefined); }} />;
   if (view === 'Sağlık') return <>
     <Heading title="Dengem" body="İlaçların ve vitaminlerin, günü gününe." />
     <Segments options={value && guided(value) ? VIEWS : SHORT_VIEWS} value={view} onChange={onView} />

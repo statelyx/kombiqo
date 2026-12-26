@@ -35,3 +35,12 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 - Kapsüllerde yalnızca görselleri tamamlanmış mevsimler görünür.
 - `src/hold-scroll.tsx`: içindeki bir şeyin sabit tutabildiği sayfa. Askıda parmağın ilk yönü ya askıyı gezdirir ya sayfayı kaydırır, ikisini birden yapmaz.
 - Arka planı temizlenmemiş fotoğraf (`isRaw`) kombinlerde gösterilmez.
+
+## Karşılama
+
+- `welcome.tsx` akışı yönetir: beş tanıtım sayfası (`intro.tsx`), ardından ad, cinsiyet, boy ve kilo, tarz, kombin çizgileri ve hazır sayfası. Tanıtım “Geç” ile atlanır; tarz ve çizgiler “Geç” ile, ad ve ölçüler daha sessiz bir seçenekle boş bırakılabilir (Apple 5.1.1: kişisel bilgi zorunlu tutulmaz).
+- Tanıtım telefonda bir kez çıkar (`greeted.ts` içindeki `kombiqo-welcome`, yedeğe girmez). Yarıda bırakılırsa sonraki açılış sorulardan devam eder. Güncellemeyle gelen kullanıcı da bir kez görür, cevapları dolu gelir ve kapatabilir. Profil → “Karşılamayı ve soruları yeniden aç” hepsini yeniden gösterir.
+- Beş sayfayı hiç kopmayan tek bir metal çizgi bağlar (`intro-line.ts`): önce askı rayı, sonra kombini taşıyan ray, tabağın çevresi, günün çemberi ve en sonda bir askı olur. Üzerinde bir ışık koşar; çemberlerdeki çizgiler ışık geçtikçe yanar. Askıdaki kıyafetler her an eğrinin üstünde kayar.
+- Bütün hareket tek bir kaydırma değerinden türetilir ve iPhone'da ekran kartında yürür. “Hareketi Azalt” açıksa salınım ve giriş hareketleri yapılmaz.
+- Tabaktaki kalori aralığı Dengem'in kendi hesabıdır (`mealText`), elle yazılmış sayı değildir. Son sayfadaki sözler doğru kalmalıdır: reklam veya üyelik eklenirse `TAGS` değişir.
+- Cevapları `welcome-data.ts` uygular. Boy ve kilonun tek yeri vardır: plan varsa Dengem, yoksa `profile.body`; okumak için `bodyOf`. Boy değişince sağlıksız kalan hedef `fitTarget` ile en yakın sağlıklı değere çekilir.

@@ -4,6 +4,8 @@ import { SafePage } from './safe-page';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Profile, toggleValue, validateAge } from './domain';
 import { C, T, themed } from './theme';
+import type { Body } from './welcome-data';
+import { parseNumber, tr } from './wellness';
 import { Chip } from './feature-ui';
 const norm = (value: string) => value.trim().toLocaleLowerCase('tr');
 type SelectProps = { label: string; options: readonly string[]; values: string[]; onChange: (values: string[]) => void; multiple?: boolean; custom?: boolean; row?: boolean; least?: number };
@@ -26,15 +28,17 @@ export function SelectList({ label, options, values, onChange, multiple = false,
       <Pressable accessibilityRole="button" style={s.button} onPress={() => setOpen(false)}><Text style={s.white}>{multiple ? 'Tamam' : 'Vazgeç'}</Text></Pressable></View></SafePage></Modal></>;
 }
 // Everything that shapes suggestions is a line on the profile page; only personal details are here.
-export function ProfileEditor({ profile, onSave, onClose }: { profile?: Profile; onClose: () => void; onSave: (values: Pick<Profile, 'name' | 'age' | 'gender'>) => void }) {
-  const [name, setName] = useState(profile?.name ?? ''), [age, setAge] = useState(profile?.age?.toString() ?? ''), [gender, setGender] = useState(profile?.gender ?? 'Belirtmek istemiyorum'), [error, setError] = useState('');
+export function ProfileEditor({ profile, body, planned, onSave, onClose }: { profile?: Profile; body?: Body; /** Dengem already plans with height and weight, so they can be changed but not left empty. */ planned?: boolean; onClose: () => void; onSave: (values: Pick<Profile, 'name' | 'age' | 'gender'>, body?: Body) => void }) {
+  const [name, setName] = useState(profile?.name ?? ''), [age, setAge] = useState(profile?.age?.toString() ?? ''), [gender, setGender] = useState(profile?.gender ?? 'Belirtmek istemiyorum'), [height, setHeight] = useState(body ? tr(body.height) : ''), [weight, setWeight] = useState(body ? tr(body.kg) : ''), [error, setError] = useState('');
   function submit() {
-    const problem = validateAge(age);
-    if (problem) setError(problem); else onSave({ name: name.trim(), age: age ? Number(age) : undefined, gender });
+    const empty = !height.trim() && !weight.trim(), cm = parseNumber(height), kg = parseNumber(weight);
+    const problem = validateAge(age) || (empty ? planned ? 'Dengem planın için boyun ve kilon gerekiyor. Silmek istersen Dengem’deki kayıtlarını silebilirsin.' : '' : !(cm >= 120 && cm <= 230) ? 'Boyunu santimetre olarak, 120 ile 230 arasında yaz.' : !(kg >= 30 && kg <= 300) ? 'Kilonu 30 ile 300 arasında yaz.' : '');
+    if (problem) setError(problem); else onSave({ name: name.trim(), age: age ? Number(age) : undefined, gender }, empty ? undefined : { height: cm, kg });
   }
   return <Modal visible animationType="slide" onRequestClose={onClose}><SafePage><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[s.content, { flex: undefined }]}><Text accessibilityRole="header" style={s.title}>Kişisel bilgilerim</Text><Text style={s.text}>Hepsi isteğe bağlı ve telefonunda saklanır.</Text>
     <Text style={s.label}>Adın veya takma adın</Text><TextInput accessibilityLabel="Adın veya takma adın" value={name} onChangeText={setName} maxLength={40} placeholder="Sana nasıl seslenelim?" placeholderTextColor={C.muted} style={s.input} />
     <Text style={s.label}>Yaşın</Text><TextInput accessibilityLabel="Yaşın" value={age} onChangeText={value => { setAge(value); setError(''); }} keyboardType="number-pad" maxLength={3} placeholder="Boş bırakabilirsin" placeholderTextColor={C.muted} style={s.input} />
+    <View style={{ flexDirection: 'row', gap: 12 }}>{([['Boyun (cm)', height, setHeight], ['Kilon (kg)', weight, setWeight]] as const).map(([label, value, set]) => <View key={label} style={{ flex: 1 }}><Text style={s.label}>{label}</Text><TextInput accessibilityLabel={label} value={value} onChangeText={text => { set(text); setError(''); }} keyboardType="decimal-pad" maxLength={5} placeholder="Boş olabilir" placeholderTextColor={C.muted} style={s.input} /></View>)}</View>
     <Text style={s.label}>Cinsiyetin</Text><View style={s.wrap}>{['Kadın', 'Erkek', 'Nonbinary', 'Belirtmek istemiyorum'].map(value => <Chip key={value} label={value} selected={gender === value} onPress={() => setGender(value)} />)}</View>
     <Text style={[s.text, { marginVertical: 20, fontSize: 12, lineHeight: 18, color: C.muted }]}>Yaşın ve cinsiyetin kombin önerilerini sınırlandırmaz.</Text>{!!error && <Text accessibilityLiveRegion="polite" style={{ color: C.warningText }}>{error}</Text>}<Pressable accessibilityRole="button" style={s.button} onPress={submit}><Text style={s.white}>Kaydet</Text></Pressable><Pressable accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }} onPress={onClose}><Text style={[s.text, { color: C.green }]}>Vazgeç</Text></Pressable></ScrollView></KeyboardAvoidingView></SafePage></Modal>;
 }

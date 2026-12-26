@@ -60,6 +60,15 @@ export function validateWellness(w: Pick<Wellness, 'height' | 'age' | 'goal' | '
   return '';
 }
 
+/** After the height is corrected, a target that is no longer healthy for it moves to the nearest one that is. */
+export function fitTarget(w: Wellness): Wellness {
+  if (w.target === undefined) return w;
+  const square = (w.height / 100) ** 2;
+  if (w.goal === 'ince') return { ...w, target: Math.max(w.target, Math.ceil(MIN_BMI * square * 10) / 10) };
+  if (w.goal === 'kas') return { ...w, target: Math.min(w.target, Math.floor(MAX_GAIN_BMI * square * 10) / 10) };
+  return w;
+}
+
 export type Targets = Nutrition & { resting: number; daily: number; weekly: number; limited: boolean };
 export function targets(w: Wellness): Targets {
   const kg = currentWeight(w);
