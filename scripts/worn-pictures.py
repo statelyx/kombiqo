@@ -14,10 +14,12 @@ from PIL import Image
 root = Path(__file__).resolve().parent.parent
 source, folder = root / 'assets/garments', root / 'assets/garments/worn'
 LONGEST = 760
+LINE = [side * at for side in (-1, 1) for at in (.2, .25, .3, .35, .4, .45)]
 
 # names; `plain`: the one whose cloth looks least like wood; `rim`: the back of the collar, where the cloth ends behind the
 # hanger; `axis`: middle of the body; `body`: width of the body without sleeves; `inner`: the inside of the neck, painted
-# anew where a label or the bar cannot be filled from around it; `seams`: front edges of a jacket, left and right.
+# anew where a label or the bar cannot be filled from around it; `hem`: where the front ends and the inside of the back begins;
+# `gaps`: boxes with rests of the dark ground between sleeve and body; `seams`: front edges of a jacket, left and right.
 TOPS = [
     dict(names=['balikci-ekru', 'balikci-siyah', 'balikci-tutun'], plain='balikci-siyah', axis=479, body=500,
          rim=[(388, 121), (420, 116), (475, 113), (530, 116), (560, 121)], inner=[(404, 100), (556, 100), (558, 140), (540, 160), (500, 172), (470, 178), (430, 158), (404, 140)], depth=(.80, .42)),
@@ -28,7 +30,8 @@ TOPS = [
     dict(names=['tisort-beyaz'], plain='tisort-beyaz', axis=462, body=570, rim=[(330, 235), (370, 250), (465, 265), (560, 250), (605, 235)], bar=(340, 366)),
     dict(names=['tisort-siyah'], plain='tisort-siyah', axis=487, body=575, rim=[(360, 205), (400, 222), (487, 236), (570, 222), (612, 205)], bar=(300, 336)),
     dict(names=['triko-bordo', 'triko-gri', 'triko-zeytin'], plain='triko-gri', axis=425, body=460,
-         rim=[(303, 190), (345, 212), (425, 226), (505, 212), (548, 190)], inner=[(336, 252), (425, 262), (514, 252), (497, 281), (466, 298), (425, 305), (384, 298), (353, 281)], depth=(.86, .66)),
+         rim=[(303, 190), (345, 212), (425, 226), (505, 212), (548, 190)], inner=[(336, 252), (425, 262), (514, 252), (500, 281), (470, 304), (425, 319), (386, 309), (366, 298), (350, 281)], depth=(.86, .66),
+         hem=[(195, 1182), (240, 1163), (285, 1149), (340, 1143), (425, 1142), (510, 1146), (535, 1146), (560, 1150), (600, 1160), (655, 1182)], gaps=[(162, 1020, 172, 1056), (674, 1014, 692, 1046)]),
     dict(names=['triko-cizgili', 'triko-ekru', 'triko-kiremit', 'triko-kobalt', 'triko-pudra', 'triko-tereyagi', 'triko-visne'], plain='triko-kobalt', axis=475, body=472,
          rim=[(355, 178), (400, 198), (480, 206), (555, 198), (600, 178)]),
 ]
@@ -104,6 +107,13 @@ def without_hanger(name, family):
     picture[(y < highest - 2) | above] = 0
     edge = inside & ~above & (y - curve < 1.5)
     picture[..., 3][edge] = (picture[..., 3] * np.clip((y - curve) / 1.5, 0, 1))[edge].astype(np.uint8)
+    if 'hem' in family:
+        ends, below = family['hem'], np.interp(np.arange(width), *zip(*family['hem']))[None]
+        across = (x >= ends[0][0]) & (x <= ends[-1][0])
+        picture[..., 3] = np.where(across, picture[..., 3] * np.clip(below - y, 0, 1), picture[..., 3]).astype(np.uint8)
+    for x0, y0, x1, y1 in family.get('gaps', []):
+        ground = (plain[..., :3].max(-1) < 105) & (x > x0) & (x < x1) & (y > y0) & (y < y1)
+        picture[..., 3][cv2.dilate(ground.astype(np.uint8), np.ones((3, 3))) > 0] = 0
     return picture
 
 def without_clips(name, family):
@@ -151,15 +161,22 @@ def save(name, picture, axis, body, part='', longest=LONGEST):
     around = room / max(small.size) * max(width, height)
     imagequant.quantize_pil_image(sheet, dithering_level=.8, max_colors=256).save(folder / f'{name}{FILES[part]}.png', optimize=True)
     # Sizes are told in widths of the body, so that every garment fits every other one.
-    entry = dict(wide=round(width / body, 3), tall=round(height / body, 3), axis=round((axis - x0) / width, 3), edge=round(around / body, 3))
+    # The shoulder line: how far below the top of the picture the cloth begins, at LINE to the left and right of the middle.
+    middle = axis - x0
+    line = [int(np.argmax(cut[:, column, 3] > 128)) if 0 <= column < width and (cut[:, column, 3] > 128).any() else height for column in (round(middle + at * body) for at in LINE)]
+    centre = np.where(cut[:, min(width - 1, max(0, round(middle - body * .12))), 3] > 128)[0]
+    entry = dict(wide=round(width / body, 3), tall=round(height / body, 3), axis=round((axis - x0) / width, 3), edge=round(around / body, 3), line=[round(value / body, 2) for value in line], hem=round(int(centre.max()) / body, 2) if len(centre) else round(height / body, 2))
     if not part: written[name] = entry
     else: written[name][part] = entry
 
-def jacket(name, picture, axis, body, seams, neck):
+def jacket(name, picture, axis, body, seams, neck, collar=None):
     front, middle = opened(picture, seams, axis, neck)
     save(name, front, middle, body)
     # Behind the person the lining shows: the same jacket, closed and in the shade.
+    # Only the part between the ends of the collar: its shoulders and cuffs would show beside the fronts that fell away.
     lining = picture.copy()
+    left, right = collar or (axis - body * .24, axis + body * .24)
+    lining[:, :int(left)] = lining[:, int(right):] = lining[int(picture.shape[0] * .75):] = 0
     lining[..., :3] = lining[..., :3] * .72
     save(name, lining, axis, body, 'back', 420)
 
@@ -178,7 +195,7 @@ for family in TOPS:
         if 'collar' in family: shirt(name, picture, family['axis'], family['body'], family['collar'], family['seams'], family['rim'][0][1])
         else: save(name, picture, family['axis'], family['body'])
 for family in JACKETS:
-    for name in family['names']: jacket(name, without_hanger(name, family), family['axis'], family['body'], family['seams'], family['rim'][0][1])
+    for name in family['names']: jacket(name, without_hanger(name, family), family['axis'], family['body'], family['seams'], family['rim'][0][1], (family['rim'][0][0] - 8, family['rim'][-1][0] + 8))
 for family in BOTTOMS:
     for name in family['names']: save(name, without_clips(name, family), family['axis'], family['body'])
 for name, body in DRAWN.items():
@@ -194,14 +211,16 @@ if missing: raise SystemExit(f'No outline for: {", ".join(missing)}')
 for name in known:
     if name not in written: picture = read(name); save(name, picture, picture.shape[1] / 2, picture.shape[1], longest=560)
 
+worn_below = [name for family in BOTTOMS for name in family['names']] + ['etek', 'jean', 'pantolon', 'sort', 'canta', 'sal']
 def line(name, entry, part=''):
     numbers = ', '.join(f'{key}: {value}' for key, value in entry.items() if key in ('wide', 'tall', 'axis', 'edge'))
+    if not shoes.match(name) and part not in ('back', 'collar') and not name in worn_below: numbers += f", line: {entry['line']}, hem: {entry['hem']}"
     parts = ''.join(f', {key}: {line(name, entry[key], key)}' for key in ('back', 'collar', 'open') if key in entry)
     return f"{{ source: require('../assets/garments/worn/{name}{FILES[part]}.png'), {numbers}{parts} }}"
 
 lines = ''.join(f"  '{name}': {line(name, entry)},\n" for name, entry in written.items())
-(root / 'src/worn-pictures.ts').write_text(f'''/** A garment without its hanger, as it is worn. `wide` and `tall`: its size in widths of the body; `axis`: the middle of the body, as a share of its width; `edge`: the empty border around it, room for its shadow. */
-export type Cloth = {{ source: number | {{ uri: string }}; wide: number; tall: number; axis: number; edge?: number; /** The share of its height above the cloth, where a picture still shows its hanger. */ hanger?: number; /** The lining behind the person, for a jacket worn open. */ back?: Cloth; /** The collar alone, to lie over a crew neck. */ collar?: Cloth; /** With an open front, over another top. */ open?: Cloth }};
+(root / 'src/worn-pictures.ts').write_text(f'''/** A garment without its hanger, as it is worn. `wide` and `tall`: its size in widths of the body; `axis`: the middle of the body, as a share of its width; `edge`: the empty border around it, room for its shadow; `line`: its shoulder line, see LINE in dress.ts; `hem`: how far down the body of a top reaches, its sleeves may be longer. */
+export type Cloth = {{ source: number | {{ uri: string }}; wide: number; tall: number; axis: number; edge?: number; line?: number[]; hem?: number; /** The lining behind the person, for a jacket worn open. */ back?: Cloth; /** The collar alone, to lie over a crew neck. */ collar?: Cloth; /** With an open front, over another top. */ open?: Cloth }};
 /** Written by scripts/worn-pictures.py from the pictures in starters.ts. */
 export const WORN: Record<string, Cloth> = {{
 {lines}}};
