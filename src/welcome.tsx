@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Animated, BackHandler, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -11,9 +11,9 @@ import { Glow } from './intro-scenes';
 import { Intro } from './intro';
 import { OutfitRack, partsOf } from './outfit-rack';
 import { SelectList } from './profile';
+import { Man, Woman } from './people';
 import { Rail } from './rail';
 import { ColorPicker, forWomen, StylePicker } from './style-picker';
-import { GarmentArt } from './garment-art';
 import { Tape } from './tape';
 import { C, STAGE, T, themeFor, themed } from './theme';
 import { Answers, NO_GENDER, Start, applyAnswers, bodyOf } from './welcome-data';
@@ -26,7 +26,9 @@ const STARTS: { id: Start; icon: IconName; title: string; body: string }[] = [
 ];
 const STEPS = ['name', 'gender', 'body', 'style', 'looks', 'ready'] as const;
 const NATIVE = Platform.OS !== 'web';
-const TILES = [{ value: 'Kadın', art: 'palto-camel' }, { value: 'Erkek', art: 'palto-lacivert' }] as const;
+/** Thin strips that let the page fade out towards the button. */
+const FADE = Array.from({ length: 14 }, (_, i) => (i + 1) / 14);
+const TILES = [{ value: 'Kadın', Figure: Woman }, { value: 'Erkek', Figure: Man }] as const;
 
 type Props = { data: AppData; /** Skips the five pages when they were already seen. */ seen: boolean; /** Someone who already uses the app may close the questions. */ known: boolean; onSeen: () => void; onDesign: (design?: Style) => void; onColor: (color?: string) => void; onFinish: (answers: Answers, start?: Start) => void; /** The welcome has faded out. */ onGone: () => void; onRestore?: () => Promise<boolean>; restoreError?: string };
 
@@ -54,13 +56,20 @@ export function Welcome({ data, seen, known, onSeen, onDesign, onColor, onFinish
 }
 
 function Questions({ data, known, calm, onDesign, onColor, onFinish, onClose, onRestore, restoreError }: { data: AppData; known: boolean; calm: boolean; onDesign: (design?: Style) => void; onColor: (color?: string) => void; onFinish: (answers: Answers, start?: Start) => void; onClose: () => void; onRestore?: () => Promise<void>; restoreError?: string }) {
-  const insets = useSafeAreaInsets(), own = bodyOf(data);
+  const insets = useSafeAreaInsets(), own = bodyOf(data), tall = useWindowDimensions().height - insets.top - insets.bottom;
+  // The two portraits take the height that the words and buttons leave.
+  const tile = Math.min(340, Math.max(250, tall - 420));
   const [step, setStep] = useState(0), [name, setName] = useState(data.profile?.name ?? ''), [gender, setGender] = useState(data.profile?.gender);
   const [height, setHeight] = useState(own?.height ?? 170), [kg, setKg] = useState(own?.kg ?? 65), [told, setTold] = useState(!!own);
-  const [directions, setDirections] = useState(data.preferences.directions ?? []), [city, setCity] = useState(data.weatherCity || undefined), [restoring, setRestoring] = useState(false), [track, setTrack] = useState(0);
+  const [directions, setDirections] = useState(data.preferences.directions ?? []), [city, setCity] = useState(data.weatherCity || undefined), [restoring, setRestoring] = useState(false), [track, setTrack] = useState(0), [idea, setIdea] = useState(0), hang = useRef(new Animated.Value(0)).current;
   const show = useRef(new Animated.Value(0)).current, side = useRef(new Animated.Value(1)).current, along = useRef(new Animated.Value(0)).current, busy = useRef(false);
   const page = STEPS[step], women = forWomen(gender, data.profile?.collections), called = name.trim();
   const answers = (): Answers => ({ name: called, gender, body: told ? { height, kg } : own, directions, city });
+
+  // Tells the person that the page goes on under the button.
+  const [below, setBelow] = useState(false), room = useRef({ view: 0, size: 0, at: 0 });
+  const look = () => { const { view, size, at } = room.current; setBelow(view > 0 && size - view - at > 34); };
+  useEffect(() => { room.current.at = 0; }, [step]);
 
   // Runs after the new question is on the screen: an animation started earlier would stop when the old one leaves.
   useEffect(() => { show.setValue(0); Animated.timing(show, { toValue: 1, duration: calm ? 160 : 620, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start(); }, [step]);
@@ -82,7 +91,13 @@ function Questions({ data, known, calm, onDesign, onColor, onFinish, onClose, on
   const later = page === 'name' ? { label: 'Adımı sonra yazarım', act: () => { setName(''); go(step + 1); } } : page === 'body' && !own ? { label: 'Şimdi söylemek istemiyorum', act: () => { setTold(false); go(step + 1); } } : undefined;
   const forward = () => { if (page === 'body') setTold(true); go(step + 1); };
   const mine = known && data.items.length > 0, pieces = data.items.length > 5 ? data.items : DEMO_ITEMS;
-  const preview = page === 'ready' ? applyAnswers(data, answers(), turkeyDate()) : undefined, outfit = preview && (recommend(pieces, tastes(preview), 'Günlük', [], [], [], [], { profile: preview.profile })[0] ?? recommend(DEMO_ITEMS, tastes(preview), 'Günlük', [], [], [], [], { profile: preview.profile })[0]);
+  const ideas = useMemo(() => {
+    if (page !== 'ready') return [];
+    const preview = applyAnswers(data, answers(), turkeyDate()), find = (items: typeof pieces) => recommend(items, tastes(preview), 'Günlük', [], [], [], [], { profile: preview.profile }).slice(0, 5), own = find(pieces);
+    return own.length ? own : find(DEMO_ITEMS);
+  }, [page, data.items, data.design]), outfit = ideas[idea % (ideas.length || 1)];
+  // The clothes swing in like something just hung on the rail.
+  useEffect(() => { if (page !== 'ready' || calm) return; hang.setValue(1); knock(); Animated.spring(hang, { toValue: 0, friction: 3.4, tension: 36, useNativeDriver: NATIVE }).start(); }, [page, idea]);
 
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><StatusBar style={themeFor(data.design, data.color).dark ? 'light' : 'dark'} />
     <View style={s.bar}>
@@ -92,27 +107,30 @@ function Questions({ data, known, calm, onDesign, onColor, onFinish, onClose, on
       </View>
       {optional ? <Pressable accessibilityRole="button" accessibilityLabel="Bu soruyu geç" onPress={() => go(step + 1)} style={s.corner}><Text style={s.quietText}>Geç</Text></Pressable> : <View style={s.corner} />}
     </View>
-    <ScrollView key={step} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={s.page}>
+    <View style={{ flex: 1 }}><ScrollView key={step} onLayout={event => { room.current.view = event.nativeEvent.layout.height; look(); }} onContentSizeChange={(_, size) => { room.current.size = size; look(); }} onScroll={event => { room.current.at = event.nativeEvent.contentOffset.y; look(); }} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={s.page}>
       {page === 'name' && <>{head('Önce tanışalım.', 'Sana nasıl seslenelim?')}
         <Animated.View style={[{ marginTop: 54, paddingHorizontal: 24 }, rise(2)]}><TextInput accessibilityLabel="Adın veya takma adın" value={name} onChangeText={setName} maxLength={40} placeholder="Adın" placeholderTextColor={C.rail} autoComplete="given-name" textContentType="givenName" autoCapitalize="words" autoCorrect={false} returnKeyType="next" onSubmitEditing={() => { if (called) forward(); }} style={[T.title(40), { color: C.ink, paddingVertical: 8, minHeight: 66, lineHeight: undefined }]} /><View style={{ marginTop: -2, marginHorizontal: -24 }}><Rail bare width={760} color={STAGE.line} thick={5} /></View></Animated.View></>}
       {page === 'gender' && <>{head(called ? `Memnun olduk, ${called}.` : 'Memnun olduk.', 'Cinsiyetin ne? İlk önerilerin ve kalori formülün buna göre başlar, hiçbir seçeneği kapatmaz.')}
-        <Animated.View style={[{ marginTop: 26 }, rise(2)]}><View style={{ height: 270, flexDirection: 'row', gap: 12, paddingHorizontal: 24 }}>{TILES.map(({ value, art }) => { const on = gender === value; return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={value} onPress={() => { tick(); setGender(value); }} style={({ pressed }) => ({ flex: 1, borderRadius: T.r(24), overflow: 'hidden', backgroundColor: STAGE.wall, borderWidth: 2.5, borderColor: on ? C.coral : 'transparent', transform: [{ scale: pressed ? .97 : 1 }] })}>
-          <View style={{ position: 'absolute', left: 0, top: 18 }}><Rail width={400} color={STAGE.line} thick={4} /></View><View style={{ alignItems: 'center', marginTop: 19 }}><GarmentArt item={{ id: art, name: value, category: 'Dış giyim', art, color: '', colorName: '' } as any} size={158} lifted /></View>
+        <Animated.View style={[{ marginTop: 26 }, rise(2)]}><View style={{ height: tile, flexDirection: 'row', gap: 12, paddingHorizontal: 24 }}>{TILES.map(({ value, Figure }) => { const on = gender === value; return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={value} onPress={() => { tick(); setGender(value); }} style={({ pressed }) => ({ flex: 1, borderRadius: T.r(24), overflow: 'hidden', backgroundColor: STAGE.wall, borderWidth: 2.5, borderColor: on ? C.coral : 'transparent', transform: [{ scale: pressed ? .97 : 1 }] })}>
+          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 52, alignItems: 'center' }}><Figure width={(tile - 76) / 1.1} /></View><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 52, backgroundColor: STAGE.floor }} />
           <View style={{ position: 'absolute', left: 16, right: 14, bottom: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}><Text style={{ color: STAGE.ink, fontSize: 17, fontWeight: '600' }}>{value}</Text><Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={STAGE.ink} style={{ opacity: on ? 1 : .4 }} /></View></Pressable>; })}</View></Animated.View>
         <Animated.View style={[{ flexDirection: 'row', gap: 12, paddingHorizontal: 24, marginTop: 12 }, rise(3)]}>{['Nonbinary', NO_GENDER].map((value, i) => { const on = gender === value; return <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { tick(); setGender(value); }} style={{ flex: i ? 1.7 : 1, minHeight: 52, borderRadius: T.r(18), borderWidth: 1.5, borderColor: on ? C.coral : C.line, backgroundColor: on ? C.navActive : 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 }}><Text style={{ color: C.ink, fontSize: 14, fontWeight: on ? '600' : '400' }}>{value}</Text></Pressable>; })}</Animated.View></>}
-      {page === 'body' && <>{head('Ölçünü alalım.', 'Mezurayı kaydır. Bu bilgi telefonunda kalır ve yalnızca Dengem hesaplarında kullanılır.')}
+      {page === 'body' && <>{head('Ölçünü alalım.', 'Mezurayı kaydır. Dengem, kalori hesabını bu ölçülere göre yapar.')}
         <Animated.View style={[{ marginTop: 34 }, rise(2)]}><Tape label="Boyun" unit="cm" value={height} low={120} high={230} step={1} onChange={setHeight} /></Animated.View>
         <Animated.View style={[{ marginTop: 30 }, rise(3)]}><Tape label="Kilon" unit="kg" value={kg} low={30} high={300} step={.5} onChange={setKg} /></Animated.View></>}
       {page === 'style' && <>{head('Genelde nasıl giyinirsin?', 'Dokun ve gör: uygulama seçtiğin tarza bürünür. İstersen bu adımı geç.')}
-        <Animated.View style={[{ paddingHorizontal: 24, marginTop: 6 }, rise(2)]}><StylePicker value={data.design} color={data.color} onChange={onDesign} /><Text style={[s.label, { marginTop: 28 }]}>Hangi renkte olsun?</Text><ColorPicker value={data.color} design={data.design} women={women} onChange={onColor} /></Animated.View></>}
+        <Animated.View style={[{ paddingHorizontal: 24, marginTop: 6 }, rise(2)]}><StylePicker value={data.design} color={data.color} low onChange={onDesign} /><Text style={[s.label, { marginTop: 12 }]}>Hangi renkte olsun?</Text><ColorPicker value={data.color} design={data.design} women={women} edge={24} onChange={onColor} /></Animated.View></>}
       {page === 'looks' && <>{head('Hangi kombinler senlik?', 'Sevdiklerini seç, kombinlerin önce bu çizgilerin kurallarıyla kurulsun. Boş da bırakabilirsin.')}
         <Animated.View style={[{ paddingHorizontal: 24, marginTop: 20 }, rise(2)]}><DirectionList value={directions} collections={gender === 'Kadın' || gender === 'Erkek' ? [gender] : []} onChange={setDirections} /></Animated.View></>}
       {page === 'ready' && <>{head(called ? `Hazırsın, ${called}.` : 'Hazırsın.', mine ? 'Cevapların kaydedilecek. Kombinlerin ve Dengem bunlara göre ilerler.' : 'Söylediklerine göre ilk örnek kombinin bu. Kendi parçalarınla çok daha iyisi olacak.')}
-        {outfit && <Animated.View style={[{ paddingHorizontal: 24, marginTop: 20 }, rise(2)]}><OutfitRack parts={partsOf(outfit, [...pieces, ...DEMO_ITEMS])} height={250} /><Text style={[T.title(20), { color: C.ink, marginTop: 14 }]}>{outfit.title}</Text><Text style={s.fine}>{outfit.reason}</Text></Animated.View>}
+        {outfit && <Animated.View style={[{ paddingHorizontal: 24, marginTop: 20 }, rise(2)]}><View style={{ borderRadius: T.r(24), overflow: 'hidden', backgroundColor: STAGE.wall }}><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '27%', backgroundColor: STAGE.floor }} /><Animated.View style={{ transformOrigin: 'top', transform: [{ rotate: hang.interpolate({ inputRange: [-1, 1], outputRange: ['-2.6deg', '2.6deg'] }) }] }}><OutfitRack plain parts={partsOf(outfit, [...pieces, ...DEMO_ITEMS])} height={250} /></Animated.View></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}><Text style={[T.title(20), { color: C.ink, flex: 1 }]}>{outfit.title}</Text>{ideas.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel="Başka bir kombin göster" hitSlop={8} onPress={() => setIdea(value => value + 1)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, opacity: pressed ? .5 : 1 })}><Ionicons name="shuffle" size={17} color={C.coral} /><Text style={{ color: C.coral, fontSize: 14, fontWeight: '600' }}>Başka göster</Text></Pressable>}</View><Text style={s.fine}>{outfit.reason}</Text></Animated.View>}
         <Animated.View style={[{ paddingHorizontal: 24, marginTop: 18 }, rise(3)]}><View style={s.list}><SelectList row label="Hava için şehrin" options={CITIES.map(entry => entry.name)} values={city ? [city] : []} onChange={values => setCity(values[0])} /></View>
           {!mine && <View style={{ gap: 10, marginTop: 18 }}><Text style={s.label}>Nereden başlayalım?</Text>{STARTS.filter(start => start.id !== 'wellness' || !data.wellness).map(start => <Pressable key={start.id} accessibilityRole="button" onPress={() => onFinish(answers(), start.id)} style={({ pressed }) => [s.start, { opacity: pressed ? .75 : 1 }]}><View style={s.startIcon}><Ionicons name={start.icon} size={22} color={C.coral} /></View><View style={{ flex: 1 }}><Text style={s.startTitle}>{start.title}</Text><Text style={s.fine}>{start.id === 'wellness' && !answers().body ? 'Birkaç soruyla günlük kalorini hesapla.' : start.body}</Text></View><Ionicons name="chevron-forward" size={18} color={C.muted} /></Pressable>)}</View>}
         </Animated.View></>}
     </ScrollView>
+      {below && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 56 }}>{FADE.map(opacity => <View key={opacity} style={{ flex: 1, backgroundColor: C.bg, opacity }} />)}<Ionicons name="chevron-down" size={18} color={C.muted} style={{ position: 'absolute', bottom: 0, alignSelf: 'center' }} /></View>}
+    </View>
     {(page !== 'ready' || known) && <View style={{ paddingHorizontal: 24, paddingTop: 10, paddingBottom: insets.bottom + 10, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
       <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked }} disabled={blocked} onPress={page === 'ready' ? () => onFinish(answers()) : forward} style={({ pressed }) => [s.primary, { opacity: blocked ? .35 : 1, transform: [{ scale: pressed ? .98 : 1 }] }]}><Text style={s.primaryText}>{page === 'ready' ? 'Kaydet ve başla' : 'Devam et'}</Text></Pressable>
       {later && <Pressable accessibilityRole="button" onPress={later.act} style={s.quiet}><Text style={s.quietText}>{later.label}</Text></Pressable>}
