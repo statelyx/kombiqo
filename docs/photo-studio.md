@@ -34,7 +34,7 @@ Swift/Vision işlemi henüz bu Windows ortamında çalıştırılmadı. Kalite/h
 
 ## Ekleme akışı
 
-Ekran `src/garment-editor.tsx`. Kişi bir görsel verir (galeri, kamera, yapıştırma veya ürün linki), gerisi kendiliğinden yürür:
+Ekran `src/garment-editor.tsx`. "Yapıştır" her zaman görünen kendi düğmemizdir (`paste-button.tsx`): Apple’ın yapıştırma düğmesi iPhone’da boş yer bırakmıştı. iPhone bu yüzden yapıştırma izni sorabilir. Saydam zeminli görsel beyaz zemine alınır (`onWhite`). Kişi bir görsel verir (galeri, kamera, yapıştırma veya ürün linki), gerisi kendiliğinden yürür:
 
 1. Telefon türü, rengi ve markayı okur. Ayakkabıda renk, açık taban ve şerit sayılmadan üst yüzeyden belirlenir. Tarz ve kullanım alanı `src/habits.ts` içindeki alışılmış değerlerle dolar.
 2. `productPicture`: düz fonlu, kişisiz bir mağaza görseliyse (ayakkabı, çanta veya askıdaki kıyafet) yalnızca kesilir, yeniden çizilmez.
