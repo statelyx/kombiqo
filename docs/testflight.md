@@ -17,6 +17,18 @@
 
 İlk hata, profile sahip olmayan bundle ID nedeniyle build başlamadan alınan `No matching profiles found` hatasıydı. Mevcut sertifikayla uygulamaya özel profil oluşturularak çözüldü; MooTycoon'un kimliği veya gizli değişkenleri kopyalanmadı.
 
+## GitHub ile derleme (26 Aralık 2026'dan beri)
+
+Codemagic'in aylık ücretsiz dakikaları bittiği için derleme `.github/workflows/ios-testflight.yml` ile GitHub'ın Mac'lerinde yapılır. Depo herkese açık kaldıkça ücretsizdir. `ci/testflight.txt` dosyasını değiştiren bir push derlemeyi başlatır.
+
+Depo ayarlarında (Settings > Secrets and variables > Actions) üç gizli değer gerekir. Değerler yalnızca oraya yazılır; sohbete ve depoya yazılmaz:
+
+- `APP_STORE_CONNECT_ISSUER_ID`
+- `APP_STORE_CONNECT_KEY_IDENTIFIER`
+- `APP_STORE_CONNECT_PRIVATE_KEY` (indirilen .p8 dosyasının bütün metni)
+
+Anahtar App Store Connect > Users and Access > Integrations altında **Admin** rolüyle oluşturulur. Apple, imzayı kendi sakladığı sertifikayla yalnızca bu rolde atıyor. Gizli değerler yoksa iş yalnızca derler, Apple'a bir şey göndermez.
+
 ## Yeniden kurulum
 
 1. `com.kombiqo.app` Apple hesabında kayıtlı uygulama kimliğidir; farklı kimlik kullanacaksanız `app.config.ts` ve `codemagic.yaml` dosyalarını birlikte değiştirin.

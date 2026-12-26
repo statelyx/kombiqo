@@ -3,18 +3,8 @@
 workflows:
   ios-testflight:
     name: Kombiqo iOS TestFlight
-    triggering:
-      events:
-        - push
-      branch_patterns:
-        - pattern: claude/project-thread-n7xdsd
-          include: true
-          source: true
-      cancel_previous_builds: true
-    when:
-      changeset:
-        includes:
-          - ci/testflight.txt
+    # Started by hand only: GitHub builds the app now (.github/workflows/ios-testflight.yml).
+    # Build numbers there start at 101, so this one would need a higher number than Codemagic's own.
     max_build_duration: 60
     instance_type: mac_mini_m2
     integrations:

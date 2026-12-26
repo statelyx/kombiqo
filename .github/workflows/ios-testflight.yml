@@ -1,0 +1,94 @@
+# Builds the iPhone app on GitHub's Macs, which cost nothing while the repository is public. How to set it up: docs/testflight.md.
+# Without the three App Store Connect secrets it still compiles everything, and stops before signing.
+# Logs are public: never print a secret, and never keep the signed app as an artifact.
+name: Kombiqo iOS TestFlight
+on:
+  push:
+    branches: [claude/project-thread-n7xdsd]
+    paths: [ci/testflight.txt]
+permissions:
+  contents: read
+  checks: read
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22.19.0, cache: npm }
+      - run: npm ci
+      - run: npm run check
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      LC_ALL: en_US.UTF-8
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22.19.0, cache: npm }
+      - run: npm ci
+      - name: Check the garment networks
+        working-directory: modules/kombiqo-cutout
+        run: |
+          swiftc -O ios/GarmentModels.swift ios/GarmentMask.swift ios/GarmentPixels.swift check/main.swift -o /tmp/garment-check
+          /tmp/garment-check "$PWD"
+      - name: Generate iOS project
+        run: |
+          # Codemagic's builds ended at 72; Apple wants a higher number each time.
+          export BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 100))
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+      - name: Compile
+        run: |
+          set -o pipefail
+          xcodebuild archive -workspace ios/Kombiqo.xcworkspace -scheme Kombiqo -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Kombiqo.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            || { grep -nE "error:|fatal|FAILED" "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -60 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+      - name: Write the app group into the archive
+        run: bash scripts/seal-archive.sh "$RUNNER_TEMP/Kombiqo.xcarchive"
+      - name: Is there an App Store Connect key
+        id: key
+        env:
+          ID: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          ISSUER: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          if [ -n "$ID" ] && [ -n "$ISSUER" ] && [ -n "$KEY" ]; then echo "ready=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice title=Compiled, not sent::The App Store Connect secrets are missing, so nothing was signed or sent to Apple."; fi
+      - name: Sign and check
+        if: steps.key.outputs.ready == 'yes'
+        env: &store
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: fastlane ios sign archive:"$RUNNER_TEMP/Kombiqo.xcarchive" out:"$RUNNER_TEMP/signed"
+      - name: Wait for the tests
+        if: steps.key.outputs.ready == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 40); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=check" --jq '.check_runs[0].conclusion // "running"')
+            [ "$state" = success ] && exit 0
+            [ "$state" = running ] || { echo "Tests: $state"; exit 1; }
+            sleep 15
+          done
+          exit 1
+      - name: Send to Apple
+        if: steps.key.outputs.ready == 'yes'
+        env: *store
+        run: fastlane ios send ipa:"$RUNNER_TEMP/signed/Kombiqo.ipa"
+      - name: Wait until it can be tested
+        if: steps.key.outputs.ready == 'yes'
+        env: *store
+        run: APP_VERSION=$(node -p "require('./package.json').version") fastlane ios status

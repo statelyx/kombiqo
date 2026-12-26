@@ -49,6 +49,35 @@ platform :ios do
     end
   end
 
+  # Signs the compiled archive with the certificate that Apple keeps for the team, so none has to be stored with us.
+  # Apple allows this only for an App Store Connect key with the Admin role.
+  lane :sign do |options|
+    require "net/http"
+    require "tmpdir"
+    ids = store_read("bundleIds", "filter[identifier]" => "com.kombiqo.app").fetch("data")
+    team = ids.find { |entry| entry.dig("attributes", "identifier") == "com.kombiqo.app" }.dig("attributes", "seedId")
+    Dir.mktmpdir do |folder|
+      key = File.join(folder, "key.p8")
+      File.write(key, store_key, perm: 0o600)
+      plist = File.join(folder, "options.plist")
+      File.write(plist, { method: "app-store-connect", destination: "export", signingStyle: "automatic", teamID: team, manageAppVersionAndBuildNumber: false, uploadSymbols: true }.to_plist)
+      sh("xcodebuild", "-exportArchive", "-archivePath", options.fetch(:archive), "-exportPath", options.fetch(:out), "-exportOptionsPlist", plist,
+         "-allowProvisioningUpdates", "-authenticationKeyPath", key, "-authenticationKeyID", ENV.fetch("APP_STORE_CONNECT_KEY_IDENTIFIER"), "-authenticationKeyIssuerID", ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"))
+      sh("unzip", "-q", File.join(options.fetch(:out), "Kombiqo.ipa"), "-d", folder)
+      app = File.join(folder, "Payload", "Kombiqo.app")
+      [app, File.join(app, "PlugIns", "ExpoWidgetsTarget.appex")].each do |bundle|
+        rights = sh("codesign", "-d", "--entitlements", "-", "--xml", bundle, log: false)
+        UI.user_error!("The app group is missing in #{File.basename(bundle)}") unless rights.include?("group.com.kombiqo.app")
+      end
+    end
+  end
+
+  # Uploads for the internal group only; asks for no beta review.
+  lane :send do |options|
+    app_store_connect_api_key(key_id: ENV.fetch("APP_STORE_CONNECT_KEY_IDENTIFIER"), issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"), key_content: store_key)
+    upload_to_testflight(ipa: options.fetch(:ipa), app_identifier: "com.kombiqo.app", skip_waiting_for_build_processing: true)
+  end
+
   # Replaces the screenshots of the version being prepared. Touches no text, build or review state.
   # ci/ask.txt can ask for the state of the build instead: a workflow of its own would mean changing codemagic.yaml, and that starts a whole build.
   lane :screenshots do
