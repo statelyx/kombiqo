@@ -5,7 +5,7 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 | Sekme | Bölümler |
 | --- | --- |
 | Bugün | Hava, saat saat hava, günün kombini, “Bugün giydim”, sıradaki öğün, su, spor, günün planları |
-| Gardırop | Parçalarım (tam ekran da açılır), Kapsüller, İçgörü (dolabını açacak parçalar dahil). Her parçanın kendi sayfası vardır. “+” kıyafet, almak istediğin parça veya kapsül ekler |
+| Gardırop | Parçalarım (tam ekran da açılır), Kapsüller, İçgörü (dolabını açacak parçalar dahil). Her parçanın kendi sayfası vardır. “+” kıyafet, internetten alınanlar, almak istediğin parça veya kapsül ekler |
 | Kombin | Keşfet (ilham fotoğrafı dahil), Haftam (yedi günün kombini), Planım (gün planları ve seyahatler), Kayıtlı |
 | Dengem | Bugün, Menüm, Hedefim |
 | Profil | Tarz, kombin çizgileri, tercihler ve ayarlar |

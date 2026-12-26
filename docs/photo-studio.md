@@ -50,6 +50,15 @@ Sonuç tek ekranda görünür; diğer alanlar kapalı “Ayrıntılar” bölüm
 
 Durum (25 Aralık 2026): buluttaki tarayıcıda Boyner’in bir ürün sayfası bir kez okundu, sonraki denemeler reddedildi; Zara reddetti; Mavi yurt dışı sitesine yönlendirdi. Üçü de gerçek iPhone’da henüz denenmedi.
 
+## İnternetten aldıklarım
+
+`src/shop-import.tsx`: kişi mağazayı seçer, mağazanın kendi sayfasında giriş yapar, siparişlerini açar ve düğmeye dokunur. `READ_ORDERS` (`src/order-read.ts`) yalnızca o an açık sayfadaki görselleri ve yanlarındaki yazıları okur; bir şeye tıklamaz, başka sayfa açmaz. `readPurchases` kıyafetleri ayıklar; adres, fiyat ve sipariş numarası atılır. Kişi seçer, telefon görselleri indirir (`largerPictures` önce büyüğünü dener), adı okunamayan parçanın türünü telefondaki ağ bulur. Parçalar gardıroba girer, mağaza görünümleri sırayla hazırlanır.
+
+- Oturum `incognito` açılır: pencere kapanınca silinir. Sayfa içeriği sunucuya gitmez.
+- `src/shops.ts` yalnızca ana sayfaları tutar, logo kullanılmaz. Amazon koşulları hesap bilgisinin başka uygulamalar için kullanılmasını ve veri toplama araçlarını yasakladığı için kapalıdır.
+- App Store kuralı 5.2.2, üçüncü taraf hizmeti kullanan uygulamadan hizmetin koşullarınca izinli olmasını ister. Diğer mağazaların koşulları okunamadı; inceleme bu yüzden reddederse `src/app.tsx` içindeki tek satır kaldırılınca özellik kapanır.
+- Gerçek bir hesapla henüz denenmedi. Okuyucu üç örnek sayfa düzeninde sınandı.
+
 ## Ütüle
 
 “Ütüle”, kullanıcının izniyle kesilmiş ve en çok 511 piksele küçültülmüş parçayı düz bir fon üzerinde `kombiqo-studio` Worker’ına (`server/studio.mjs`) gönderir; türü ve rengi de gider. Worker görseli Cloudflare Workers AI üzerindeki FLUX.2 klein 4B modeline iletir ve saklamaz. Fon silme, rengi fotoğrafa sabitleme, denetim ve kırpma telefonda yapılır (`GarmentPixels.swift`).

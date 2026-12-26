@@ -39,6 +39,8 @@ import { pressAvailable } from './cutout';
 import { onShelf, studioDay, studioPicture, stuck, waiting } from './studio';
 import { pressDisclosure, PressError } from './press-domain';
 import { GarmentEditor } from './garment-editor';
+import { ShopImport } from './shop-import';
+import { linkAvailable } from './link-view';
 import { useFonts } from 'expo-font';
 import * as SystemUI from 'expo-system-ui';
 import { FONTS } from './fonts';
@@ -90,7 +92,8 @@ function Main() {
   const [settings, setSettings] = useState<SettingsSection>();
   const [placing, setPlacing] = useState<Outfit>();
   const [planning, setPlanning] = useState<{ plan?: DayPlan; date?: string }>();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false), [importing, setImporting] = useState(false), latest = useRef<Garment[]>([]);
+  latest.current = data.items;
   const [shopping, setShopping] = useState(false);
   const [cities, setCities] = useState(false);
   const [filter, setFilter] = useState<Category | 'Tümü'>('Tümü');
@@ -153,7 +156,7 @@ function Main() {
   // The first opening of a day starts with that day's outfit. Nobody is greeted on the day they arrive, or over a page they opened.
   const newcomer = useRef<boolean>(undefined);
   if (ready && newcomer.current === undefined) newcomer.current = !data.profile;
-  const busy = !!(held || editor || workshop || planning || placing || adding || shopping || cities || confirm || working || again || wide || editProfile), canGreet = ready && !!data.profile && !!daily && data.worn?.date !== date && !busy;
+  const busy = !!(held || editor || workshop || planning || placing || adding || importing || shopping || cities || confirm || working || again || wide || editProfile), canGreet = ready && !!data.profile && !!daily && data.worn?.date !== date && !busy;
   useEffect(() => {
     if (!canGreet) return;
     if (newcomer.current) { newcomer.current = false; void setGreeted(date); return; }
@@ -226,13 +229,13 @@ function Main() {
   // Once allowed, pieces that still wait for their picture get it without being asked for: after they are added, and
   // when the app is opened again on a day with free pictures.
   useEffect(() => {
-    if (!ready || !pressAvailable || !data.onlinePress || studio || editor || held) return;
+    if (!ready || !pressAvailable || !data.onlinePress || studio || editor || held || importing) return;
     if (rest.current === 'soon' || rest.current === studioDay()) return;
     const next = waiting(data.items, studioDay());
     if (!next.length) return;
     const timer = setTimeout(() => { void makeStudio(next, true); }, 1200);
     return () => clearTimeout(timer);
-  }, [ready, data.items, data.onlinePress, studio, editor, held, woken]);
+  }, [ready, data.items, data.onlinePress, studio, editor, held, importing, woken]);
   const unclear = useMemo(() => stuck(data.items), [data.items]);
   function changeTab(to: Tab) { setTab(to); setSettings(undefined); }
   function openWardrobe(part: typeof WARDROBE[number]) { setCloset(part); changeTab('wardrobe'); }
@@ -384,9 +387,11 @@ function Main() {
   {planning && <PlanEditor data={data} plan={planning.plan} date={planning.date} onClose={() => setPlanning(undefined)} onSave={plan => { setData(previous => ({ ...previous, plans: [...(previous.plans ?? []).filter(entry => entry.id !== plan.id), plan].slice(-100) })); setPlanning(undefined); setNotice(plan.date === date ? 'Planın Bugün sayfasında.' : 'Planın kaydedildi. Kombin › Planım’da duruyor.'); }} onDelete={id => { setData(previous => ({ ...previous, plans: previous.plans?.filter(entry => entry.id !== id) })); setPlanning(undefined); }} onOpen={(outfit, plan) => { setPlanning(undefined); next(() => { setWorkshopPlan(plan); setWorkshop(outfit); }); }} />}
   {adding && <BottomSheet title="Ne ekleyelim?" onClose={() => setAdding(false)}><View>
     <Line icon="camera-outline" title="Kıyafetlerimi ekle" detail="Ürün fotoğrafı veya ayna karşısında çektiğin fotoğraf" onPress={() => { setAdding(false); next(() => setEditor('new')); }} />
+    {linkAvailable && <Line icon="cart-outline" title="İnternetten aldıklarım" detail="Mağaza hesabındaki siparişlerinden seç" onPress={() => { setAdding(false); next(() => setImporting(true)); }} />}
     <Line icon="bag-outline" title="Almak istediğim parçalar" detail="Fotoğrafını ekle, haftanda ve seyahatinde dene" onPress={() => { setAdding(false); wish.current = true; next(() => setEditor('new')); }} />
     <Line icon="pricetag-outline" title="Almadan önce sor" detail="Dolabına uyuyor mu, benzeri var mı?" onPress={() => { setAdding(false); next(() => setShopping(true)); }} />
     <Line icon="leaf-outline" title="Mevsim kapsülünden seç" detail="Birbirine uyan hazır parçalar" onPress={() => { setAdding(false); openWardrobe('Kapsüller'); }} last /></View></BottomSheet>}
+  {importing && <ShopImport items={data.items} onClose={() => setImporting(false)} onAdd={item => setData(previous => saveItem(previous, item))} onDone={count => { setImporting(false); setNotice(`${count} parça gardırobuna eklendi.`); if (!data.onlinePress) next(() => askStudio(latest.current.filter(item => !onShelf(item)))); }} />}
   {shopping && <ShoppingCheck data={data} onClose={() => setShopping(false)} />}
   {cities && <FullPage title="Hangi şehirdesin?" onClose={() => setCities(false)}><Text style={s.body}>Kombinin ve araç takımın bu şehrin havasına göre hazırlanır. Tahmin için yalnızca şehrin adı gönderilir.</Text>{[...CITIES.map(city => city.name), ''].map(city => <Line key={city} title={city || 'Havayı kullanma'} detail={data.weatherCity === city ? 'Seçili' : undefined} onPress={() => { setData(previous => ({ ...previous, weatherCity: city })); setCities(false); }} />)}</FullPage>}
   {editor && <GarmentEditor online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} pressAllowed={!!data.onlinePress} onPressAllowed={onlinePress => setData(previous => ({ ...previous, onlinePress }))} item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={saved => { const known = data.items.find(entry => entry.id === saved.id), item = { ...saved, wanted: known ? known.wanted : wish.current || undefined }; setData(previous => saveItem(previous, item)); setEditor(null); setNotice(!known ? 'Parçan gardıroba eklendi.' : known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onSaveAll={saved => { const items = saved.map(item => ({ ...item, wanted: wish.current || undefined })); setData(previous => items.reduce(saveItem, previous)); setEditor(null); setNotice(items.length > 1 ? `${items.length} parça gardırobuna eklendi.` : 'Parçan gardıroba eklendi.'); if (!data.onlinePress) setTimeout(() => askStudio(items), 500); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
