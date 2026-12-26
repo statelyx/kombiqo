@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppData } from './domain';
 import { DayPlan, placeOutfit, plansOn, turkeyDate, upcoming } from './day-planner';
+import { washNote } from './laundry';
 import { OutfitRack, partsOf } from './outfit-rack';
 import { Big, Line, Section, s } from './page-ui';
 import { dayLabel, WeekStrip } from './place-sheet';
@@ -37,9 +38,9 @@ export function PlanPage({ data, onChange, onNotice, onPlan }: { data: AppData; 
   </>;
 }
 function PlanCard({ plan, data, onPress }: { plan: DayPlan; data: AppData; onPress: () => void }) {
-  const whole = plan.id === `gun-${plan.date}`;
+  const whole = plan.id === `gun-${plan.date}`, wash = plan.outfit && plan.date >= turkeyDate() && data.worn?.date !== plan.date ? washNote(plan.outfit, data.items) : '';
   return <Pressable accessibilityRole="button" accessibilityLabel={`${dayLabel(plan.date)} ${plan.title}, planı aç`} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? .7 : 1 })}>
     <View pointerEvents="none" style={{ width: 146 }}>{plan.outfit ? <OutfitRack parts={partsOf(plan.outfit, data.items)} height={124} /> : <View style={{ height: 124, borderRadius: T.r(18), backgroundColor: C.panel, alignItems: 'center', justifyContent: 'center', gap: 6 }}><Ionicons name="shirt-outline" size={26} color={C.green} /><Text style={s.link}>Kombin seç</Text></View>}</View>
-    <View style={{ flex: 1 }}><Text style={s.muted}>{dayLabel(plan.date)}{whole ? '' : ` ${plan.time}`}</Text><Text style={[T.title(20), { color: C.ink, marginVertical: 2 }]}>{plan.title}</Text><Text style={s.muted}>{[plan.venue, weatherOf(plan)].filter(Boolean).join(' · ') || plan.occasion}</Text></View>
+    <View style={{ flex: 1 }}><Text style={s.muted}>{dayLabel(plan.date)}{whole ? '' : ` ${plan.time}`}</Text><Text style={[T.title(20), { color: C.ink, marginVertical: 2 }]}>{plan.title}</Text><Text style={s.muted}>{[plan.venue, weatherOf(plan)].filter(Boolean).join(' · ') || plan.occasion}</Text>{!!wash && <Text style={[s.muted, { color: C.warningText }]}>{wash}</Text>}</View>
   </Pressable>;
 }

@@ -138,6 +138,7 @@ function unwearable(item: Garment, { temperature, rain }: Conditions): boolean {
     || temperature >= 21 && (['kaban', 'sisme', 'polar', 'balikci', 'cizme', 'ugg'].includes(kind) || warm >= 2.2) || temperature >= 17 && kind === 'sisme'
     || temperature < 14 && (['sandalet', 'sort', 'atlet'].includes(kind)) || temperature < 9 && kind === 'babet' || temperature < 6 && ['denim', 'blazer'].includes(kind) || !!rain && ['sandalet', 'ugg'].includes(kind);
 }
+export const suitsWeather = (item: Garment, weather: Conditions) => !unwearable(item, weather);
 function comfort(slots: Slots, parts: Garment[], { temperature, rain, wind = 0 }: Conditions): number {
   const felt = temperature - (wind >= 8 ? 3 : 0), need = felt < 3 ? 6 : felt < 8 ? 5 : felt < 13 ? 4 : felt < 18 ? 2.8 : felt < 23 ? 1.6 : 1;
   const have = parts.reduce((sum, item) => sum + traits(item).warm, 0), off = have - need, kind = traits(slots.shoes).kind;

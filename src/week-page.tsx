@@ -5,18 +5,20 @@ import { choicesFor } from './choices';
 import { DailyOutfit, dailyOutfits } from './daily';
 import { AppData, Garment, Outfit } from './domain';
 import { Forecast, placeOutfit, plansOn, settledOutfit, turkeyDate } from './day-planner';
+import { basketOf, washNote } from './laundry';
 import { OutfitRack, partsOf } from './outfit-rack';
 import { Big, Line, RoundButton, s } from './page-ui';
 import { dayLabel, dayName } from './place-sheet';
 import { C, T } from './theme';
 
-type Props = { data: AppData; forecast?: Forecast; onChange: React.Dispatch<React.SetStateAction<AppData>>; onNotice: (text: string) => void; onOpen: (outfit: Outfit) => void; onGarment: (item: Garment) => void; onAdd: () => void };
+type Props = { data: AppData; forecast?: Forecast; onChange: React.Dispatch<React.SetStateAction<AppData>>; onNotice: (text: string) => void; onOpen: (outfit: Outfit) => void; onGarment: (item: Garment) => void; onAdd: () => void; onBasket: () => void };
 /** Seven days, seven outfits. Suggestions can be changed one by one and are put on their days together. */
-export function WeekPage({ data, forecast, onChange, onNotice, onOpen, onGarment, onAdd }: Props) {
+export function WeekPage({ data, forecast, onChange, onNotice, onOpen, onGarment, onAdd, onBasket }: Props) {
   const today = turkeyDate(), [wanted, setWanted] = useState(false), days = useMemo(() => dailyOutfits(data, new Date(), forecast, 7, { wanted }), [data, forecast, today, wanted]);
-  const [turns, setTurns] = useState<Record<string, number>>({}), fixed = useRef({ key: '', outfits: new Map<string, Outfit>() }), key = [today, wanted, forecast?.fetchedAt, data.weatherCity, data.items.length, data.preferences.directions].join('|');
+  const [turns, setTurns] = useState<Record<string, number>>({}), fixed = useRef({ key: '', outfits: new Map<string, Outfit>() }), key = [today, wanted, forecast?.fetchedAt, data.weatherCity, data.items.length, data.items.filter(item => item.laundry).map(item => item.id).join(), data.preferences.directions].join('|');
   if (fixed.current.key !== key) fixed.current = { key, outfits: new Map() };
-  if (!days.length) return <View style={[s.panel, { padding: 20, gap: 12 }]}><Text style={[T.title(23), { color: C.ink }]}>Haftan için birkaç parça daha</Text><Text style={s.muted}>Yedi günü kurmak için temiz bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor.</Text><Big label="Parça ekle" icon="add" onPress={onAdd} /></View>;
+  const washing = basketOf(data.items).length;
+  if (!days.length) return <View style={[s.panel, { padding: 20, gap: 12 }]}><Text style={[T.title(23), { color: C.ink }]}>Haftan için birkaç parça daha</Text><Text style={s.muted}>Yedi günü kurmak için temiz bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor.</Text>{washing > 0 && <Big label={`Kirli sepetine bak · ${washing}`} icon="basket-outline" onPress={onBasket} />}<Big secondary={washing > 0} label="Parça ekle" icon="add" onPress={onAdd} /></View>;
   const rows = days.map(day => {
     const date = turkeyDate(day.date), settled = !!settledOutfit(data, date);
     // The first suggestion of a day stays while other days are being settled.
@@ -40,7 +42,7 @@ function DayRow({ day, date, settled, outfit, plans, data, onGarment, onEdit, on
   return <View>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
       <View style={{ width: 48, height: 52, borderRadius: T.r(15), alignItems: 'center', justifyContent: 'center', backgroundColor: today ? C.ink : C.panel }}><Text style={{ fontSize: 11, color: today ? C.white : C.muted }}>{dayName(date)}</Text><Text style={[T.title(20), { color: today ? C.white : C.ink }]}>{Number(date.slice(8))}</Text></View>
-      <View style={{ flex: 1 }}><Text numberOfLines={2} style={[T.title(20), { color: C.ink }]}>{outfit.title}</Text><Text numberOfLines={1} style={s.muted}>{plans.length ? plans.join(', ') : settled ? 'Güne kondu' : 'Öneri'}</Text></View>
+      <View style={{ flex: 1 }}><Text numberOfLines={2} style={[T.title(20), { color: C.ink }]}>{outfit.title}</Text><Text numberOfLines={1} style={s.muted}>{settled && !(today && data.worn?.date === date) && washNote(outfit, data.items) || (plans.length ? plans.join(', ') : settled ? 'Güne kondu' : 'Öneri')}</Text></View>
       {weather && <View accessible accessibilityLabel={weather.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Ionicons name={weather.rain ? 'rainy' : 'partly-sunny'} size={17} color={weather.rain ? '#6F93BE' : '#DFA548'} /><Text style={[s.text, { fontWeight: '600' }]}>{weather.temperature}</Text></View>}
     </View>
     <OutfitRack parts={partsOf(outfit, data.items)} height={210} onSelect={onGarment} />

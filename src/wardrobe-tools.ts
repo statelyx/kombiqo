@@ -33,11 +33,9 @@ export function replacePiece(outfit: Outfit, oldId: string, replacement: Garment
   const itemIds = outfit.itemIds.map(id => id === oldId ? replacement.id : id);
   return { ...outfit, layout: outfit.layout?.[oldId] ? { ...outfit.layout, [replacement.id]: outfit.layout[oldId] } : outfit.layout, id: outfitId(itemIds, outfit.occasion), itemIds, title: 'Senin dokunuşun', reason: 'Seçtiğin parçalarla düzenlendi.' };
 }
+/** Counts a wear once a day. A piece that was in the laundry basket must have come out of it clean. */
 export function markWorn(data: AppData, outfit: Outfit, stamp = turkeyDate()): AppData {
-  return { ...data, worn: { date: stamp, outfit }, items: data.items.map(item => outfit.itemIds.includes(item.id) && item.lastWorn !== stamp ? { ...item, ...(item.wanted ? { wanted: undefined } : {}), lastWorn: stamp, wearCount: (item.wearCount ?? 0) + 1 } : item) };
-}
-export function forgotten(items: Garment[]) {
-  return items.filter(item => !item.laundry).slice().sort((a, b) => (a.lastWorn ?? '').localeCompare(b.lastWorn ?? '') || (a.wearCount ?? 0) - (b.wearCount ?? 0)).slice(0, 4);
+  return { ...data, worn: { date: stamp, outfit }, items: data.items.map(item => outfit.itemIds.includes(item.id) && item.lastWorn !== stamp ? { ...item, ...(item.wanted ? { wanted: undefined } : {}), ...(item.laundry ? { laundry: false } : {}), lastWorn: stamp, wearCount: (item.wearCount ?? 0) + 1, washedAt: (item.laundry ? undefined : item.washedAt) ?? item.wearCount ?? 0 } : item) };
 }
 export function packOutfits(ideas: Outfit[], days: number): Outfit[] {
   const remaining = [...ideas], picked: Outfit[] = [], used = new Set<string>();
@@ -47,14 +45,4 @@ export function packOutfits(ideas: Outfit[], days: number): Outfit[] {
     const next = remaining.shift()!; picked.push(next); next.itemIds.forEach(id => used.add(id));
   }
   return picked;
-}
-/** What goes in the wash after a day: the pieces worn on the body, not the coat, the shoes or the bag. */
-export function sendToWash(data: AppData, outfit: Outfit): AppData {
-  return { ...data, items: data.items.map(item => outfit.itemIds.includes(item.id) && ['Üstler', 'Altlar', 'Elbiseler'].includes(item.category) ? { ...item, laundry: true } : item) };
-}
-/** The piece that has waited longest since it was last worn, once that is three weeks or more. */
-export function longUnworn(items: Garment[], today = turkeyDate()): { item: Garment; days: number } | undefined {
-  const [oldest] = items.filter(item => item.lastWorn && !item.laundry).sort((a, b) => a.lastWorn!.localeCompare(b.lastWorn!));
-  const days = oldest ? Math.round((Date.parse(today) - Date.parse(oldest.lastWorn!)) / 86400000) : 0;
-  return days >= 21 ? { item: oldest, days } : undefined;
 }

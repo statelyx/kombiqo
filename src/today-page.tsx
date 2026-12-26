@@ -3,11 +3,12 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppData, Garment, Outfit } from './domain';
 import { DailyOutfit, DayWeather } from './daily';
-import { DayPlan, turkeyDate, upcoming } from './day-planner';
+import { DayPlan, heldUp, turkeyDate, upcoming } from './day-planner';
 import { HourlyWeather } from './hourly-weather';
 import { Hour, isNight, outlook } from './hours';
 import type { Look } from './look';
 import { Big, Line, PageHead, Section, s } from './page-ui';
+import { basketOf, washable, washNote } from './laundry';
 import { OutfitRack } from './outfit-rack';
 import { dayLog, editDay, guided, nextMeal, targets, toggleMeal, total, WATER_GLASSES, Wellness, workoutOn } from './wellness';
 import { detailText, dosesOn } from './health';
@@ -15,7 +16,7 @@ import { C, T } from './theme';
 
 type Props = {
   data: AppData; daily?: DailyOutfit; weather?: DayWeather; hours: Hour[]; look: Look; start?: React.ReactNode;
-  onWellness: (change: (previous: Wellness) => Wellness) => void; onHealth: () => void; onDose: (key: string) => void; onWorn: (outfit: Outfit) => void; onWash: (outfit: Outfit) => void;
+  onWellness: (change: (previous: Wellness) => Wellness) => void; onHealth: () => void; onDose: (key: string) => void; onWorn: (outfit: Outfit) => void; onUndress: (outfit: Outfit) => void; onBasket: () => void; onWashed: (outfit: Outfit) => void;
   onChange: (outfit?: Outfit) => void; onWeek: () => void; onGarment: (item: Garment) => void; onOpen: (outfit: Outfit) => void; onPlan: (plan?: DayPlan) => void;
   onMenu: () => void; onBalance: () => void; onSport: () => void; onCity: () => void; onAdd: () => void;
 };
@@ -34,7 +35,7 @@ export function TodayPage({ data, daily, weather, hours, look, start, ...on }: P
   const plans = upcoming(data, now).filter(plan => plan.date === date && plan.id !== `gun-${date}`), workout = full ? workoutOn(w, date) : undefined;
   const left = full ? Math.round(targets(w).kcal - total(dayLog(w, date).entries).kcal) : 0, water = w ? dayLog(w, date).water : 0;
   const doses = data.health ? dosesOn(data.health, date) : [], dose = doses.find(entry => !entry.taken);
-  const dirty = worn && data.items.some(item => outfit?.itemIds.includes(item.id) && ['Üstler', 'Altlar', 'Elbiseler'].includes(item.category) && !item.laundry);
+  const washing = basketOf(data.items).length, own = worn ? daily?.items ?? [] : [], tossed = own.some(item => item.laundry), dirty = !tossed && own.some(washable), held = heldUp(data, now);
   return <>
     <PageHead kicker={now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' })} title={worn ? 'Bugün tamam.' : outfit ? 'Bugün hazır.' : 'Güne başlayalım.'}>
       <Pressable accessibilityRole="button" accessibilityLabel={weather ? `${weather.label}. Şehrini değiştir` : 'Hava için şehrini seç'} onPress={on.onCity} style={{ alignItems: 'flex-end', minHeight: 44, justifyContent: 'center' }}>
@@ -45,11 +46,12 @@ export function TodayPage({ data, daily, weather, hours, look, start, ...on }: P
     {start ? <View style={{ marginTop: 16 }}>{start}</View> : (outfit ? <View style={{ marginTop: 16 }}>
       <OutfitRack parts={daily.items} height={300} onSelect={on.onGarment} />
       {!worn && <Text style={[s.muted, { marginTop: 10 }]}>{advice(look) || 'Bir parçaya dokun, sayfası açılsın.'}</Text>}
+      {held && <Line icon="basket-outline" title={washNote(held, data.items)} detail="Bugün için seçtiğin kombinin yerine temiz bir öneri geldi" action="Yıkandı" actionLabel="Parça yıkandı, seçtiğim kombini geri getir" onAction={() => on.onWashed(held)} onPress={on.onBasket} last />}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        {worn ? <>{dirty && <Big flex={1} secondary label="Çamaşıra at" icon="water-outline" onPress={() => on.onWash(outfit)} />}<Big flex={1} secondary label="Yarını seç" icon="calendar-outline" onPress={on.onWeek} /></>
+        {worn ? <>{(dirty || tossed) && <Big flex={1} secondary label={tossed ? `Kirli sepeti · ${washing}` : 'Kirliye at'} icon="basket-outline" onPress={() => tossed ? on.onBasket() : on.onUndress(outfit)} />}<Big flex={1} secondary label="Yarını seç" icon="calendar-outline" onPress={on.onWeek} /></>
           : <><Big flex={1.35} label="Bugün giydim" icon="checkmark" onPress={() => on.onWorn(outfit)} /><Big flex={1} secondary label="Değiştir" onPress={() => on.onChange(outfit)} /></>}
       </View>
-    </View> : <View style={[s.panel, { marginTop: 16, gap: 12, padding: 20 }]}><Text style={[T.title(23), { color: C.ink }]}>Kombin için birkaç parça daha</Text><Text style={s.muted}>Günün kombini için temiz bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor.</Text><Big label="Parça ekle" icon="add" onPress={on.onAdd} /></View>)}
+    </View> : <View style={[s.panel, { marginTop: 16, gap: 12, padding: 20 }]}><Text style={[T.title(23), { color: C.ink }]}>Kombin için birkaç parça daha</Text><Text style={s.muted}>Günün kombini için temiz bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor.</Text>{washing > 0 && <Big label={`Kirli sepetine bak · ${washing}`} icon="basket-outline" onPress={on.onBasket} />}<Big secondary={washing > 0} label="Parça ekle" icon="add" onPress={on.onAdd} /></View>)}
     {hours.length > 1 && <Section title="Saat saat hava" note={outlook(hours)}><View style={[s.panel, { padding: 6 }]}><HourlyWeather hours={hours} /></View></Section>}
     <Section title="Günün akışı">
       {!w ? <Line icon="restaurant-outline" title="Beslenme planını oluştur" detail="Kalorini, menünü ve suyunu burada gör. İsteğe bağlı." onPress={on.onBalance} />
