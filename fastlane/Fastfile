@@ -1,8 +1,8 @@
 default_platform(:ios)
 
 platform :ios do
-  # Replaces the screenshots of the version being prepared. Touches no text, build or review state.
-  lane :screenshots do
+  # The App Store Connect key that Codemagic hands over, as a PEM text.
+  def store_key
     # Codemagic may hand the key over as "@file:path" or "@env:NAME", or without its line breaks.
     value = ENV.fetch("APP_STORE_CONNECT_PRIVATE_KEY").strip
     value = File.read(value.delete_prefix("@file:")) if value.start_with?("@file:")
@@ -10,11 +10,56 @@ platform :ios do
     body = value.gsub(/-----[A-Z ]+-----/, "").gsub(/\\n|[\s"']/, "")
     # Shape only, never the key itself.
     UI.user_error!("Unexpected App Store key: #{value.length} characters, PEM header #{value.include?('BEGIN')}") unless body.match?(%r{\A[A-Za-z0-9+/]{150,}={0,2}\z})
-    key = ["-----BEGIN PRIVATE KEY-----", *body.scan(/.{1,64}/), "-----END PRIVATE KEY-----", ""].join("\n")
+    ["-----BEGIN PRIVATE KEY-----", *body.scan(/.{1,64}/), "-----END PRIVATE KEY-----", ""].join("\n")
+  end
+
+  # Reads App Store Connect; changes nothing there.
+  def store_read(path, query = {})
+    token = Spaceship::ConnectAPI::Token.create(key_id: ENV.fetch("APP_STORE_CONNECT_KEY_IDENTIFIER"), issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"), key: store_key)
+    uri = URI("https://api.appstoreconnect.apple.com/v1/#{path}")
+    uri.query = URI.encode_www_form(query)
+    answer = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.get(uri, "Authorization" => "Bearer #{token.text}") }
+    body = JSON.parse(answer.body.to_s.empty? ? "{}" : answer.body)
+    UI.user_error!("App Store Connect #{path} #{answer.code}: #{(body["errors"] || []).map { |error| error["detail"] }.join(" ")}") unless answer.code == "200"
+    body
+  end
+
+  # A finished upload does not mean that Apple took the build: it is checked afterwards, and a refusal comes only by e-mail.
+  # Passes once this version can be tested by the internal group, and fails with Apple's reason otherwise.
+  lane :status do
+    require "net/http"
+    version = ENV.fetch("APP_VERSION")
+    app = store_read("apps", "filter[bundleId]" => "com.kombiqo.app").fetch("data").first.fetch("id")
+    20.times do |turn|
+      sleep(30) if turn > 0
+      builds = store_read("builds", "filter[app]" => app, "filter[preReleaseVersion.version]" => version, "sort" => "-uploadedDate", "limit" => 1, "include" => "buildBetaDetail")
+      processing = builds["data"].first&.dig("attributes", "processingState")
+      testing = (builds["included"] || []).first&.dig("attributes", "internalBuildState")
+      uploads = store_read("apps/#{app}/buildUploads", "limit" => 50).fetch("data").select { |entry| entry.dig("attributes", "cfBundleShortVersionString") == version }
+      upload = uploads.max_by { |entry| entry.dig("attributes", "createdDate").to_s }&.dig("attributes", "state") || {}
+      reasons = (upload["errors"] || []).map { |error| "#{error["code"]} #{error["description"]}" }.join(" | ")
+      UI.message("#{version}: upload #{upload["state"] || "unknown"}, processing #{processing || "none"}, testing #{testing || "none"} #{reasons}")
+      if testing == "IN_BETA_TESTING"
+        UI.success("#{version} can be tested")
+        break
+      end
+      UI.user_error!("#{version} refused: #{reasons}") if upload["state"] == "FAILED" || %w[FAILED INVALID].include?(processing)
+      UI.user_error!("#{version} waits: #{testing}") if %w[MISSING_EXPORT_COMPLIANCE PROCESSING_EXCEPTION].include?(testing)
+      UI.user_error!("#{version} is not there yet") if turn == 19
+    end
+  end
+
+  # Replaces the screenshots of the version being prepared. Touches no text, build or review state.
+  # ci/ask.txt can ask for the state of the build instead: a workflow of its own would mean changing codemagic.yaml, and that starts a whole build.
+  lane :screenshots do
+    if File.exist?("../ci/ask.txt") && File.read("../ci/ask.txt").strip == "status"
+      status
+      next
+    end
     app_store_connect_api_key(
       key_id: ENV.fetch("APP_STORE_CONNECT_KEY_IDENTIFIER"),
       issuer_id: ENV.fetch("APP_STORE_CONNECT_ISSUER_ID"),
-      key_content: key
+      key_content: store_key
     )
     upload_to_app_store(
       app_identifier: "com.kombiqo.app",
