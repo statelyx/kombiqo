@@ -11,6 +11,6 @@ export async function readOutfit(_image: string): Promise<OutfitPiece[]> { retur
 export async function productPicture(_image: string, _category: Category, _pose?: 0 | 1 | 2): Promise<string | undefined> { return undefined; }
 export async function coverLogos(_cutout: string): Promise<string | undefined> { return undefined; }
 export type Pressed = { image: string; strays: number };
-export async function pressGarment(_cutout: string, _category: Category, _worn = false, _similar?: Similar): Promise<Pressed> {
+export async function pressGarment(_cutout: string, _category: Category, _worn = false, _similar?: Similar, _bare?: boolean): Promise<Pressed> {
   throw new Error(cutoutHint);
 }

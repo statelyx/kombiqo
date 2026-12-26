@@ -8,6 +8,7 @@ import { GarmentArt } from './garment-art';
 import { OutfitRack, partsOf } from './outfit-rack';
 import { Big, Line, RoundButton, Section, s } from './page-ui';
 import { SafePage } from './safe-page';
+import { partOf } from './cutout-domain';
 import { onShelf, shownAs } from './studio';
 import { C, T, Theme } from './theme';
 import { kindOf } from './kinds';
@@ -16,7 +17,7 @@ import { GarmentStage } from './wardrobe-stage';
 
 type Props = {
   item: Garment; items: Garment[]; data: AppData; stage: Theme['stage']; studio: string; canPress: boolean;
-  onShow: (item: Garment) => void; onClose: () => void; onEdit: (item: Garment) => void; onCombine: (item: Garment) => void; onOpen: (outfit: Outfit) => void; onLaundry: (item: Garment, laundry: boolean) => void; onStudio: (item: Garment) => void; onWanted: (item: Garment, wanted: boolean) => void;
+  onShow: (item: Garment) => void; onClose: () => void; onEdit: (item: Garment, iron?: boolean) => void; onCombine: (item: Garment) => void; onOpen: (outfit: Outfit) => void; onLaundry: (item: Garment, laundry: boolean) => void; onStudio: (item: Garment) => void; onWanted: (item: Garment, wanted: boolean) => void;
 };
 /** Everything about one piece, and everything that starts from it. */
 export function GarmentPage({ item: shown, items, data, stage, studio, canPress, onShow, onClose, onEdit, onCombine, onOpen, onLaundry, onStudio, onWanted }: Props) {
@@ -33,6 +34,7 @@ export function GarmentPage({ item: shown, items, data, stage, studio, canPress,
     <Text accessibilityRole="header" style={[T.title(29), { color: C.ink, marginTop: 18 }]}>{item.name}</Text>
     <Text style={s.muted}>{[item.brand, item.category === 'Dış giyim' ? kindOf(item) : item.category, item.colorName, item.fabric, `${item.fit} kesim`, item.similar ? 'benzer görsel' : ''].filter(Boolean).join(' · ')}</Text>
     {!shelf && canPress && <Line icon="camera-outline" title={studio || 'Mağaza görünümü yok'} detail={studio ? undefined : isRaw(item) ? 'Hazırlanınca askıda yerini alır ve kombinlere girer' : 'Hazırlanınca askıda yerini alır'} action={studio ? undefined : 'Hazırla'} onAction={() => onStudio(item)} />}
+    {shelf && canPress && !!item.image && partOf(item.category) !== 'object' && <Line icon="sparkles-outline" title="Kırışık mı duruyor?" detail="Ütülerim, ürün aynı kalır. Beğenmezsen geri alırsın" action="Ütüle" onAction={() => onEdit(item, true)} />}
     <View style={{ marginTop: 16 }}><Big label="Bununla kombin yap" icon="sparkles-outline" disabled={item.laundry} onPress={() => onCombine(item)} /></View>
     {outfits.length > 0 && <Section title="Olduğu kombinler"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>{outfits.map(outfit => <Pressable key={outfit.id} accessibilityRole="button" accessibilityLabel={`${outfit.title}, kombini aç`} onPress={() => onOpen(outfit)} style={{ width: 172 }}><View pointerEvents="none"><OutfitRack parts={partsOf(outfit, data.items)} height={142} /></View></Pressable>)}</ScrollView></Section>}
     <View style={{ marginTop: 18 }}>

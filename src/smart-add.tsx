@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Switch } from './controls';
+import { RoundButton } from './page-ui';
 import { SafePage } from './safe-page';
 import { Analysis, hasAnalysis } from './analysis-domain';
 import { analyzePhoto, AnalysisResult, onlineAnalysisAvailable, onlineDisclosure } from './analysis';
 import { photoUri } from './photos';
 import { C, T, themed } from './theme';
 
-export function SmartAdd({ photo, disabled, online, onOnline, onApply }: { photo?: string; disabled: boolean; online: boolean; onOnline: (allowed: boolean) => void; onApply: (fields: Analysis) => void }) {
+/** `settled`: what is already known for sure, such as the kind a shop's page names. It is shown as it is and never replaced by a guess. */
+export function SmartAdd({ photo, settled, disabled, online, onOnline, onApply }: { photo?: string; settled?: Analysis; disabled: boolean; online: boolean; onOnline: (allowed: boolean) => void; onApply: (fields: Analysis) => void }) {
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'review'>('idle');
   const [result, setResult] = useState<AnalysisResult>();
   const motion = useRef(new Animated.Value(0)).current;
@@ -40,7 +42,7 @@ export function SmartAdd({ photo, disabled, online, onOnline, onApply }: { photo
       if (active.current === controller && !controller.signal.aborted) { setResult({ fields: {}, source: 'device', fallback: true }); setPhase('review'); }
     } finally { clearTimeout(deadline); if (active.current === controller) active.current = null; }
   }
-  const fields = result?.fields ?? {};
+  const fields = { ...result?.fields, ...settled };
   const rows = [['Kategori', fields.subtype ?? fields.category], ['Renk', fields.colorName], ['Marka', fields.brand], ['Tarz önerisi', fields.styles?.join(', ')], ['Kesim', fields.fit], ['Kullanım', fields.occasions?.join(', ')]];
   return <View style={s.panel}>
     <Text style={s.title}>Daha ayrıntılı incele</Text>
@@ -49,12 +51,13 @@ export function SmartAdd({ photo, disabled, online, onOnline, onApply }: { photo
       <Pressable accessibilityRole="button" disabled={!photo || disabled || !online} onPress={() => { void scan(); }} style={[s.button, (!photo || disabled || !online) && { opacity: .4 }]}><Text style={s.white}>Fotoğrafı incele</Text></Pressable>
     <Modal visible={phase !== 'idle'} animationType="fade" onRequestClose={close}>
       <SafePage><ScrollView contentContainerStyle={s.content}>
+        <RoundButton icon="chevron-back" label="Değiştirmeden geri dön" onPress={close} />
         <Text style={s.kicker}>AKILLI EKLE</Text><Text style={s.heading}>{phase === 'scanning' ? 'Parçan hazırlanıyor.' : 'Son dokunuş sende.'}</Text>
         <View style={s.preview}>{photo && <Image source={{ uri: photoUri(photo) }} resizeMode="contain" style={s.image} accessibilityLabel="İncelenen kıyafet" />}{phase === 'scanning' && <Animated.View pointerEvents="none" style={[s.scan, { transform: [{ translateY: motion.interpolate({ inputRange: [0, 1], outputRange: [-90, 280] }) }] }]} />}</View>
         {phase === 'scanning' ? <Text accessibilityLiveRegion="polite" style={s.body}>{online ? 'Kıyafetin inceleniyor…' : 'Fotoğraf cihazında inceleniyor…'}</Text> : <>
           <Text accessibilityLiveRegion="polite" style={s.body}>{result?.fallback ? 'Cihazındaki bilgilerle devam ediyoruz. Eksik alanları sen tamamlayabilirsin.' : 'Bulunan bilgiler öneridir. Işık ve fotoğraf açısı sonucu etkileyebilir.'}</Text>
           <View style={s.results}>{rows.map(([label, value]) => <View key={label} style={s.resultRow}><Text style={s.body}>{label}</Text><Text style={[s.value, !value && { color: C.muted }]}>{value || 'Bilinmiyor'}</Text></View>)}</View>
-          {hasAnalysis(fields) && <Pressable accessibilityRole="button" style={s.button} onPress={() => { onApply(fields); close(); }}><Text style={s.white}>Önerileri forma aktar</Text></Pressable>}
+          {hasAnalysis(result?.fields ?? {}) && <Pressable accessibilityRole="button" style={s.button} onPress={() => { onApply(fields); close(); }}><Text style={s.white}>Önerileri forma aktar</Text></Pressable>}
           <Text style={s.small}>Yalnızca bulunan alanlar forma aktarılır. Kaydetmeden önce tüm alanları düzenleyebilirsin.</Text>
         </>}
         <Pressable accessibilityRole="button" style={s.secondary} onPress={close}><Text style={s.body}>{phase === 'scanning' ? 'İptal et, elle devam et' : 'Değiştirmeden forma dön'}</Text></Pressable>

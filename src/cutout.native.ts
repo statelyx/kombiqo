@@ -54,12 +54,12 @@ export async function coverLogos(cutout: string): Promise<string | undefined> {
 /** `strays`: how far the picture is from the photographed garment in colours and pattern. 0 is the same. */
 export type Pressed = { image: string; strays: number };
 /** Only the already cleaned garment is sent; the original photo never leaves the phone. */
-export async function pressGarment(cutout: string, category: Category, worn = false, similar?: Similar): Promise<Pressed> {
+export async function pressGarment(cutout: string, category: Category, worn = false, similar?: Similar, bare?: boolean): Promise<Pressed> {
   if (!native?.prepareForPress || !native.finishPress || !pressAvailable) throw new Error(cutoutHint);
   const source = photoUri(cutout);
   const prepared = await native.prepareForPress(source, showing(category)), { hanger, clips } = await hangerFor(category);
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), 45000);
-  try { return await native.finishPress(await requestPress({ ...prepared, category, worn, similar }, controller.signal), source, showing(category), hanger, clips); }
+  try { return await native.finishPress(await requestPress({ ...prepared, category, worn, similar, bare: bare && showing(category) === 'hung' }, controller.signal), source, showing(category), hanger, clips); }
   finally { clearTimeout(deadline); }
 }
