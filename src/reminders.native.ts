@@ -4,7 +4,9 @@ import { DoseReminder, Health, reminderPlan, stamp } from './health';
 // Local notifications only: nothing is sent to a push service and no device token is requested.
 export const REMINDER_HOURS = [19, 20, 21, 22];
 export const remindersAvailable = true;
-const ID = 'kombiqo-tomorrow', DOSE = 'kombiqo-doz-', DOSE_CHANNEL = 'kombiqo-doz';
+const ID = 'kombiqo-tomorrow', DOSE = 'kombiqo-doz-', DOSE_CHANNEL = 'kombiqo-doz-sesli';
+// Our own melody (scripts/generate-reminder-sound.py), put into the app by app.config.ts. Android ties a sound to its channel for good: a new sound needs a new channel id.
+const DOSE_SOUND = 'kombiqo_isilti.wav';
 const isDose = (id: string) => id.startsWith(DOSE);
 
 Notifications.setNotificationHandler({ handleNotification: async notification => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: isDose(notification.request.identifier), shouldSetBadge: false }) });
@@ -41,9 +43,9 @@ async function schedule(health?: Health): Promise<string | undefined> {
   const { reminders, until } = health && await remindersAllowed() ? reminderPlan(health, stamp()) : { reminders: [], until: undefined };
   const wanted = new Set(reminders.map(entry => DOSE + entry.id));
   for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) if (isDose(identifier) && !wanted.has(identifier)) await Notifications.cancelScheduledNotificationAsync(identifier);
-  if (reminders.length) await Notifications.setNotificationChannelAsync(DOSE_CHANNEL, { name: 'İlaç ve vitamin', importance: Notifications.AndroidImportance.HIGH });
+  if (reminders.length) await Notifications.setNotificationChannelAsync(DOSE_CHANNEL, { name: 'İlaç ve vitamin', importance: Notifications.AndroidImportance.HIGH, sound: DOSE_SOUND });
   // The same identifier replaces the older reminder.
-  for (const { id, title, body, at } of reminders) await Notifications.scheduleNotificationAsync({ identifier: DOSE + id, content: { title, body, sound: true }, trigger: trigger(at) });
+  for (const { id, title, body, at } of reminders) await Notifications.scheduleNotificationAsync({ identifier: DOSE + id, content: { title, body, sound: DOSE_SOUND }, trigger: trigger(at) });
   return until;
 }
 let queue: Promise<unknown> = Promise.resolve();

@@ -14,4 +14,5 @@ Uygulama ilaç, doz veya sıklık önermez. Kişi adı, haftada kaç gün ve gü
 - Süresiz planlar günlük veya haftalık tekrar eder, uygulama açılmasa da sürer. Aynı saatte alınanlar tek bildirimde birleşir.
 - Süreli planların her dozu ayrı bildirimdir ve bitince susar. iPhone bir uygulama için en çok 64 bekleyen bildirim tutar; biz 60'ta dururuz, kalanı uygulama açıldıkça eklenir ve ekranda hangi doza kadar kurulduğu yazar.
 - Tekrarlayan hatırlatma, doz erken işaretlense de o gün çalar.
+- Ses uygulamanın kendi melodisidir: `assets/sounds/kombiqo_isilti.wav`, `scripts/generate-reminder-sound.py` üretir. Sessiz modda veya Odak açıkken çalmaz. Akşam hatırlatması sessizdir.
 - Bildirim izni kapalıysa Sağlık sayfası bunu söyler.

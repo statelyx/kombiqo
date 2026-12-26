@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { beforeEach, expect, it, vi } from 'vitest';
 const n = vi.hoisted(() => ({ granted: true, scheduleNotificationAsync: vi.fn(), cancelScheduledNotificationAsync: vi.fn(), getAllScheduledNotificationsAsync: vi.fn(async () => [] as { identifier: string }[]) }));
 vi.mock('expo-notifications', () => ({
@@ -20,7 +21,7 @@ const plan = saveMedicine(emptyHealth(), { id: 'd', name: 'D vitamini', kind: 'V
 it('asks Apple for Monday and Sunday by its own numbers, with a sound', async () => {
   await syncDoses(plan);
   expect(n.scheduleNotificationAsync.mock.calls.map(([request]) => request.trigger.weekday)).toEqual([2, 1]);
-  expect(n.scheduleNotificationAsync.mock.calls[0][0]).toMatchObject({ content: { title: 'D vitamini zamanı', sound: true }, trigger: { type: 'weekly', hour: 9, minute: 0 } });
+  expect(n.scheduleNotificationAsync.mock.calls[0][0]).toMatchObject({ content: { title: 'D vitamini zamanı', sound: 'kombiqo_isilti.wav' }, trigger: { type: 'weekly', hour: 9, minute: 0 } });
 });
 it('removes doses that left the plan and never touches the evening reminder', async () => {
   n.getAllScheduledNotificationsAsync.mockResolvedValue([{ identifier: 'kombiqo-tomorrow' }, { identifier: 'kombiqo-doz-g-0800' }, { identifier: 'kombiqo-doz-h-0-0900' }]);
@@ -30,4 +31,12 @@ it('removes doses that left the plan and never touches the evening reminder', as
   await syncDoses(plan);
   expect(n.scheduleNotificationAsync).not.toHaveBeenCalled();
   expect(n.cancelScheduledNotificationAsync).toHaveBeenCalledTimes(2);
+});
+it('ships the melody it asks for, short enough for Apple', async () => {
+  await syncDoses(plan);
+  const file = `assets/sounds/${n.scheduleNotificationAsync.mock.calls[0][0].content.sound}`;
+  expect(existsSync(file)).toBe(true);
+  expect(readFileSync('app.config.ts', 'utf8')).toContain(`./${file}`);
+  // Apple plays its own sound instead of one of 30 seconds or longer. 16 bits, one channel, 44,100 a second.
+  expect((readFileSync(file).length - 44) / 88200).toBeLessThan(30);
 });
