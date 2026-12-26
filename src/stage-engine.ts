@@ -201,7 +201,7 @@ export class StageEngine {
   private get tall() { return this.mode === 'rack' && this.halfHeight > 1.6; }
   // The rail climbs from the lower left to the upper right and leads away from the viewer. It stands still; the clothes glide along it.
   private along(d: number): Vec {
-    if (this.mode === 'solo') return { x: d * 2.3, y: this.halfHeight * .57 + rise(d) * .45, z: -Math.max(0, d) * .5 };
+    if (this.mode === 'solo') return { x: d * 2.3, y: this.halfHeight * .57 + rise(d) * .45, z: -.2 * d };
     if (this.tall) return { x: -.2 + 1.2 * d, y: this.top + rise(d) * 1.12, z: -.6 * d };
     return { x: -.27 + 1.0 * d, y: this.top + rise(d), z: -.55 * d };
   }
