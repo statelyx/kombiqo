@@ -18,6 +18,10 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 
 `greeting.tsx` günde bir kez, başka sayfa açık değilken ve o gün henüz bir şey giyilmemişken çıkar. Gün `greeted.ts` içinde, yedeğin dışında tutulur. Uygulamaya yeni gelen kişi ilk gün karşılanmaz. Tahmin için en çok 2,5 saniye beklenir.
 
+## Sabah kombin bildirimi
+
+`morning.ts` haftanın her günü için ayrı bir metin verir; yedi haftalık yerel bildirim olarak kurulur (`syncMorning`), böylece uygulama açılmasa da sürer. Metin önceden yazıldığı için hava, parça adı veya kişinin giyinip giyinmediği hakkında bir şey söylemez. Dolap kombin veremiyorsa kurulmaz. `AppData.morning`: saat, boşsa istenmiyor, yoksa henüz sorulmadı (Bugün sayfasındaki kart sorar). Saat Profil › Bildirimler ve widget’ta değişir. Dokununca Bugün açılır. iPhone’un 64 bildirim sınırı üç hatırlatma arasında paylaşılır (`docs/health.md`).
+
 ## Tarih ve saat
 
 `when.tsx` gün şeridini, ay görünümünü ve `clock.tsx` içindeki saati birleştirir. Akrep saati, yelkovan beşer dakikayı değiştirir; yelkovan 12'yi geçince saat de ilerler (`clock-math.ts`). Başlangıç değişince bitiş aynı süreyle kayar. Bitiş başlangıçtan önceyse ertesi gündür.
