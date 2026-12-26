@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Appearance, AppState, Animated, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TextInput } from './controls';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -16,7 +16,7 @@ import { CapsulePage } from './capsule-page';
 import { Insight } from './insight';
 import { ShoppingCheck } from './shopping-check';
 import { GarmentPage } from './garment-page';
-import { Discover, Saved } from './outfit-page';
+import { Discover, matchesFor, Saved } from './outfit-page';
 import { OutfitRack, partsOf } from './outfit-rack';
 import { PlanPage } from './plan-page';
 import { PlanEditor } from './plan-editor';
@@ -30,7 +30,11 @@ import { Welcome } from './welcome';
 import { Answers, Start, applyAnswers, bodyOf, sexOf, withBody, withWellness } from './welcome-data';
 import { Chip } from './feature-ui';
 import { Settings, SettingsSection } from './settings';
+import { ahead } from './ahead';
+import { choicesFor } from './choices';
 import { dailyLooks, dailyOutfits } from './daily';
+import { buyingIdeas } from './stylist';
+import { useAhead, useSwitch } from './use-ahead';
 import { syncWidget } from './widget';
 import { onReminderOpened, remindersAvailable, requestReminderPermission, syncDoses, syncMorning, syncReminder, syncReport } from './reminders';
 import { MORNING_TIME } from './morning';
@@ -106,6 +110,10 @@ function Visits() {
   const [visit, setVisit] = useState({ number: 0, notice: '' });
   return <Main key={visit.number} opening={visit.notice} onLeft={notice => setVisit(previous => ({ number: previous.number + 1, notice }))} />;
 }
+function TabBar({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
+  const [shown, open] = useSwitch(tab, onTab);
+  return <View style={s.nav}>{NAV.map(entry => <Pressable key={entry.id} onPress={() => open(entry.id)} accessibilityRole="tab" accessibilityState={{ selected: shown === entry.id }} style={s.navItem}><View style={[s.navIcon, shown === entry.id && s.navIconActive]}><Icon name={entry.icon} color={shown === entry.id ? C.coral : C.muted} size={22} /></View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[s.navText, shown === entry.id && { color: C.coral }]}>{entry.label}</Text></Pressable>)}</View>;
+}
 function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) => void }) {
   const [data, setData] = useState<AppData>(emptyData);
   const [ready, setReady] = useState(false);
@@ -116,8 +124,6 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
   useEffect(() => { if (Platform.OS !== 'web') Appearance.setColorScheme(theme.dark ? 'dark' : 'light'); }, [theme.dark]);
   useEffect(() => { SystemUI.setBackgroundColorAsync(theme.colors.bg).catch(() => {}); }, [theme]);
   const [loadError, setLoadError] = useState(false);
-  const open = loadError || (ready && (fontsLoaded || !!fontError));
-  useEffect(() => { if (open) SplashScreen.hide(); }, [open]);
   const [tab, setTab] = useState<Tab>('today');
   const [closet, setCloset] = useState<typeof WARDROBE[number]>('Parçalarım');
   const [style, setStyle] = useState<typeof OUTFIT[number]>('Keşfet');
@@ -175,7 +181,19 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
   useEffect(() => { if (!ready) return; const timer = setTimeout(() => { syncDoses(data.health).then(setDosesUntil).catch(() => setNotice('İlaç hatırlatmaları ayarlanamadı. Uygulamayı kapatıp yeniden aç.')); }, 400); return () => clearTimeout(timer); }, [ready, data.health, woken]);
   useEffect(() => { if (ready) syncReport(!!data.weeklyReport).catch(() => setNotice('Haftalık karne bildirimi ayarlanamadı. Ayarlar’dan yeniden dene.')); }, [ready, data.weeklyReport, woken]);
   // The widget is a convenience: a failed refresh must not interrupt the app.
-  useEffect(() => { if (!ready) return; const timer = setTimeout(() => { syncWidget(data, forecast).catch(() => {}); }, 800); return () => clearTimeout(timer); }, [ready, data, forecast]);
+  useEffect(() => { if (!ready) return; let needed = true;
+    // What the other pages will ask for is worked out here too, one after the other, only while nobody touches the wardrobe.
+    const rest = async () => { await atRest(300); await new Promise<void>(done => setTimeout(done, 0)); }, over = () => !needed;
+    const timer = setTimeout(async () => {
+      try {
+        await ahead(() => dailyLooks(data, new Date(), forecast), over, rest);
+        if (needed) await syncWidget(data, forecast);
+        await ahead(() => matchesFor(data, data.profile?.occasions?.[0] ?? 'Günlük'), over, rest);
+        await ahead(() => buyingIdeas(data.items, data.preferences, data.profile), over, rest);
+      } catch { /* Each page works out what is missing. */ }
+    }, 800);
+    return () => { needed = false; clearTimeout(timer); };
+  }, [ready, data, forecast]);
   useEffect(() => ready ? onReminderOpened(what => what === 'dose' ? openBalance('Sağlık') : what === 'morning' ? changeTab('today') : setAsked(what === 'report' ? 'report' : 'tomorrow')) : undefined, [ready]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { scroll.current?.scrollTo(0); }, [tab, closet, style, balance, settings]);
@@ -184,8 +202,12 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
   useEffect(() => { const listener = AppState.addEventListener('change', state => { if (state !== 'active') return; if (rest.current === 'soon') rest.current = ''; setWoken(value => value + 1); }); return () => listener.remove(); }, []);
   // The date is part of what is shown, so the day also changes in an app that stays open.
   const date = turkeyDate();
-  const daily = useMemo(() => dailyOutfits(data, new Date(), forecast, 1)[0], [data, forecast, date]);
-  const { weather } = useMemo(() => dailyLooks(data, new Date(), forecast, 1)[0], [data, forecast, date]);
+  // The first outfit is worked out behind the start picture; later ones in the background, while the page stays usable.
+  const dressed = useRef(false), chosen = useAhead(() => ({ daily: dailyOutfits(data, new Date(), forecast, 1)[0], ...dailyLooks(data, new Date(), forecast, 1)[0] }), [data, forecast, date], !dressed.current);
+  const { daily, weather } = chosen.value!;
+  useEffect(() => { dressed.current = !!daily; }, [daily]);
+  const open = loadError || (ready && (fontsLoaded || !!fontError));
+  useEffect(() => { if (open) SplashScreen.hide(); }, [open]);
   // The call promises a suggestion, so it is on only while the wardrobe gives one. Coming back may follow a permission given in the phone's settings.
   const calls = !!daily;
   useEffect(() => { if (ready) syncMorning(calls ? data.morning : undefined, data.profile?.name).catch(() => setNotice('Sabah bildirimi ayarlanamadı. Profil’den yeniden dene.')); }, [ready, calls, data.morning, data.profile?.name, woken]);
@@ -199,7 +221,7 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
     if (newcomer.current) { newcomer.current = false; void setGreeted(date); return; }
     let active = true;
     // The forecast may take a moment; without one the outfit still follows the person's style.
-    const timer = setTimeout(() => { void greetedOn().then(last => { if (!active || last === date) return; void setGreeted(date); setGreeting(true); }); }, data.weatherCity && !forecast && !problem ? 2500 : 250);
+    const timer = setTimeout(() => { void greetedOn().then(async last => { if (!active || last === date) return; await ahead(() => choicesFor(data, date, daily!.outfit, daily!.weather), () => !active); if (!active) return; void setGreeted(date); setGreeting(true); }); }, data.weatherCity && !forecast && !problem ? 2500 : 250);
     return () => { active = false; clearTimeout(timer); };
   }, [canGreet, date, forecast, problem]);
   const covered = !!(held || editor || workshop || planning || placing || adding || importing || shopping || cities || colours || confirm || working || welcome || wide || editProfile || page);
@@ -222,7 +244,7 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
   useEffect(() => { if (!editor) { wish.current = false; ironing.current = false; } }, [editor]);
   // A piece opened from the full-screen wardrobe closes back into it.
   useEffect(() => { if (!held) back.current = false; }, [held]);
-  const sport = useMemo(() => recommend(data.items, tastes(data), 'Spor', data.saved, data.rejected, data.feedback, data.profile?.brands, { profile: data.profile })[0], [data]);
+  const { value: sport } = useAhead(() => recommend(data.items, tastes(data), 'Spor', data.saved, data.rejected, data.feedback, data.profile?.brands, { profile: data.profile })[0], [data]);
   const outside = useMemo(() => weather && { temperature: weather.low, rain: weather.rain, wind: weather.wind }, [weather?.low, weather?.rain, weather?.wind]);
   const resting = useMemo(() => waitingPieces(data, date, outside), [data, date, outside]), forgotten = forgottenPieces(resting), unworn = forgotten[0];
   // A single pass over the wardrobe, grouped by category, replaces per-rail rescans.
@@ -433,13 +455,13 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
           {kinds.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>{kinds.map(value => <Chip key={value} label={value} selected={kind === value} onPress={() => setKind(kind === value ? undefined : value)} />)}</ScrollView>}
           {!rails.total && <Empty title={query ? 'Bu parça görünmüyor' : 'Burada henüz bir parça yok'} body={query ? 'Başka bir isim veya renk ile aramayı dene.' : 'Fotoğrafını ekle, gardırobunda yerini alsın.'} action="Kıyafet ekle" onPress={() => setEditor('new')} />}
           {!rack && helper}
-          {rack && rails.line.length > 0 && <><View style={{ marginTop: 6 }}><WardrobeStage items={rails.line} stage={theme.stage} paused={!!held || !!editor || !!welcome || wide || greeting} page={scroll.current ?? undefined} focus={fresh} onFocused={() => setFresh(undefined)} at={wideAt} tagged={tagged} onFull={() => setWide(true)} onOpen={setHeld} onFail={() => setStageFailed(true)} /></View><View style={s.sectionRow}><Text style={[s.meta, { flex: 1 }]}>Kaydırarak gez, dokunup eline al.</Text><Pressable accessibilityRole="button" onPress={() => { setListed(true); setQuery(''); }} style={s.viewSwitch}><Icon name="search-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Ara ve listele</Text></Pressable></View></>}
+          {rack && rails.line.length > 0 && <><View style={{ marginTop: 6 }}><WardrobeStage items={rails.line} stage={theme.stage} paused={!!held || !!editor || !!welcome || wide || greeting} page={scroll.current ?? undefined} focus={fresh} onFocused={() => setFresh(undefined)} at={wideAt} tagged={tagged} onFull={() => setWide(true)} onOpen={setHeld} onFail={() => setStageFailed(true)} /></View><View style={s.sectionRow}><Text style={[s.meta, { flex: 1 }]}>Kaydırarak gez, dokunup eline al.</Text><Pressable accessibilityRole="button" onPress={() => startTransition(() => { setListed(true); setQuery(''); })} style={s.viewSwitch}><Icon name="search-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Ara ve listele</Text></Pressable></View></>}
           {rack && helper}
           {demo && <View style={s.demoBanner}><Icon name="information-circle-outline" size={16} color={C.green} /><Text style={s.demoText}>Örnek parçalar gösteriliyor. Kendi kıyafetlerini ekleyebilirsin.</Text></View>}
           {unworn && rack && <View style={[s.panel, { marginTop: 14, paddingVertical: 4, paddingHorizontal: 16 }]}><Line icon="time-outline" title={`${unworn.item.name}, ${unworn.days} gündür askıda`} detail={forgotten.length > 1 ? `Onu ve ${forgotten.length - 1} parçayı daha unutmuş olabilirsin` : 'Onunla yeni kombinlere bak'} action="Kombinleri" actionLabel={`${unworn.item.name}, yeni kombinleri gör`} onAction={() => setRecall(unworn.item.id)} last /></View>}
           {!rack && <>
             <View style={s.search}><Icon name="search-outline" size={18} color={C.muted} /><TextInput value={query} onChangeText={setQuery} placeholder="Gardırobunda ara" placeholderTextColor={C.muted} style={s.searchInput} accessibilityLabel="Gardırobunda ara" />{query.length > 0 && <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Aramayı temizle"><Icon name="close-circle" size={18} color={C.muted} /></Pressable>}</View>
-            {!stageFailed && rails.line.length > 0 && <View style={{ alignItems: 'flex-end' }}><Pressable accessibilityRole="button" onPress={() => { setListed(false); setQuery(''); }} style={s.viewSwitch}><Icon name="shirt-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Askıya dön</Text></Pressable></View>}
+            {!stageFailed && rails.line.length > 0 && <View style={{ alignItems: 'flex-end' }}><Pressable accessibilityRole="button" onPress={() => startTransition(() => { setListed(false); setQuery(''); })} style={s.viewSwitch}><Icon name="shirt-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Askıya dön</Text></Pressable></View>}
             {CATEGORIES.flatMap((category): [string, Garment[]][] => { const rail = rails.groups.get(category) ?? []; return filter === 'Dış giyim' ? kindsIn(rail).map(value => [value, rail.filter(item => kindOf(item) === value)]) : [[category, rail]]; }).map(([title, rail]) => { return rail.length ? <View key={title} style={s.railSection}><View style={s.sectionRow}><Text style={s.sectionTitle}>{title}</Text><Text style={s.count}>{rail.length} parça</Text></View><FlatList horizontal data={rail} keyExtractor={item => item.id} renderItem={({ item }) => <GarmentCard item={item} fresh={tagged.has(item.id)} onSelect={setHeld} />} showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail} initialNumToRender={6} /></View> : null; })}
           </>}
         </>}
@@ -462,7 +484,7 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
         onDeleteAll={() => askToLeave()} />}
     </HoldScroll>
     {notice ? <Pressable onPress={() => setNotice('')} accessibilityRole="button" accessibilityLabel="Bildirimi kapat" style={s.toast}><Text accessibilityLiveRegion="polite" style={s.toastText}>{notice}</Text><Icon name="close" color={C.white} size={18} /></Pressable> : null}
-    <View style={s.nav}>{NAV.map(entry => <Pressable key={entry.id} onPress={() => { setNotice(''); changeTab(entry.id); }} accessibilityRole="tab" accessibilityState={{ selected: tab === entry.id }} style={s.navItem}><View style={[s.navIcon, tab === entry.id && s.navIconActive]}><Icon name={entry.icon} color={tab === entry.id ? C.coral : C.muted} size={22} /></View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[s.navText, tab === entry.id && { color: C.coral }]}>{entry.label}</Text></Pressable>)}</View>
+    <TabBar tab={tab} onTab={to => { setNotice(''); changeTab(to); }} />
   </View>
   {greeting && daily && !busy && <Greeting data={data} daily={daily} hours={hours} onClose={() => setGreeting(false)} onOpen={outfit => { setGreeting(false); next(() => setWorkshop(outfit)); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setGreeting(false); changeTab('today'); setNotice('Giydiklerin kaydedildi. Güzel bir gün olsun.'); }} />}
   {page === 'tomorrow' && <TomorrowPage data={data} forecast={forecast} onClose={() => setPage(undefined)} onWellness={changeWellness}

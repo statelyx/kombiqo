@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafePage } from './safe-page';
 import { C, T, themed } from './theme';
+import { useSwitch } from './use-ahead';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -18,7 +19,8 @@ export function RoundButton({ icon, label, onPress, filled = false, count = 0 }:
 }
 /** The parts of a tab. */
 export function Segments<V extends string>({ options, value, onChange }: { options: readonly V[]; value: V; onChange: (value: V) => void }) {
-  return <View accessibilityRole="tablist" style={s.segments}>{options.map(option => <Pressable key={option} accessibilityRole="tab" accessibilityState={{ selected: value === option }} onPress={() => onChange(option)} style={[s.segment, value === option && s.segmentOn]}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[s.segmentText, value === option && { color: C.ink, fontWeight: '600' }]}>{option}</Text></Pressable>)}</View>;
+  const [shown, choose] = useSwitch(value, onChange);
+  return <View accessibilityRole="tablist" style={s.segments}>{options.map(option => <Pressable key={option} accessibilityRole="tab" accessibilityState={{ selected: shown === option }} onPress={() => choose(option)} style={[s.segment, shown === option && s.segmentOn]}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[s.segmentText, shown === option && { color: C.ink, fontWeight: '600' }]}>{option}</Text></Pressable>)}</View>;
 }
 export function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return <View style={{ marginTop: 30 }}><Text accessibilityRole="header" style={[T.title(23), { color: C.ink, marginBottom: note ? 2 : 8 }]}>{title}</Text>{!!note && <Text style={[s.muted, { marginBottom: 10 }]}>{note}</Text>}{children}</View>;
