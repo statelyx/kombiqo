@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createBackup, parseBackup, DEMO_ITEMS, emptyData, recommend, removeItem, styleAffinity } from '../src/domain';
-import { available, forgotten, markWorn, packOutfits, replacePiece, typeOf, typesIn } from '../src/wardrobe-tools';
+import { available, markWorn, packOutfits, replacePiece, typeOf, typesIn } from '../src/wardrobe-tools';
 
 const data = { ...emptyData(), items: DEMO_ITEMS.map(item => ({ ...item })) };
 const ideas = recommend(data.items, data.preferences, 'Günlük', [], []);
@@ -49,7 +49,6 @@ describe('wardrobe tools', () => {
   });
   it('does not infer a style dislike from a color rejection', () => {
     expect(styleAffinity([{ id: 'a', styles: ['Minimal'], liked: false, reason: 'Renk' }]).Minimal).toBe(0);
-    expect(forgotten([{ ...DEMO_ITEMS[0], laundry: true }])).toEqual([]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { AppData, Category, COLORS, Fit, Garment, Occasion, Outfit, outfitId, Style } from './domain';
+import { turkeyDate } from './turkey-date';
 
 export const SEASONS = ['Kış', 'İlkbahar', 'Yaz', 'Sonbahar'] as const;
 export type Season = typeof SEASONS[number];
@@ -150,7 +151,7 @@ export function outfitOf(entry: Look): Outfit {
 }
 export const missingPieces = (data: AppData, entry: Look) => entry.pieces.filter(art => !data.items.some(item => item.id === pieceId(art)));
 /** Adds what is not in the wardrobe yet. Pieces that are already there keep the person's own edits. */
-export const addLook = (data: AppData, entry: Look): AppData => ({ ...data, onboarded: true, items: [...data.items, ...missingPieces(data, entry).map(garmentOf)] });
+export const addLook = (data: AppData, entry: Look): AppData => ({ ...data, onboarded: true, items: [...data.items, ...missingPieces(data, entry).map(art => ({ ...garmentOf(art), addedAt: turkeyDate() }))] });
 
 export const seasonOf = (date: Date): Season => (['Kış', 'İlkbahar', 'Yaz', 'Sonbahar'] as const)[Math.floor(((date.getMonth() + 1) % 12) / 3)];
 export const wardrobeOf = (data: AppData): Wardrobe => {

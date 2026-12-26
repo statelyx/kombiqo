@@ -10,7 +10,7 @@ import { dayLabel } from './place-sheet';
 import { remindersAvailable } from './reminders';
 import { Report, WEEKS_BACK, headline, mondayOf, newToo, reportWeek, weekText, weeklyReport } from './report';
 import { C, STAGE, T } from './theme';
-import { longUnworn } from './wardrobe-tools';
+import { forgottenPieces, waitingPieces } from './forgotten';
 import { WATER_GLASSES, tr } from './wellness';
 import { kcalText } from './wellness-ui';
 import { ToneBar, WeekRail } from './week-rail';
@@ -26,7 +26,7 @@ function foodText({ food }: Report) {
 export function ReportPage({ data, onClose, onWorn, onGarment, onRemind, ...on }: Props) {
   const today = turkeyDate(), current = mondayOf(today), [start, setStart] = useState(reportWeek), [sharing, setSharing] = useState(false), [picked, setPicked] = useState<string>(), [refused, setRefused] = useState(false);
   const report = useMemo(() => weeklyReport(data, start), [data, start]), { days, food, water, doses, moves } = report;
-  const shown = days.find(day => day.date === picked) ?? [...days].reverse().find(day => day.outfit) ?? days.find(day => day.planned), waiting = useMemo(() => longUnworn(data.items, today), [data.items, today]);
+  const shown = days.find(day => day.date === picked) ?? [...days].reverse().find(day => day.outfit) ?? days.find(day => day.planned), waiting = useMemo(() => forgottenPieces(waitingPieces(data, today))[0], [data, today]);
   const move = (by: number) => { setStart(addDays(start, by * 7)); setPicked(undefined); };
   return <FullPage title="Haftalık karnem" onClose={onClose}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Text style={[s.text, { flex: 1, color: C.muted }]}>{weekText(report.start, report.end)}{start === current ? ' · bu hafta' : ''}</Text>

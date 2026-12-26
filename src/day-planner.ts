@@ -15,9 +15,10 @@ export function planRange(plan: Pick<DayPlan, 'date' | 'time' | 'endTime'>) {
 }
 /** The forecast or typed weather of a plan, if it still counts. */
 const current = (weather?: Weather) => weather?.source === 'forecast' && (!weather.expiresAt || Date.parse(weather.expiresAt) <= Date.now()) ? undefined : weather;
+export const seasonNow = (date: string) => { const month = Number(date.slice(5, 7)); return month <= 2 || month === 12 ? 'Kış' : month <= 5 ? 'İlkbahar' : month <= 8 ? 'Yaz' : 'Sonbahar'; };
 /** What the person filled in about season and warmth, on top of what the stylist reads from the piece itself. */
 export function seasonBonus(date: string, temperature?: number) {
-  const month = Number(date.slice(5, 7)), season = month <= 2 || month === 12 ? 'Kış' : month <= 5 ? 'İlkbahar' : month <= 8 ? 'Yaz' : 'Sonbahar';
+  const season = seasonNow(date);
   const desired = temperature === undefined ? undefined : temperature < 12 ? 'Sıcak' : temperature > 24 ? 'Hafif' : 'Orta';
   return (item: Garment) => (item.seasons?.length ? item.seasons.includes(season) ? 1 : -2 : 0) + (desired && item.warmth === desired ? 1 : 0);
 }
@@ -44,10 +45,18 @@ const byTime = (a: DayPlan, b: DayPlan) => (a.date + a.time).localeCompare(b.dat
 export const upcoming = (data: AppData, now = new Date()): DayPlan[] => (data.plans ?? []).filter(plan => +planRange(plan).end > +now).sort(byTime);
 export const plansOn = (data: AppData, date: string): DayPlan[] => (data.plans ?? []).filter(plan => plan.date === date).sort(byTime);
 
-/** The outfit the person already settled for a day: what they wore, or the plan that comes first and is not over. */
+const inWash = (data: AppData, outfit?: Outfit) => !!outfit && data.items.some(item => item.laundry && outfit.itemIds.includes(item.id));
+/** Today's planned outfit that cannot be worn because a piece of it waits in the laundry basket. */
+export const heldUp = (data: AppData, now = new Date()): Outfit | undefined => data.worn?.date === turkeyDate(now) ? undefined : upcoming(data, now).find(plan => plan.date === turkeyDate(now) && inWash(data, plan.outfit))?.outfit;
+
+/**
+ * The outfit the person already settled for a day: what they wore, or the plan that comes first and is not over.
+ * Today an outfit with a piece in the laundry basket does not count; on a later day it may be clean again.
+ */
 export function settledOutfit(data: AppData, date: string, now = new Date()): Outfit | undefined {
   if (data.worn?.date === date) return data.worn.outfit;
-  return upcoming(data, now).find(plan => plan.date === date && plan.outfit)?.outfit;
+  const today = date === turkeyDate(now);
+  return upcoming(data, now).find(plan => plan.date === date && plan.outfit && !(today && inWash(data, plan.outfit)))?.outfit;
 }
 /** Puts an outfit on a day. Without a plan to join it becomes the outfit for the whole day and replaces the earlier one. */
 export function placeOutfit(data: AppData, outfit: Outfit, date: string, planId = `gun-${date}`): AppData {

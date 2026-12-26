@@ -67,7 +67,11 @@ import { useWeather } from './use-weather';
 import { WeekPage } from './week-page';
 import { C, T, applyTheme, themed } from './theme';
 import { knock } from './feel';
-import { longUnworn, markWorn, sendToWash } from './wardrobe-tools';
+import { markWorn } from './wardrobe-tools';
+import { basketOf, setLaundry } from './laundry';
+import { LaundryPage, UndressSheet } from './laundry-page';
+import { forgottenPieces, letRest, waitingPieces } from './forgotten';
+import { ForgottenPage } from './forgotten-page';
 import { OutfitWorkshop } from './outfit-workshop';
 
 type Tab = 'today' | 'wardrobe' | 'outfit' | 'wellness' | 'profile';
@@ -121,6 +125,7 @@ function Main() {
   const [shopping, setShopping] = useState(false);
   const [colours, setColours] = useState(false);
   const [cities, setCities] = useState(false);
+  const [basket, setBasket] = useState(false), [undress, setUndress] = useState<Outfit>(), [recall, setRecall] = useState<string>();
   const [filter, setFilter] = useState<Category | 'Tümü'>('Tümü');
   const [query, setQuery] = useState('');
   const [occasion, setOccasion] = useState<Occasion>('Günlük');
@@ -180,7 +185,7 @@ function Main() {
   // The first opening of a day starts with that day's outfit. Nobody is greeted on the day they arrive, or over a page they opened.
   const newcomer = useRef<boolean>(undefined);
   if (ready && newcomer.current === undefined) newcomer.current = !!welcome;
-  const busy = !!(held || editor || workshop || planning || placing || adding || importing || shopping || cities || colours || confirm || working || welcome || wide || editProfile || page || asked), canGreet = ready && !!data.profile && !!daily && data.worn?.date !== date && !busy;
+  const busy = !!(held || editor || workshop || planning || placing || adding || importing || shopping || cities || colours || basket || undress || recall || confirm || working || welcome || wide || editProfile || page || asked), canGreet = ready && !!data.profile && !!daily && data.worn?.date !== date && !busy;
   useEffect(() => {
     if (!canGreet) return;
     if (newcomer.current) { newcomer.current = false; void setGreeted(date); return; }
@@ -210,7 +215,8 @@ function Main() {
   // A piece opened from the full-screen wardrobe closes back into it.
   useEffect(() => { if (!held) back.current = false; }, [held]);
   const sport = useMemo(() => recommend(data.items, tastes(data), 'Spor', data.saved, data.rejected, data.feedback, data.profile?.brands, { profile: data.profile })[0], [data]);
-  const unworn = useMemo(() => longUnworn(data.items, date), [data.items, date]);
+  const outside = useMemo(() => weather && { temperature: weather.low, rain: weather.rain, wind: weather.wind }, [weather?.low, weather?.rain, weather?.wind]);
+  const resting = useMemo(() => waitingPieces(data, date, outside), [data, date, outside]), forgotten = forgottenPieces(resting), unworn = forgotten[0];
   // A single pass over the wardrobe, grouped by category, replaces per-rail rescans.
   const rails = useMemo(() => {
     const needle = query.toLocaleLowerCase('tr');
@@ -225,7 +231,7 @@ function Main() {
     return { groups, total: [...groups.values()].reduce((sum, list) => sum + list.length, 0), line: CATEGORIES.flatMap(category => groups.get(category) ?? []).filter(onShelf) };
   }, [data.items, filter, query, kind]);
   const kinds = useMemo(() => filter === 'Tümü' ? [] : kindsIn(data.items.filter(item => item.category === filter)), [data.items, filter]);
-  const demo = data.items.some(item => item.demo), rack = !listed && !stageFailed && (rails.line.length > 0 || !rails.total);
+  const washing = basketOf(data.items).length, demo = data.items.some(item => item.demo), rack = !listed && !stageFailed && (rails.line.length > 0 || !rails.total);
   const plain = useMemo(() => data.items.filter(item => !onShelf(item)), [data.items]);
   // Makes product pictures one after the other. A piece whose picture fails stays in the list with its own photo.
   // `quiet` is for pieces the app takes up by itself: only good news is told, and nothing at all about those that waited since an earlier day.
@@ -381,14 +387,14 @@ function Main() {
     {saveError && <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>Değişiklikler cihazına kaydedilemedi. Boş alanı kontrol et ve uygulamayı kapatmadan yeniden dene.</Text><Button secondary label="Kaydetmeyi yeniden dene" onPress={() => setSaveAttempt(value => value + 1)} /></View>}
     <HoldScroll ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       {tab === 'today' && <TodayPage data={data} daily={daily} weather={weather} updated={forecast?.fetchedAt} problem={problem} onRetry={() => { void retry(); }} hours={hours} look={look} onMorning={remindersAvailable && data.morning === undefined ? wanted => void changeMorning(wanted ? MORNING_TIME : '') : undefined} onHealth={() => openBalance('Sağlık')} onDose={key => setData(previous => previous.health ? { ...previous, health: toggleDose(previous.health, turkeyDate(), key) } : previous)} start={!data.items.length ? start : undefined} onWellness={changeWellness}
-        onWorn={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Giydiklerin kaydedildi. Kaç kez giydiğin parçaların sayfasında.'); }} onWash={outfit => { setData(previous => sendToWash(previous, outfit)); setNotice('Üstün ve altın çamaşırda. Temizlenince Gardırop › İçgörü’den geri al.'); }}
+        onWorn={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Giydiklerin kaydedildi. Kaç kez giydiğin parçaların sayfasında.'); }} onUndress={setUndress} onBasket={() => setBasket(true)} onWashed={outfit => { setData(previous => setLaundry(previous, outfit.itemIds, false)); setNotice('Seçtiğin kombin geri geldi.'); }}
         onChange={outfit => { if (outfit) discover({ occasion: outfit.occasion }); else openOutfits('Planım'); }} onTomorrow={() => setPage('tomorrow')} onReport={() => setPage('report')} onGarment={setHeld} onOpen={setWorkshop} onPlan={plan => setPlanning({ plan })} onMenu={() => openBalance('Menüm')} onBalance={() => openBalance('Bugün')} onSport={() => discover({ occasion: 'Spor' })} onCity={() => setCities(true)} onAdd={() => setAdding(true)} />}
       {tab === 'wardrobe' && <>
-        <PageHead title="Gardırobun"><RoundButton filled icon="add" label="Ekle" onPress={() => setAdding(true)} /></PageHead>
+        <PageHead title="Gardırobun">{data.items.length > 0 && <RoundButton icon="basket-outline" count={washing} label={washing ? `Kirli sepeti, ${washing} parça` : 'Kirli sepeti'} onPress={() => setBasket(true)} />}<RoundButton filled icon="add" label="Ekle" onPress={() => setAdding(true)} /></PageHead>
         <Segments options={WARDROBE} value={closet} onChange={setCloset} />
         {closet === 'Kapsüller' && <CapsulePage data={data} onChange={setData} onOpen={setWorkshop} onPlace={setPlacing} />}
         {closet === 'İçgörü' && <View style={{ marginBottom: 22 }}><Line icon="pricetag-outline" title="Bir şey almayı mı düşünüyorsun?" detail="Almadan önce sor: dolabında benzeri var mı, kaç kombin olur?" onPress={() => setShopping(true)} last /></View>}
-        {closet === 'İçgörü' && <Insight data={data} onGarment={setHeld} onCombine={item => discover({ item })} onClean={item => setData(previous => ({ ...previous, items: previous.items.map(entry => entry.id === item.id ? { ...entry, laundry: false } : entry) }))} />}
+        {closet === 'İçgörü' && <Insight data={data} onGarment={setHeld} waiting={resting} onForgotten={item => setRecall(item.id)} onBasket={() => setBasket(true)} />}
         {closet === 'Parçalarım' && !data.items.length && start}
         {closet === 'Parçalarım' && data.items.length > 0 && <>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>{(['Tümü', ...CATEGORIES] as const).map(category => <Chip key={category} label={category} selected={filter === category} onPress={() => { setFilter(category); setKind(undefined); }} />)}</ScrollView>
@@ -398,7 +404,7 @@ function Main() {
           {rack && rails.line.length > 0 && <><View style={{ marginTop: 6 }}><WardrobeStage items={rails.line} stage={theme.stage} paused={!!held || !!editor || !!welcome || wide || greeting} page={scroll.current ?? undefined} focus={fresh} onFocused={() => setFresh(undefined)} at={wideAt} tagged={tagged} onFull={() => setWide(true)} onOpen={setHeld} onFail={() => setStageFailed(true)} /></View><View style={s.sectionRow}><Text style={[s.meta, { flex: 1 }]}>Kaydırarak gez, dokunup eline al.</Text><Pressable accessibilityRole="button" onPress={() => { setListed(true); setQuery(''); }} style={s.viewSwitch}><Icon name="search-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Ara ve listele</Text></Pressable></View></>}
           {rack && helper}
           {demo && <View style={s.demoBanner}><Icon name="information-circle-outline" size={16} color={C.green} /><Text style={s.demoText}>Örnek parçalar gösteriliyor. Kendi kıyafetlerini ekleyebilirsin.</Text></View>}
-          {unworn && rack && <View style={[s.panel, { marginTop: 14, paddingVertical: 4, paddingHorizontal: 16 }]}><Line icon="time-outline" title={`${unworn.item.name}, ${unworn.days} gündür askıda`} detail="Onunla yeni bir kombin yap" action="Gör" actionLabel={`${unworn.item.name}, parçayı aç`} onAction={() => setHeld(unworn.item)} last /></View>}
+          {unworn && rack && <View style={[s.panel, { marginTop: 14, paddingVertical: 4, paddingHorizontal: 16 }]}><Line icon="time-outline" title={`${unworn.item.name}, ${unworn.days} gündür askıda`} detail={forgotten.length > 1 ? `Onu ve ${forgotten.length - 1} parçayı daha unutmuş olabilirsin` : 'Onunla yeni kombinlere bak'} action="Kombinleri" actionLabel={`${unworn.item.name}, yeni kombinleri gör`} onAction={() => setRecall(unworn.item.id)} last /></View>}
           {!rack && <>
             <View style={s.search}><Icon name="search-outline" size={18} color={C.muted} /><TextInput value={query} onChangeText={setQuery} placeholder="Gardırobunda ara" placeholderTextColor={C.muted} style={s.searchInput} accessibilityLabel="Gardırobunda ara" />{query.length > 0 && <Pressable onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Aramayı temizle"><Icon name="close-circle" size={18} color={C.muted} /></Pressable>}</View>
             {!stageFailed && rails.line.length > 0 && <View style={{ alignItems: 'flex-end' }}><Pressable accessibilityRole="button" onPress={() => { setListed(false); setQuery(''); }} style={s.viewSwitch}><Icon name="shirt-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Askıya dön</Text></Pressable></View>}
@@ -409,8 +415,8 @@ function Main() {
       {tab === 'outfit' && <>
         <PageHead title="Kombin">{style === 'Planım' && <RoundButton filled icon="add" label="Plan ekle" onPress={() => setPlanning({})} />}</PageHead>
         <Segments options={OUTFIT} value={style} onChange={setStyle} />
-        {style === 'Keşfet' && <Discover data={data} daily={daily} occasion={occasion} pinned={pinned} onOccasion={setOccasion} onPin={setPinned} onChange={setData} onPlace={setPlacing} onOpen={setWorkshop} onGarment={setHeld} onWardrobe={() => openWardrobe('Parçalarım')} onColours={() => setColours(true)} />}
-        {style === 'Haftam' && <WeekPage data={data} forecast={forecast} onChange={setData} onNotice={setNotice} onOpen={setWorkshop} onGarment={setHeld} onAdd={() => setAdding(true)} />}
+        {style === 'Keşfet' && <Discover data={data} daily={daily} occasion={occasion} pinned={pinned} onOccasion={setOccasion} onPin={setPinned} onChange={setData} onPlace={setPlacing} onOpen={setWorkshop} onGarment={setHeld} onWardrobe={() => openWardrobe('Parçalarım')} onBasket={() => setBasket(true)} onColours={() => setColours(true)} />}
+        {style === 'Haftam' && <WeekPage data={data} forecast={forecast} onChange={setData} onNotice={setNotice} onOpen={setWorkshop} onGarment={setHeld} onAdd={() => setAdding(true)} onBasket={() => setBasket(true)} />}
         {style === 'Planım' && <PlanPage data={data} onChange={setData} onNotice={setNotice} onPlan={(plan, day) => setPlanning({ plan, date: day })} />}
         {style === 'Kayıtlı' && <Saved data={data} onPlace={setPlacing} onOpen={setWorkshop} onRemove={saveOutfit} onGarment={setHeld} onDiscover={() => openOutfits('Keşfet')} />}
       </>}
@@ -435,7 +441,10 @@ function Main() {
   {data.profile && editProfile && <ProfileEditor profile={data.profile} body={bodyOf(data)} planned={!!data.wellness} onSave={(values, body) => { setData(previous => withBody({ ...previous, profile: { brands: [], ...previous.profile, ...values } }, body, turkeyDate())); setEditProfile(false); }} onClose={() => setEditProfile(false)} />}
   {workshop && <OutfitWorkshop outfit={workshop} data={data} onClose={() => { setWorkshop(null); setWorkshopPlan(undefined); }} onSave={outfit => { setData(previous => ({ ...previous, saved: [outfit, ...previous.saved.filter(entry => entry.id !== outfit.id)], plans: workshopPlan ? [...(previous.plans ?? []).filter(p => p.id !== workshopPlan.id), { ...workshopPlan, title: workshopPlan.title.trim() || 'Günün planı', outfit }].slice(-100) : previous.plans, rejected: previous.rejected.filter(id => id !== outfit.id) })); setNotice(workshopPlan ? 'Kombin gün planına ve kayıtlara eklendi.' : 'Kombin kaydedildi.'); setWorkshop(null); setWorkshopPlan(undefined); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Giydiklerin kaydedildi. Bugün sayfanda görünüyor.'); setWorkshop(null); setWorkshopPlan(undefined); }} />}
   {held && <GarmentPage item={held} items={rails.line} data={data} stage={theme.stage} studio={studio} canPress={pressAvailable} onShow={item => { wideAt.current = item.id; setHeld(item); }} onClose={() => { if (back.current) next(() => setWide(true)); setHeld(null); }} onEdit={item => { setHeld(null); next(() => setEditor(item)); }} onCombine={item => { setHeld(null); discover({ item }); }} onOpen={outfit => { setHeld(null); next(() => setWorkshop(outfit)); }}
-    onLaundry={(item, laundry) => setData(previous => ({ ...previous, items: previous.items.map(entry => entry.id === item.id ? { ...entry, laundry } : entry) }))} onStudio={item => { setHeld(null); next(() => askStudio([item])); }} onWanted={(item, wanted) => { setData(previous => ({ ...previous, items: previous.items.map(entry => entry.id === item.id ? { ...entry, wanted: wanted || undefined } : entry) })); }} />}
+    onLaundry={(item, laundry) => setData(previous => setLaundry(previous, [item.id], laundry))} onStudio={item => { setHeld(null); next(() => askStudio([item])); }} onWanted={(item, wanted) => { setData(previous => ({ ...previous, items: previous.items.map(entry => entry.id === item.id ? { ...entry, wanted: wanted || undefined } : entry) })); }} />}
+  {basket && <LaundryPage data={data} onChange={setData} onClose={() => setBasket(false)} />}
+  {undress && <UndressSheet outfit={undress} data={data} onClose={() => setUndress(undefined)} onDone={ids => { setData(previous => setLaundry(previous, ids, true)); setUndress(undefined); setNotice(`${ids.length} parça kirli sepetinde. Temizlenince Gardırop’taki sepetten askısına döndür.`); }} />}
+  {recall && <ForgottenPage data={data} pieces={forgotten.length ? forgotten : resting.slice(0, 2)} start={recall} weather={outside} onClose={() => setRecall(undefined)} onPlace={outfit => { setRecall(undefined); next(() => setPlacing(outfit)); }} onOpen={outfit => { setRecall(undefined); next(() => setWorkshop(outfit)); }} onGarment={item => { setRecall(undefined); next(() => setHeld(item)); }} onRest={item => setData(previous => letRest(previous, item.id))} />}
   {placing && <PlaceSheet data={data} onClose={() => setPlacing(undefined)} onPlace={(day, planId) => { setData(previous => placeOutfit(previous, placing, day, planId)); setPlacing(undefined); setNotice(day === date ? 'Bugünün kombini seçildi. Bugün sayfasında seni bekliyor.' : `${dayLabel(day)} için hazır. Kombin › Planım’da duruyor.`); }} />}
   {planning && <PlanEditor data={data} plan={planning.plan} date={planning.date} onClose={() => setPlanning(undefined)} onSave={plan => { setData(previous => ({ ...previous, plans: [...(previous.plans ?? []).filter(entry => entry.id !== plan.id), plan].slice(-100) })); setPlanning(undefined); setNotice(plan.date === date ? 'Planın Bugün sayfasında.' : 'Planın kaydedildi. Kombin › Planım’da duruyor.'); }} onDelete={id => { setData(previous => ({ ...previous, plans: previous.plans?.filter(entry => entry.id !== id) })); setPlanning(undefined); }} onOpen={(outfit, plan) => { setPlanning(undefined); next(() => { setWorkshopPlan(plan); setWorkshop(outfit); }); }} />}
   {adding && <BottomSheet title="Ne ekleyelim?" onClose={() => setAdding(false)}><View>
