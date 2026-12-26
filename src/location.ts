@@ -36,6 +36,8 @@ async function nameOf(lat: number, lon: number): Promise<string> {
 function soon<V>(work: Promise<V>, ms: number): Promise<V> {
   return new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new PlaceError('unknown')), ms); work.then(resolve, reject).finally(() => clearTimeout(timer)); });
 }
+/** The system's question alone; finding the place may take a while and can follow later. */
+export const allowLocation = () => Location.requestForegroundPermissionsAsync().then(answer => answer.granted, () => false);
 /** Finds the phone. Only `ask` may bring up the system's question; otherwise an earlier answer counts. */
 export async function locate(ask = false): Promise<Place> {
   await loadPlaces();

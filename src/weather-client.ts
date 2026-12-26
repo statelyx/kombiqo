@@ -30,3 +30,8 @@ async function tidy(current: string) {
   const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(PREFIX));
   if (keys.length > KEEP) await AsyncStorage.multiRemove(keys.filter(key => key !== current));
 }
+/**
+ * Whether the service can answer for any place, not only for the cities it has always known. Asked with a fixed point in Ankara,
+ * so that nobody is asked for their location while it would bring no weather.
+ */
+export const anyPlaceWorks = () => fetchWeather({ name: '', lat: 39.95, lon: 32.85, here: true }).then(() => true, () => false);
