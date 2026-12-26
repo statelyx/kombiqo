@@ -8,6 +8,7 @@ import { requestPress, showing, Similar } from './press-domain';
 type CutoutModule = {
   isSupported(): boolean;
   removeBackground(image: string, pair: boolean, part: string | null): Promise<string>;
+  onWhite?(image: string): Promise<string>;
   readOutfit?(image: string): Promise<OutfitPiece[]>;
   productPicture?(image: string, kind: string, hanger: string | null, clips: boolean, pose: number): Promise<string>;
   coverLogos?(cutout: string): Promise<string>;
@@ -24,6 +25,8 @@ export async function removeBackground(image: string, pair = false, part?: Part)
   if (!native || !cutoutAvailable) throw new Error(cutoutHint);
   return native.removeBackground(photoUri(image), pair, part ?? null);
 }
+/** The picture on a white ground, where it had none. */
+export async function onWhite(image: string): Promise<string> { return native?.onWhite ? native.onWhite(image) : image; }
 /** Everything the person in the photo wears. Empty when there is no person. */
 export async function readOutfit(image: string): Promise<OutfitPiece[]> {
   return cutoutAvailable && native?.readOutfit ? native.readOutfit(photoUri(image)) : [];

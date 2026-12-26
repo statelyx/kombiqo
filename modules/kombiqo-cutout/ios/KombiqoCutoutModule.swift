@@ -48,6 +48,22 @@ public class KombiqoCutoutModule: Module {
       return false
     }
 
+    // A copied product picture often has no ground. Saved as a photo that ground could turn black, which hides dark clothes.
+    AsyncFunction("onWhite") { (source: String) -> String in
+      let image = try loadImage(source, longestSide: 1536)
+      let area = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 1
+      format.opaque = true
+      let flat = UIGraphicsImageRenderer(size: area.size, format: format).image { context in
+        UIColor.white.setFill()
+        context.fill(area)
+        UIImage(cgImage: image).draw(in: area)
+      }
+      guard let data = flat.jpegData(compressionQuality: 0.95) else { throw CutoutError("Fotoğraf hazırlanamadı.") }
+      return "data:image/jpeg;base64," + data.base64EncodedString()
+    }
+
     // Expo runs synchronous AsyncFunction bodies on a background queue.
     AsyncFunction("removeBackground") { (source: String, pair: Bool, part: String?) -> String in
       guard #available(iOS 17.0, *) else {

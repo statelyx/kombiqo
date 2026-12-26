@@ -14,7 +14,7 @@ import { linkAvailable } from './link-view';
 import { localEvidence } from './local-analysis';
 import { OutfitRack, partsOf } from './outfit-rack';
 import { Big, FullPage, Section, s } from './page-ui';
-import { Pasted, PasteButton } from './paste-button';
+import { Pasted, PasteButton, UNREAD } from './paste-button';
 import { readImage } from './photo-input';
 import { persistPhoto } from './photos';
 import type { Found } from './product-finder';
@@ -63,11 +63,11 @@ export function ShoppingCheck({ data, onClose, onWant }: { data: AppData; onClos
       if (!result.canceled) await start((await readImage(result.assets[0].uri)).image);
     } catch { setNotice('Fotoğraf açılamadı. Tekrar deneyebilirsin.'); }
   }
-  async function paste({ image, text }: Pasted) {
+  async function paste({ image, text, unread }: Pasted) {
     setNotice('');
     const address = !image && text ? findLink(text) : undefined;
     if (address && linkAvailable) { setLink(address); return; }
-    if (!image) { setNotice(address ? 'Ürün linki yalnızca telefondaki uygulamada açılır.' : 'Kopyalanmış bir ürün linki veya görsel bulamadım. Mağazada Paylaş’a, sonra Kopyala’ya dokun ve buraya dön.'); return; }
+    if (!image) { setNotice(unread ? UNREAD : address ? 'Ürün linki yalnızca telefondaki uygulamada açılır.' : 'Kopyalanmış bir ürün linki veya görsel bulamadım. Mağazada Paylaş’a, sonra Kopyala’ya dokun ve buraya dön.'); return; }
     try { await start((await readImage(image)).image); } catch { setNotice('Kopyaladığın görsel açılamadı. Galerine kaydedip oradan seçebilirsin.'); }
   }
 

@@ -1,23 +1,29 @@
-import React from 'react';
-import { Platform, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Big } from './page-ui';
-import { C, T } from './theme';
 
-export type Pasted = { image?: string; text?: string };
-// Apple's own button: pressing it is the permission, so iPhone does not ask again.
-const NATIVE = Platform.OS === 'ios' && Clipboard.isPasteButtonAvailable;
+/** `unread`: a picture was copied, but the phone did not hand it over. */
+export type Pasted = { image?: string; text?: string; unread?: boolean };
+export const UNREAD = 'Kopyaladığın görseli okuyamadım. iPhone sorarsa “Yapıştırmaya İzin Ver”i seç. Yine olmazsa görseli galerine kaydedip oradan seç.';
 
-/** Pastes a copied picture, or the link of a product. */
+export async function readClipboard(): Promise<Pasted> {
+  const image = await Clipboard.getImageAsync({ format: 'png' }).catch(() => null);
+  if (image?.data) return { image: image.data };
+  const text = await Clipboard.getStringAsync().catch(() => '') || (Platform.OS === 'ios' ? await Clipboard.getUrlAsync().catch(() => null) : null) || '';
+  return { text, unread: !text && await Clipboard.hasImageAsync().catch(() => false) };
+}
+
+/**
+ * Pastes a copied picture, or the link of a product. Always our own button: Apple's paste control saves the permission
+ * question, but iOS decides whether to draw it, and on an iPhone it left an empty place on this screen.
+ */
 export function PasteButton({ onPaste, disabled = false }: { onPaste: (pasted: Pasted) => void; disabled?: boolean }) {
+  const reading = useRef(false), [waits, setWaits] = useState(false);
   async function read() {
-    try {
-      const image = await Clipboard.getImageAsync({ format: 'png' }).catch(() => null);
-      if (image?.data) { onPaste({ image: image.data }); return; }
-      onPaste({ text: await Clipboard.getStringAsync().catch(() => '') });
-    } catch { onPaste({}); }
+    if (reading.current) return;
+    reading.current = true; setWaits(true);
+    try { onPaste(await readClipboard()); } finally { reading.current = false; setWaits(false); }
   }
-  if (!NATIVE) return <Big secondary label="Yapıştır" icon="clipboard-outline" disabled={disabled} onPress={() => { void read(); }} />;
-  return <View pointerEvents={disabled ? 'none' : 'auto'} style={{ opacity: disabled ? .45 : 1 }}><Clipboard.ClipboardPasteButton accessibilityLabel="Kopyaladığın görseli veya linki yapıştır" acceptedContentTypes={['image', 'url', 'plain-text']} imageOptions={{ format: 'png' }} displayMode="iconAndLabel" cornerStyle="large" backgroundColor={C.ink} foregroundColor={C.white}
-    onPress={data => onPaste(data.type === 'image' ? { image: data.data } : { text: data.text })} style={{ width: '100%', height: 50, borderRadius: T.r(15) } as object} /></View>;
+  return <Big secondary label={waits ? 'Yapıştırılıyor…' : 'Yapıştır'} icon="clipboard-outline" disabled={disabled || waits} onPress={() => { void read(); }} />;
 }

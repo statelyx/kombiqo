@@ -18,7 +18,7 @@ import { linkAvailable } from './link-view';
 import { localEvidence } from './local-analysis';
 import { OutfitPick } from './outfit-pick';
 import { Big, IconName, RoundButton, s as p } from './page-ui';
-import { Pasted, PasteButton } from './paste-button';
+import { Pasted, PasteButton, UNREAD } from './paste-button';
 import { PhotoBrush } from './photo-brush';
 import { readImage } from './photo-input';
 import { persistPhoto } from './photos';
@@ -188,12 +188,12 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
       if (other) { setSecond({ image, original: image, cutout: false, angle: 'main' }); setStage(''); } else await start(image);
     } catch { setStage(''); setError('Fotoğraf açılamadı. Fotoğraf erişimini kontrol edip tekrar dene.'); }
   }
-  async function paste({ image, text }: Pasted) {
+  async function paste({ image, text, unread }: Pasted) {
     if (busy) return;
     setError('');
     const address = !image && text ? findLink(text) : undefined;
     if (address && linkAvailable) { setLink(address); return; }
-    if (!image) { setError(address ? 'Ürün linki yalnızca telefondaki uygulamada açılır.' : 'Kopyalanmış bir görsel veya ürün linki bulamadım. Görselin üzerine basılı tut, Kopyala de, sonra buraya dön.'); return; }
+    if (!image) { setError(unread ? UNREAD : address ? 'Ürün linki yalnızca telefondaki uygulamada açılır.' : 'Kopyalanmış bir görsel veya ürün linki bulamadım. Görselin üzerine basılı tut, Kopyala de, sonra buraya dön.'); return; }
     try { setStage('Görsel açılıyor…'); await start((await readImage(image)).image, undefined, true); }
     catch { setStage(''); setError('Kopyaladığın görsel açılamadı. Görseli galerine kaydedip oradan seçebilirsin.'); }
   }
