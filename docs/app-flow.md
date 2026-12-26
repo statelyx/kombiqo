@@ -44,4 +44,6 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 - Bütün hareket tek bir kaydırma değerinden türetilir ve iPhone'da ekran kartında yürür. “Hareketi Azalt” açıksa salınım ve giriş hareketleri yapılmaz.
 - Tabaktaki kalori aralığı Dengem'in kendi hesabıdır (`mealText`), elle yazılmış sayı değildir. Tanıtımda reklam, üyelik, abonelik veya verinin nerede durduğu hakkında söz verilmez (kullanıcı, 26 Aralık 2026: ileride reklam alınabilir).
 - İkinci sayfada kıyafetlere veya “Başka göster”e dokununca kombin değişir (`LOOKS`). Son sayfadaki askıda önceki sayfalar üç etiket olarak geri gelir; kombin etiketi kişinin bıraktığı kombini gösterir.
+- Cinsiyet sorusundaki kadın ve erkek çizimleri `people.tsx` içindedir; boyları ekranda kalan yere göre büyür. Tarz sayfasında renkler tek sıradır ve yana kayar. Sayfanın düğmenin altında devamı varsa alt kenar solar ve bir ok görünür.
+- Koşan ışık (`Glow`) düz renkli halkalardan yapılır: dışa doğru saydamlaşan degrade iPhone'da parlak ortasını kaybediyordu (1.9.0).
 - Cevapları `welcome-data.ts` uygular. Boy ve kilonun tek yeri vardır: plan varsa Dengem, yoksa `profile.body`; okumak için `bodyOf`. Boy değişince sağlıksız kalan hedef `fitTarget` ile en yakın sağlıklı değere çekilir.
