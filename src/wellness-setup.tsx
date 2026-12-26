@@ -26,11 +26,11 @@ const QUICK: Record<Slot, string[]> = {
   'Ara öğün': ['elma', 'muz', 'ceviz', 'tostKasarli', 'biskuvi', 'kahve'],
 };
 const HINT: Record<Slot, string> = { 'Kahvaltı': 'Örneğin 2 yumurta, peynir, çay', 'Öğle': 'Örneğin tavuk döner, ayran', 'Akşam': 'Örneğin köfte, pilav, cacık', 'Ara öğün': 'Örneğin elma, 5 badem' };
-const label = () => ({ marginTop: 14, fontSize: 13, color: C.green });
-function Small({ name, on, onPress, disabled }: { name: string; on: boolean; onPress: () => void; disabled?: boolean }) {
+export const label = () => ({ marginTop: 14, fontSize: 13, color: C.green });
+export function Small({ name, on, onPress, disabled }: { name: string; on: boolean; onPress: () => void; disabled?: boolean }) {
   return <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled }} accessibilityLabel={name} disabled={disabled} onPress={onPress} style={{ flex: 1, minHeight: 46, borderRadius: T.r(14), borderWidth: 1, borderColor: on ? C.ink : C.line, backgroundColor: on ? C.ink : C.bg, alignItems: 'center', justifyContent: 'center' }}><Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: on ? C.white : C.muted }}>{name}</Text></Pressable>;
 }
-const Week = ({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) => <View style={{ flexDirection: 'row', gap: 5 }}>{DAYS.map((name, day) => <Small key={name} name={name} on={days.includes(day)} onPress={() => onChange(toggleValue(days, day))} />)}</View>;
+export const Week = ({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) => <View style={{ flexDirection: 'row', gap: 5 }}>{DAYS.map((name, day) => <Small key={name} name={name} on={days.includes(day)} onPress={() => onChange(toggleValue(days, day))} />)}</View>;
 
 /** The three questions behind the programme: the person, their table, their time. With `only`, just one of them. */
 export function Setup({ value, age: profileAge, only, onSave, onClose }: { value?: Wellness; age?: number; only?: Step; onSave: (w: Omit<Wellness, 'weights' | 'days'>, kg: number) => void; onClose: () => void }) {

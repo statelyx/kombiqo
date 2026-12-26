@@ -1,3 +1,4 @@
+import { Health, isHealth } from './health';
 import type { DayPlan } from './day-planner';
 import { Wellness, isWellness } from './wellness';
 export const CATEGORIES = ['Üstler', 'Altlar', 'Dış giyim', 'Ayakkabılar', 'Elbiseler', 'Çantalar', 'Aksesuarlar'] as const;
@@ -13,7 +14,7 @@ export type Outfit = { id: string; itemIds: string[]; occasion: Occasion; title:
 export type Preferences = { styles: Style[]; exploration: boolean; fits: Fit[]; /** Looks the person picked by name, ids from DIRECTIONS in stylist.ts. */ directions?: string[] };
 export type Profile = { name: string; age?: number; gender: string; brands: string[]; collections?: string[]; coverage?: string; occasions?: Occasion[] };
 export type Feedback = { id: string; styles: Style[]; liked: boolean; reason?: string };
-export type AppData = { version: 1; items: Garment[]; preferences: Preferences; saved: Outfit[]; rejected: string[]; onboarded: boolean; profile?: Profile; feedback?: Feedback[]; trips?: { id: string; name: string; outfits: Outfit[]; packed?: string[]; /** The dates of a trip and the weather its outfits were made for. */ days?: { date: string; outfitId: string; weather?: { low: number; high: number; rain: boolean; source: 'forecast' | 'climate' } }[] }[]; plans?: DayPlan[]; onlineAnalysis?: boolean; onlinePress?: boolean; reminderHour?: number; wellness?: Wellness; weatherCity?: string; design?: Style; /** Colour set picked by hand, an id from palettes.ts; without it the style brings its own. */ color?: string; worn?: { date: string; outfit: Outfit } };
+export type AppData = { version: 1; items: Garment[]; preferences: Preferences; saved: Outfit[]; rejected: string[]; onboarded: boolean; profile?: Profile; feedback?: Feedback[]; trips?: { id: string; name: string; outfits: Outfit[]; packed?: string[]; /** The dates of a trip and the weather its outfits were made for. */ days?: { date: string; outfitId: string; weather?: { low: number; high: number; rain: boolean; source: 'forecast' | 'climate' } }[] }[]; plans?: DayPlan[]; onlineAnalysis?: boolean; onlinePress?: boolean; reminderHour?: number; wellness?: Wellness; health?: Health; weatherCity?: string; design?: Style; /** Colour set picked by hand, an id from palettes.ts; without it the style brings its own. */ color?: string; worn?: { date: string; outfit: Outfit } };
 export const COLORS = [{ name: 'Ekru', hex: '#E7DFD0' }, { name: 'Lacivert', hex: '#19243B' }, { name: 'Gri', hex: '#858585' }, { name: 'Siyah', hex: '#343432' }, { name: 'Mavi', hex: '#819BAD' }, { name: 'Kahve', hex: '#826652' }, { name: 'Yeşil', hex: '#7B8469' }, { name: 'Beyaz', hex: '#F4F2ED' }, { name: 'Pembe', hex: '#CEA5A1' }, { name: 'Bordo', hex: '#824B52' }, { name: 'Kırmızı', hex: '#B23A3A' }, { name: 'Turuncu', hex: '#C9763F' }, { name: 'Sarı', hex: '#D9B650' }, { name: 'Mor', hex: '#7A6391' }];
 export const DEFAULT_PREFERENCES: Preferences = { styles: ['Minimal', 'Sokak stili'], fits: ['Düz', 'Bol'], exploration: true };
 export const DEMO_ITEMS: Garment[] = [
@@ -130,6 +131,7 @@ const isStoredData = (data: any, version: number) =>
   (data.design === undefined || STYLES.includes(data.design)) &&
   (data.reminderHour === undefined || (Number.isInteger(data.reminderHour) && data.reminderHour >= 0 && data.reminderHour <= 23)) &&
   (data.wellness === undefined || isWellness(data.wellness)) &&
+  (data.health === undefined || isHealth(data.health)) &&
   (data.profile?.collections === undefined || (Array.isArray(data.profile.collections) && data.profile.collections.every((value: any) => typeof value === 'string')));
 
 export type StoredRead = { data: AppData; notice?: string; preserved?: string };

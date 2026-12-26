@@ -19,6 +19,8 @@ import { PlanEditor } from './plan-editor';
 import { dayLabel, PlaceSheet } from './place-sheet';
 import { WellnessPage, WellnessView } from './wellness-page';
 import type { Wellness } from './wellness';
+import { HealthPage } from './health-page';
+import { emptyHealth, toggleDose } from './health';
 import { CITIES, DayPlan, Forecast, placeOutfit, turkeyDate } from './day-planner';
 import { Answers, Start, Welcome } from './welcome';
 import { Chip } from './feature-ui';
@@ -26,7 +28,7 @@ import { Settings, SettingsSection } from './settings';
 import { dailyLooks, dailyOutfits } from './daily';
 import { fetchWeather } from './weather-client';
 import { syncWidget } from './widget';
-import { onReminderOpened, requestReminderPermission, syncReminder } from './reminders';
+import { onReminderOpened, requestReminderPermission, syncDoses, syncReminder } from './reminders';
 import { AppData, CATEGORIES, Category, DEMO_ITEMS, Garment, Occasion, Outfit, createBackup, emptyData, parseBackup, recommend, removeItem, saveItem, tastes } from './domain';
 import { GarmentArt } from './garment-art';
 import { ErrorBoundary } from './error-boundary';
@@ -130,6 +132,9 @@ function Main() {
     return () => { active = false; };
   }, [data, ready, saveAttempt]);
   useEffect(() => { if (ready) syncReminder(data.reminderHour).catch(() => setNotice('Hatırlatma ayarlanamadı. Ayarlar’dan yeniden dene.')); }, [ready, data.reminderHour]);
+  // Taken doses matter too: a course that ends has one reminder per dose. Coming back to the app renews what did not fit before.
+  const [woken, setWoken] = useState(0), [dosesUntil, setDosesUntil] = useState<string>();
+  useEffect(() => { if (!ready) return; const timer = setTimeout(() => { syncDoses(data.health).then(setDosesUntil).catch(() => setNotice('İlaç hatırlatmaları ayarlanamadı. Uygulamayı kapatıp yeniden aç.')); }, 400); return () => clearTimeout(timer); }, [ready, data.health, woken]);
   // The widget is a convenience: a failed refresh must not interrupt the app.
   useEffect(() => { if (!ready) return; const timer = setTimeout(() => { syncWidget(data, forecast).catch(() => {}); }, 800); return () => clearTimeout(timer); }, [ready, data, forecast]);
   // Refresh the forecast when the city changes and whenever the app comes back to the front.
@@ -144,11 +149,11 @@ function Main() {
     const listener = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
     return () => { active = false; listener.remove(); };
   }, [ready, data.weatherCity]);
-  useEffect(() => ready ? onReminderOpened(() => openOutfits('Planım')) : undefined, [ready]);
+  useEffect(() => ready ? onReminderOpened(what => what === 'dose' ? openBalance('Sağlık') : openOutfits('Planım')) : undefined, [ready]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(''), 6000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => { scroll.current?.scrollTo(0); }, [tab, closet, style, balance, settings]);
   // An app that comes back on another day shows that day.
-  const [woken, setWoken] = useState(0), rest = useRef('');
+  const rest = useRef('');
   useEffect(() => { const listener = AppState.addEventListener('change', state => { if (state !== 'active') return; if (rest.current === 'soon') rest.current = ''; setWoken(value => value + 1); }); return () => listener.remove(); }, []);
   // The date is part of what is shown, so the day also changes in an app that stays open.
   const date = turkeyDate();
@@ -332,7 +337,7 @@ function Main() {
     {loadWarning ? <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>{loadWarning}</Text><Button secondary label="Anladım" onPress={() => setLoadWarning('')} /></View> : null}
     {saveError && <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>Değişiklikler cihazına kaydedilemedi. Boş alanı kontrol et ve uygulamayı kapatmadan yeniden dene.</Text><Button secondary label="Kaydetmeyi yeniden dene" onPress={() => setSaveAttempt(value => value + 1)} /></View>}
     <HoldScroll ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      {tab === 'today' && <TodayPage data={data} daily={daily} weather={weather} hours={hours} look={look} start={!data.items.length ? start : undefined} onWellness={changeWellness}
+      {tab === 'today' && <TodayPage data={data} daily={daily} weather={weather} hours={hours} look={look} onHealth={() => openBalance('Sağlık')} onDose={key => setData(previous => previous.health ? { ...previous, health: toggleDose(previous.health, turkeyDate(), key) } : previous)} start={!data.items.length ? start : undefined} onWellness={changeWellness}
         onWorn={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Giydiklerin kaydedildi. Kaç kez giydiğin parçaların sayfasında.'); }} onWash={outfit => { setData(previous => sendToWash(previous, outfit)); setNotice('Üstün ve altın çamaşırda. Temizlenince Gardırop › İçgörü’den geri al.'); }}
         onChange={outfit => { if (outfit) discover({ occasion: outfit.occasion }); else openOutfits('Planım'); }} onWeek={() => openOutfits('Haftam')} onGarment={setHeld} onOpen={setWorkshop} onPlan={plan => setPlanning({ plan })} onMenu={() => openBalance('Menüm')} onBalance={() => openBalance('Bugün')} onSport={() => discover({ occasion: 'Spor' })} onCity={() => setCities(true)} onAdd={() => setAdding(true)} />}
       {tab === 'wardrobe' && <>
@@ -367,13 +372,14 @@ function Main() {
         {style === 'Planım' && <PlanPage data={data} onChange={setData} onNotice={setNotice} onPlan={(plan, day) => setPlanning({ plan, date: day })} />}
         {style === 'Kayıtlı' && <Saved data={data} onPlace={setPlacing} onOpen={setWorkshop} onRemove={saveOutfit} onGarment={setHeld} onDiscover={() => openOutfits('Keşfet')} />}
       </>}
-      {tab === 'wellness' && <WellnessPage view={balance} onView={setBalance} value={data.wellness} age={data.profile?.age} sport={sport && <OutfitRack parts={partsOf(sport, data.items)} height={112} />} onChange={change => setData(previous => ({ ...previous, wellness: change(previous.wellness) }))} onConfirm={setConfirm} onNotice={setNotice} onSportOutfit={() => discover({ occasion: 'Spor' })} />}
+      {tab === 'wellness' && <WellnessPage view={balance} onView={setBalance} value={data.wellness} age={data.profile?.age} sport={sport && <OutfitRack parts={partsOf(sport, data.items)} height={112} />} onChange={change => setData(previous => ({ ...previous, wellness: change(previous.wellness) }))} onConfirm={setConfirm} onNotice={setNotice} onSportOutfit={() => discover({ occasion: 'Spor' })}
+        health={<HealthPage value={data.health} until={dosesUntil} onChange={change => setData(previous => ({ ...previous, health: change(previous.health ?? emptyHealth()) }))} onSync={() => setWoken(value => value + 1)} onConfirm={setConfirm} onNotice={setNotice} />} />}
       {tab === 'profile' && !settings && <ProfilePage data={data} stage={theme.stage} onChange={setData} onEdit={() => setEditProfile(true)} onAgain={() => setAgain(true)} onSettings={setSettings} onNumber={what => what === 'saved' ? openOutfits('Kayıtlı') : openWardrobe(what === 'worn' ? 'İçgörü' : 'Parçalarım')} onResetLearned={() => { setData(previous => ({ ...previous, feedback: [] })); setNotice('Öğrenilen beğeniler sıfırlandı.'); }} />}
       {tab === 'profile' && settings && <Settings section={settings} press={!!data.onlinePress} onPress={onlinePress => setData(previous => ({ ...previous, onlinePress }))} online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => setSettings(undefined)} onNotice={setNotice}
         onExport={exportBackup} onRestoreFile={restoreFromFile} onCopy={copyBackup} onRestoreClipboard={restoreFromClipboard}
         onRestoreHidden={() => { setData(previous => ({ ...previous, rejected: [] })); setNotice('Gizlenen öneriler geri getirildi.'); }}
         onRemoveDemo={() => setConfirm({ title: 'Örnek gardırop kaldırılsın mı?', label: 'Kaldır', body: 'Kendi eklediğin parçalar kalacak. Örnek parçaları içeren kayıtlı kombinler de kaldırılacak.', action: () => setData(previous => previous.items.filter(item => item.demo).reduce((next, item) => removeItem(next, item.id), previous)) })}
-        onDeleteAll={() => setConfirm({ title: 'Tüm verilerin silinsin mi?', label: 'Kalıcı olarak sil', body: 'Kıyafetlerin, fotoğrafların, kombinlerin, planların, profilin ve beslenme kayıtların bu cihazdan silinecek. Paylaştığın yedek dosyaları etkilenmez. Bu işlem geri alınamaz.', action: deleteEverything })} />}
+        onDeleteAll={() => setConfirm({ title: 'Tüm verilerin silinsin mi?', label: 'Kalıcı olarak sil', body: 'Kıyafetlerin, fotoğrafların, kombinlerin, planların, profilin, beslenme, ilaç ve vitamin kayıtların bu cihazdan silinecek. Paylaştığın yedek dosyaları etkilenmez. Bu işlem geri alınamaz.', action: deleteEverything })} />}
     </HoldScroll>
     {notice ? <Pressable onPress={() => setNotice('')} accessibilityRole="button" accessibilityLabel="Bildirimi kapat" style={s.toast}><Text accessibilityLiveRegion="polite" style={s.toastText}>{notice}</Text><Icon name="close" color={C.white} size={18} /></Pressable> : null}
     <View style={s.nav}>{NAV.map(entry => <Pressable key={entry.id} onPress={() => changeTab(entry.id)} accessibilityRole="tab" accessibilityState={{ selected: tab === entry.id }} style={s.navItem}><View style={[s.navIcon, tab === entry.id && s.navIconActive]}><Icon name={entry.icon} color={tab === entry.id ? C.coral : C.muted} size={22} /></View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[s.navText, tab === entry.id && { color: C.coral }]}>{entry.label}</Text></Pressable>)}</View>

@@ -20,7 +20,9 @@ import { Setup, Step } from './wellness-setup';
 import { CATALOG, Check, Primary, Round, Sheet, Tile, entryId, f, kcalText, range, suggest } from './wellness-ui';
 
 const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-export const VIEWS = ['Bugün', 'Menüm', 'Hedefim'] as const;
+export const VIEWS = ['Bugün', 'Menüm', 'Hedefim', 'Sağlık'] as const;
+// Medicines need no calorie plan, so they are there before one is made and when none is offered.
+const SHORT_VIEWS = ['Bugün', 'Sağlık'] as const;
 export type WellnessView = typeof VIEWS[number];
 const SOURCES: [string, string][] = [
   ['Mifflin ve ark. 1990, dinlenme enerjisi formülü', 'https://pubmed.ncbi.nlm.nih.gov/2305711/'],
@@ -31,15 +33,21 @@ const SOURCES: [string, string][] = [
 ];
 const shortDate = (date: string) => prettyDate(date).replace(/ \d{4}$/, '');
 type Confirm = { title: string; body: string; label: string; action: () => void };
-type Props = { view: WellnessView; onView: (view: WellnessView) => void; value?: Wellness; age?: number; onChange: (change: (previous?: Wellness) => Wellness | undefined) => void; onConfirm: (confirm: Confirm) => void; onNotice: (text: string) => void; sport?: React.ReactNode; onSportOutfit: () => void };
+type Props = { view: WellnessView; onView: (view: WellnessView) => void; value?: Wellness; age?: number; onChange: (change: (previous?: Wellness) => Wellness | undefined) => void; onConfirm: (confirm: Confirm) => void; onNotice: (text: string) => void; sport?: React.ReactNode; onSportOutfit: () => void; /** The medicine plan, kept apart from the calorie records. */ health: React.ReactNode };
 
-export function WellnessPage({ view, onView, sport, value, age, onChange, onConfirm, onNotice, onSportOutfit }: Props) {
+export function WellnessPage({ view, onView, sport, health, value, age, onChange, onConfirm, onNotice, onSportOutfit }: Props) {
   const [editing, setEditing] = useState<Step | 'hepsi'>();
   const today = turkeyDate();
   const update = (change: (w: Wellness) => Wellness) => onChange(previous => previous && change(previous));
   const setup = editing && <Setup value={value} age={age} only={editing === 'hepsi' ? undefined : editing} onClose={() => setEditing(undefined)} onSave={(next, kg) => { onChange(previous => { const w = { ...next, weights: previous?.weights ?? [], days: previous?.days ?? {} }; return previous && currentWeight(previous) === kg ? w : logWeight(w, today, kg); }); setEditing(undefined); }} />;
+  if (view === 'Sağlık') return <>
+    <Heading title="Dengem" body="İlaçların ve vitaminlerin, günü gününe." />
+    <Segments options={value && guided(value) ? VIEWS : SHORT_VIEWS} value={view} onChange={onView} />
+    {health}
+  </>;
   if (!value) return <>
     <Heading title="Dengeni bul" body="Üstündeki kadar, kendini nasıl hissettiğin de önemli." />
+    <Segments options={SHORT_VIEWS} value="Bugün" onChange={onView} />
     <View style={[f.panel, { backgroundColor: C.warmPanel, borderRadius: T.r(25), marginTop: 22 }]}>
       <Text style={[f.title, T.title(30)]}>{'Boyun, kilon, hedefin.\nGerisini birlikte planlayalım.'}</Text>
       {([['flame-outline', 'Günlük kalori ihtiyacın'], ['restaurant-outline', 'Alıştığın öğünlerden kurulan haftalık menü'], ['time-outline', 'Boş saatlerine sığan kısa antrenmanlar'], ['flag-outline', 'Hedefine yaklaşık ne kadar sürede ulaşacağın']] as const).map(([icon, label]) => <View key={label} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}><Ionicons name={icon} size={20} color={C.coral} /><Text style={[f.text, { flex: 1 }]}>{label}</Text></View>)}
@@ -49,7 +57,7 @@ export function WellnessPage({ view, onView, sport, value, age, onChange, onConf
   const full = guided(value);
   return <>
     <Heading title="Dengem" body={full ? `Hedefin: ${GOALS[value.goal].toLocaleLowerCase('tr')}${value.target ? ` · ${tr(value.target)} kg` : ''}` : 'Küçük alışkanlıklar, iyi günler.'} />
-    {full && <Segments options={VIEWS} value={view} onChange={onView} />}
+    <Segments options={full ? VIEWS : SHORT_VIEWS} value={full ? view : 'Bugün'} onChange={onView} />
     {!full && <View style={f.panel}><Text style={f.text}>{value.age < 18 ? '18 yaşından küçükler için kalori veya kilo hedefi hazırlamıyoruz. Beslenmenle ilgili soruların için bir doktora veya diyetisyene danış.' : 'Bu dönemde kalori ve kilo hedefini doktorun veya diyetisyeninle belirlemen gerekir. Burada günlük alışkanlıklarını takip edebilirsin.'}</Text><Action label="Bilgilerimi düzenle" onPress={() => setEditing('hepsi')} /></View>}
     {(!full || view === 'Bugün') && <Today w={value} date={today} full={full} update={update} sport={sport} onSportOutfit={onSportOutfit} />}
     {full && view === 'Menüm' && <Program w={value} today={today} update={update} onEdit={setEditing} onNotice={onNotice} />}

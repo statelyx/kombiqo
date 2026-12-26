@@ -10,11 +10,12 @@ import type { Look } from './look';
 import { Big, Line, PageHead, Section, s } from './page-ui';
 import { OutfitRack } from './outfit-rack';
 import { dayLog, editDay, guided, nextMeal, targets, toggleMeal, total, WATER_GLASSES, Wellness, workoutOn } from './wellness';
+import { detailText, dosesOn } from './health';
 import { C, T } from './theme';
 
 type Props = {
   data: AppData; daily?: DailyOutfit; weather?: DayWeather; hours: Hour[]; look: Look; start?: React.ReactNode;
-  onWellness: (change: (previous: Wellness) => Wellness) => void; onWorn: (outfit: Outfit) => void; onWash: (outfit: Outfit) => void;
+  onWellness: (change: (previous: Wellness) => Wellness) => void; onHealth: () => void; onDose: (key: string) => void; onWorn: (outfit: Outfit) => void; onWash: (outfit: Outfit) => void;
   onChange: (outfit?: Outfit) => void; onWeek: () => void; onGarment: (item: Garment) => void; onOpen: (outfit: Outfit) => void; onPlan: (plan?: DayPlan) => void;
   onMenu: () => void; onBalance: () => void; onSport: () => void; onCity: () => void; onAdd: () => void;
 };
@@ -32,6 +33,7 @@ export function TodayPage({ data, daily, weather, hours, look, start, ...on }: P
   const worn = data.worn?.date === date, outfit = daily?.outfit, meal = full ? nextMeal(w, date, hour) : undefined;
   const plans = upcoming(data, now).filter(plan => plan.date === date && plan.id !== `gun-${date}`), workout = full ? workoutOn(w, date) : undefined;
   const left = full ? Math.round(targets(w).kcal - total(dayLog(w, date).entries).kcal) : 0, water = w ? dayLog(w, date).water : 0;
+  const doses = data.health ? dosesOn(data.health, date) : [], dose = doses.find(entry => !entry.taken);
   const dirty = worn && data.items.some(item => outfit?.itemIds.includes(item.id) && ['Üstler', 'Altlar', 'Elbiseler'].includes(item.category) && !item.laundry);
   return <>
     <PageHead kicker={now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' })} title={worn ? 'Bugün tamam.' : outfit ? 'Bugün hazır.' : 'Güne başlayalım.'}>
@@ -55,6 +57,8 @@ export function TodayPage({ data, daily, weather, hours, look, start, ...on }: P
           : <Line icon="restaurant-outline" title="Menündeki öğünler tamam" detail={left >= 0 ? `Bugün ${left.toLocaleString('tr-TR')} kcal kaldı` : `Hedefin ${(-left).toLocaleString('tr-TR')} kcal üzerinde`} onPress={on.onBalance} />)}
           <Line icon="water-outline" title="Su" detail={water >= WATER_GLASSES ? `${water} bardak, tamam` : `${WATER_GLASSES} bardaktan ${water} tanesi tamam`} action={water < WATER_GLASSES ? '+ 1' : undefined} actionLabel="Bir bardak su ekle" onAction={() => on.onWellness(v => editDay(v, date, day => ({ ...day, water: Math.min(WATER_GLASSES, day.water + 1) })))} onPress={on.onBalance} />
           {workout && !workout.rest && <Line icon="walk-outline" title={workout.title} detail={workout.detail} action="Kombini" actionLabel="Spor kombinimi göster" onAction={on.onSport} onPress={on.onBalance} />}</>}
+      {doses.length > 0 && (dose ? <Line icon="medkit-outline" title={`${dose.time} ${dose.item.name}`} detail={[detailText(dose.item), doses.length > 1 ? `bugün ${doses.length} dozdan ${doses.filter(entry => entry.taken).length} tanesi tamam` : ''].filter(Boolean).join(' · ')} action="Aldım" actionLabel={`${dose.item.name}, aldım`} onAction={() => on.onDose(dose.key)} onPress={on.onHealth} />
+        : <Line icon="medkit-outline" title="İlaç ve vitaminlerin tamam" detail="Bugünkü dozların hepsini işaretledin" onPress={on.onHealth} />)}
       {plans.map(plan => <Line key={plan.id} icon="calendar-outline" title={`${plan.time} ${plan.title}`} detail={plan.outfit ? 'Kombinin hazır' : 'Kombini henüz seçilmedi'} onPress={() => on.onPlan(plan)} />)}
       <Line icon="add-outline" title="Güne plan ekle" detail="Yemek, iş, davet: kombini ona göre gelsin" onPress={() => on.onPlan()} last />
     </Section>
