@@ -3,7 +3,7 @@ import { COLS, Cloth, Grab, ROWS, Shape, Vec } from './cloth';
 import { stirred } from './at-rest';
 import type { BrushStroke, Garment } from './domain';
 import { Glide } from './glide';
-import { hangFor, isFramed, loadSmall, loadTexture, Picture, stands } from './stage-art';
+import { hangFor, isFramed, loadSmall, loadTag, loadTexture, Picture, stands } from './stage-art';
 import { reliefFrom, reliefIndex, reliefMesh } from './relief';
 import { Sway } from './sway';
 import type { Theme } from './theme';
@@ -119,7 +119,7 @@ export function eraseMask(strokes: BrushStroke[], width = 200, height = 240): Ui
   return mask;
 }
 
-type Hung = { key: string; picture?: Picture; hang?: ReturnType<typeof hangFor>; sway: Sway; cloth?: Cloth; mask?: WebGLTexture; solid?: WebGLBuffer; shown: number; /** Quick to open and kept. */ small?: Picture; /** `picture` is the full one. */ sharp?: boolean; /** The full one could not be read. */ spoilt?: boolean };
+type Hung = { key: string; picture?: Picture; hang?: ReturnType<typeof hangFor>; sway: Sway; cloth?: Cloth; mask?: WebGLTexture; solid?: WebGLBuffer; shown: number; /** Quick to open and kept. */ small?: Picture; /** `picture` is the full one. */ sharp?: boolean; /** The full one could not be read. */ spoilt?: boolean; /** How the tag of a new piece swings. */ dangle?: Sway };
 const LIGHT = '#FFF1DA', LAMP = '#FFDFA8';
 // How far the rail has climbed at a place along it: a calm sweep that grows steeper, like a line drawn in one movement.
 const rise = (d: number) => .27 * d + .075 * d * d;
@@ -133,6 +133,9 @@ export class StageEngine {
   spin = 0; spinGoal = 0; tilt = 0; tiltGoal = 0; grab?: Grab;
   onIndex?: (index: number) => void;
   onDirty?: () => void;
+  /** The pieces that carry a "NEW" tag. */
+  tagged: ReadonlySet<string> = new Set();
+  private tag?: Picture; private tagAsked = false;
   /** Pieces came or went before the one in front: its number changed by this much, its place on the screen did not. */
   onShift?: (by: number) => void;
   private loading = false; private quiet = 0; private greeted = false; private spinSpeed = 0; private tiltSpeed = 0; private lastIndex = 0; private closed = false;
@@ -184,7 +187,7 @@ export class StageEngine {
   /** Shows this piece at once, without passing the others. */
   put(index: number) { this.glide.put(clamp(index, 0, Math.max(0, this.items.length - 1))); this.still(); }
   // After a jump the clothes hang still instead of being thrown aside.
-  private still() { for (const entry of this.hung.values()) entry.sway = new Sway(); }
+  private still() { for (const entry of this.hung.values()) { entry.sway = new Sway(); entry.dangle = undefined; } }
 
   /** Whether this piece has a body that can be looked at from the side. Its back is unknown, so it does not turn all the way. */
   solid(index: number) { const item = this.items[index]; return !!item && !!this.hung.get(item.id)?.solid; }
@@ -299,7 +302,7 @@ export class StageEngine {
     gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
     const pixels = new Uint8Array(across * down * 4), ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
     if (ready) {
-      gl.viewport(0, 0, across, down); gl.useProgram(this.copies); gl.bindTexture(gl.TEXTURE_2D, picture.texture); gl.uniform1i(gl.getUniformLocation(this.copies, 'art'), 0);
+      this.fresh(); gl.viewport(0, 0, across, down); gl.useProgram(this.copies); gl.bindTexture(gl.TEXTURE_2D, picture.texture); gl.uniform1i(gl.getUniformLocation(this.copies, 'art'), 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); this.attribute(this.copies, 'position', 2);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.readPixels(0, 0, across, down, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     }
@@ -337,7 +340,7 @@ export class StageEngine {
     if (index !== this.lastIndex) { this.lastIndex = index; this.onIndex?.(index); }
 
     const half = this.halfHeight, view: [number, number, number, number] = [1, 1 / half, EYE, this.zoom];
-    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.clear(gl.COLOR_BUFFER_BIT);
+    this.fresh(); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.clear(gl.COLOR_BUFFER_BIT);
     const reach = this.mode === 'solo' ? 1 : 3, first = Math.max(0, Math.ceil(this.scroll - 1.2)), lastSeen = Math.min(this.items.length - 1, Math.floor(this.scroll + reach));
     let lively = 0;
     this.load(first, lastSeen);
@@ -347,12 +350,16 @@ export class StageEngine {
       const stand = !!entry.hang.stand, at = this.hold(i, stand), yaw = this.turned(i - this.scroll, stand), size = this.sizeOf(stand);
       if (entry.shown < 1) { entry.shown = Math.min(1, entry.shown + dt * 7); lively = 1; }
       lively = Math.max(lively, entry.cloth ? entry.cloth.update(dt, at, yaw, size, i === index ? this.grab : undefined, this.calm) : stand ? 0 : entry.sway.update(dt, at, this.calm) * 6);
+      if (this.tag && this.tagged.has(this.items[i].id)) lively = Math.max(lively, (entry.dangle ??= new Sway()).update(dt, at, this.calm) * 6);
       seen.push({ item: this.items[i], entry, at, yaw, size });
     }
     this.spot(view);
     if (this.items.some(item => !stands(item))) this.rail(view);
     for (const one of seen) this.shadow(view, one.entry, one.at, one.yaw, one.size);
-    for (const one of seen) this.garment(view, one.item, one.entry, one.at, one.yaw, one.size);
+    for (const one of seen) {
+      this.garment(view, one.item, one.entry, one.at, one.yaw, one.size);
+      if (this.tagged.has(one.item.id)) this.label(view, one.entry, one.at, one.yaw, one.size);
+    }
     gl.flush(); gl.endFrameEXP();
     if (this.quiet > .1 && seen.length) this.greeted = true;
     this.forgetFar();
@@ -413,6 +420,8 @@ export class StageEngine {
     for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) shade.push(at.x + x * radius * .86, at.y + y * flat * .8, at.z, x, y);
     this.strip(view, side, [...rgb(this.stage.plinth), 1], false); this.strip(view, top, [...rgb(this.stage.plinth), 1], false); this.strip(view, shade, [...rgb(this.stage.shade), .4], true);
   }
+  // A channel still tied to the body of a shoe that has been put away would stop every further drawing, so each round starts with all of them closed.
+  private fresh() { for (let i = 0; i < 4; i++) this.gl.disableVertexAttribArray(i); }
   private attribute(owner: WebGLProgram, name: string, count: number, stride = 0, offset = 0) {
     const place = this.gl.getAttribLocation(owner, name);
     this.gl.enableVertexAttribArray(place); this.gl.vertexAttribPointer(place, count, this.gl.FLOAT, false, stride, offset);
@@ -429,6 +438,21 @@ export class StageEngine {
   }
   // The front piece stands in the light; those further along wait in the half shade.
   private lit(at: Vec) { return this.mode === 'solo' ? 1.03 : 1.03 - .2 * Math.min(1, Math.abs(at.z) / .9); }
+  // The tag of a new piece: a thread from the neck of the hanger, over the shoulder, with the card swinging on it. On a plinth it hangs over the edge.
+  private label(view: number[], entry: Hung, hook: Vec, yaw: number, size: number) {
+    if (this.mode === 'solo') return;
+    if (!this.tag) {
+      if (!this.tagAsked) { this.tagAsked = true; loadTag(this.gl).then(tag => { if (!this.closed) { this.tag = tag; this.onDirty?.(); } }).catch(() => { /* The piece hangs without it. */ }); }
+      return;
+    }
+    const { gl, places } = this, stand = !!entry.hang!.stand, roll = stand ? 0 : entry.sway.roll, swing = clamp((entry.dangle?.roll ?? 0) * 3.4, -.3, .3) + (stand ? .05 : -.07);
+    const place = (x: number, y: number): Vec => { const turned = (x * Math.cos(roll) - y * Math.sin(roll)) * size; return { x: hook.x + turned * Math.cos(yaw), y: hook.y + (x * Math.sin(roll) + y * Math.cos(roll)) * size, z: hook.z - turned * Math.sin(yaw) }; };
+    const thread = stand ? [place(.2, .1), place(.25, .05), place(.265, -.02)] : [place(.006, -.07), place(.07, -.1), place(.17, -.165), place(.205, -.25)], end = thread[thread.length - 1];
+    const card = { picture: this.tag, hang: { shape: { width: .21, height: .336, top: .05, stiff: true } }, sway: { roll: swing, hem: 0 }, shown: entry.shown } as unknown as Hung;
+    this.hang(view, card, { x: end.x + .016, y: end.y - .02, z: end.z }, yaw, size, rgb(this.stage.shade), true);
+    this.stroke(view, thread, .0045 * size, '#8C1F2B');
+    this.hang(view, card, end, yaw, size, [1, 1, 1], false, () => { gl.uniform4f(places['hang-look'], 0, 0, 0, 0); gl.uniform4f(places['hang-fit'], 1, 1, .625, 0); });
+  }
   private hang(view: number[], entry: Hung, at: Vec, yaw: number, size: number, color: number[], ghost: boolean, dress?: () => void) {
     const { gl, places } = this, { shape } = entry.hang!, roll = entry.cloth ? entry.cloth.roll : entry.sway.roll;
     gl.useProgram(this.hangs);

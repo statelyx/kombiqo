@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-vi.mock('../src/stage-art', () => ({ stands: () => false, isFramed: () => false, hangFor: () => ({ shape: { width: 1, height: 1, top: 0, stiff: true }, strings: [] }), loadSmall: async () => undefined, loadTexture: async () => ({ texture: {}, aspect: 1, drawn: true }) }));
+vi.mock('../src/stage-art', () => ({ stands: (item: any) => item.category === 'Ayakkabılar', isFramed: () => false, hangFor: () => ({ shape: { width: 1, height: 1, top: 0, stiff: true }, strings: [] }), loadTag: async () => ({ texture: {}, aspect: .625, drawn: false }), loadSmall: async (_gl: any, item: any) => item.category === 'Ayakkabılar' ? { texture: {}, aspect: 1, drawn: false } : undefined, loadTexture: async (_gl: any, item: any) => ({ texture: {}, aspect: 1, drawn: item.category !== 'Ayakkabılar' }) }));
 import { DEMO_ITEMS } from '../src/domain';
 import { StageEngine } from '../src/stage-engine';
 
@@ -28,4 +28,23 @@ it('comes to rest, so a still wardrobe costs nothing', async () => {
   const engine = rack(3); let moving = true;
   for (let i = 0; i < 600 && moving; i++) { await Promise.resolve(); moving = engine.frame(1 / 60); }
   expect(moving).toBe(false);
+});
+
+it('goes on drawing after the bodies of far shoes have been put away', async () => {
+  // Like the real chip: nothing is drawn while an open channel belongs to a deleted buffer.
+  let bound: any; const open = new Map<number, any>(), gone = new Set<any>(), names = new Map<string, number>(); let drawn = 0, refused = 0;
+  const draw = () => { drawn++; if ([...open.values()].some(buffer => gone.has(buffer))) refused++; };
+  const chip: any = new Proxy({
+    drawingBufferWidth: 800, drawingBufferHeight: 1000, bindBuffer: (kind: any, buffer: any) => { if (kind === 'ARRAY') bound = buffer; }, ARRAY_BUFFER: 'ARRAY',
+    getAttribLocation: (_: any, name: string) => ({ position: 0, uv: name === 'uv' ? 1 : 0, normal: 2 } as Record<string, number>)[name] ?? 0,
+    enableVertexAttribArray: (at: number) => open.set(at, bound), vertexAttribPointer: (at: number) => open.set(at, bound), disableVertexAttribArray: (at: number) => open.delete(at),
+    deleteBuffer: (buffer: any) => gone.add(buffer), createBuffer: () => ({}), drawArrays: draw, drawElements: draw, checkFramebufferStatus: () => 1,
+    readPixels: (_x: any, _y: any, w: number, h: number, _f: any, _t: any, pixels: Uint8Array) => { for (let y = h >> 2; y < h * 3 >> 2; y++) for (let x = w >> 2; x < w * 3 >> 2; x++) pixels[(y * w + x) * 4] = 255; },
+  }, { get: (known: any, name) => known[name] ?? (/^[A-Z_0-9]+$/.test(String(name)) ? 1 : () => ({})) });
+  const shoe = DEMO_ITEMS.find(item => item.category === 'Ayakkabılar')!, row = [...Array.from({ length: 14 }, (_, i) => ({ ...items[0], id: `top${i}` })), { ...shoe, id: 'shoe' }];
+  const engine = new StageEngine(chip, 'rack', stage); engine.setItems(row, 14);
+  const run = async (frames: number) => { for (let i = 0; i < frames; i++) { engine.frame(1 / 60); await new Promise(done => setTimeout(done, 0)); } };
+  await run(80); expect(engine.solid(14)).toBe(true);
+  engine.put(0); await run(20);
+  expect(gone.size).toBeGreaterThan(1); expect(drawn).toBeGreaterThan(0); expect(refused).toBe(0);
 });
