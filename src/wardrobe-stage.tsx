@@ -12,12 +12,13 @@ import { T, Theme } from './theme';
 
 type Mode = 'rack' | 'solo';
 // Owns the drawing loop: it runs only while something moves, so a still wardrobe costs no battery.
-function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: boolean, start = 0) {
+function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: boolean, start = 0, entry?: number) {
   const [index, setIndex] = useState(start), [failed, setFailed] = useState(false);
   const engine = useRef<StageEngine>(undefined), request = useRef(0), last = useRef(0), asleep = useRef(paused);
   asleep.current = paused;
   // Where to go once the stage is ready.
   const wanted = useRef<number>(undefined);
+  const place = useRef(entry); place.current = entry;
   const latest = useRef({ items, stage }); latest.current = { items, stage };
   const wake = useMemo(() => () => {
     if (request.current || !engine.current || asleep.current) return;
@@ -36,9 +37,9 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
   function create(gl: ExpoWebGLRenderingContext) {
     try {
       const made = new StageEngine(gl, mode, latest.current.stage);
-      made.setItems(latest.current.items, start); made.onIndex = setIndex; made.onDirty = wake;
+      made.setItems(latest.current.items, start); made.onIndex = setIndex; made.onDirty = wake; made.entry = place.current;
       engine.current = made;
-      if (mode === 'rack') made.scroll = start + 1.4;
+      if (mode === 'rack') made.scroll = start + .6;
       if (wanted.current !== undefined) made.go(wanted.current);
       void AccessibilityInfo.isReduceMotionEnabled().then(calm => { made.calm = calm; wake(); });
       wake();
@@ -52,6 +53,7 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
     const calm = AccessibilityInfo.addEventListener('reduceMotionChanged', value => { if (engine.current) engine.current.calm = value; });
     return () => { active.remove(); calm.remove(); cancelAnimationFrame(request.current); request.current = 0; engine.current?.close(); engine.current = undefined; };
   }, []);
+  useEffect(() => { if (engine.current) { engine.current.entry = entry; wake(); } }, [entry, wake]);
   const go = (next: number) => { if (engine.current) engine.current.go(next); else wanted.current = next; wake(); };
   return { engine, index, failed, create, wake, go };
 }
@@ -71,11 +73,13 @@ type RackProps = {
 };
 // The wardrobe as a line of hanging clothes. Swipe along it, tap a piece to take it in your hand.
 export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onFocused, onIndex, full, onFull, page }: RackProps) {
-  const { engine, index, failed, create, wake, go } = useStage('rack', items, stage, paused, Math.max(0, full && focus ? items.findIndex(item => item.id === focus) : 0));
+  const { engine, index, failed, create, wake, go } = useStage('rack', items, stage, paused, Math.max(0, full && focus ? items.findIndex(item => item.id === focus) : 0), full && (full.top + 104) / full.height);
   const [width, setWidth] = useState(0), height = full?.height ?? Math.round(Math.min(520, Math.max(400, width * 1.24)));
-  const from = useRef(0), way = useRef<'x' | 'y' | undefined>(undefined), live = useRef({ width, height, items, onOpen, page }); live.current = { width, height, items, onOpen, page };
+  const from = useRef(0), began = useRef(0), way = useRef<'x' | 'y' | undefined>(undefined), live = useRef({ width, height, items, onOpen, page }); live.current = { width, height, items, onOpen, page };
   useEffect(() => { if (failed) onFail(); }, [failed]);
-  useEffect(() => { onIndex?.(index); }, [index]);
+  // The page around follows once the row slows down; redrawing it at every piece would cost frames.
+  useEffect(() => { const wait = setTimeout(() => onIndex?.(index), 160); return () => clearTimeout(wait); }, [index]);
+  const room = useMemo(() => <StageBackdrop stage={stage} width={width} height={height} horizon={full ? .7 : .66} />, [stage, width, height, !!full]);
   useEffect(() => { const at = focus ? items.findIndex(item => item.id === focus) : -1; if (at >= 0) { go(at); onFocused?.(); } }, [focus, items]);
   const pan = useMemo(() => {
     const leave = () => { live.current.page?.hold(false); };
@@ -84,12 +88,11 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
       onPanResponderGrant: () => { way.current = undefined; live.current.page?.hold(true); if (engine.current) from.current = engine.current.scroll; },
       onPanResponderMove: (_, g) => {
         // The first few points decide: along the line, or the page itself. It never does both.
-        if (!way.current) { if (Math.hypot(g.dx, g.dy) < 7) return; way.current = Math.abs(g.dy) > Math.abs(g.dx) * 1.2 ? 'y' : 'x'; }
+        if (!way.current) { if (Math.hypot(g.dx, g.dy) < 7) return; way.current = Math.abs(g.dy) > Math.abs(g.dx) * 1.2 ? 'y' : 'x'; began.current = g.dx; if (engine.current) from.current = engine.current.scroll; }
         if (way.current === 'y') { live.current.page?.drag(g.dy); return; }
         const e = engine.current; if (!e) return;
-        e.dragging = true;
-        const end = live.current.items.length - 1, raw = from.current - g.dx / (live.current.width * .46);
-        e.scroll = raw < 0 ? raw * .35 : raw > end ? end + (raw - end) * .35 : raw; wake();
+        const end = live.current.items.length - 1, raw = from.current - (g.dx - began.current) / (live.current.width * .47);
+        e.drag(raw < 0 ? raw * .35 : raw > end ? end + (raw - end) * .35 : raw); wake();
       },
       onPanResponderRelease: (event, g) => {
         leave();
@@ -98,20 +101,24 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
         if (!way.current) {
           const { locationX: x, locationY: y } = event.nativeEvent, hit = e.pick(x / live.current.width * 2 - 1, 1 - y / live.current.height * 2);
           if (hit) { if (hit.index === Math.round(e.scroll)) live.current.onOpen(live.current.items[hit.index]); else go(hit.index); }
-        } else go(Math.round(Math.max(from.current - 3, Math.min(from.current + 3, e.scroll - g.vx * .9))));
-        e.dragging = false; wake();
+        } else {
+          // A quick flick runs past several pieces and slows down by itself.
+          const speed = -g.vx * 1000 / (live.current.width * .47);
+          go(Math.round(e.scroll + Math.max(-7, Math.min(7, speed * .24)))); e.release(speed);
+        }
+        wake();
       },
-      onPanResponderTerminate: () => { leave(); const e = engine.current; if (e) { e.dragging = false; go(Math.round(e.scroll)); } },
+      onPanResponderTerminate: () => { leave(); const e = engine.current; if (e) { e.release(0); go(Math.round(e.scroll)); } },
     });
   }, []);
   const item = items[index];
   return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height, borderRadius: full ? 0 : T.r(26), overflow: 'hidden', backgroundColor: stage.wall }}>
-    <StageBackdrop stage={stage} width={width} height={height} horizon={full ? .7 : .66} />
+    {room}
     {width > 0 && !failed && <GLView style={StyleSheet.absoluteFill} onContextCreate={create} />}
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityRole="adjustable" accessibilityLabel="Askıdaki kıyafetlerin" accessibilityValue={{ text: item ? `${item.name}, ${index + 1} / ${items.length}` : '' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'activate') { if (item) onOpen(item); } else go(index + (nativeEvent.actionName === 'increment' ? 1 : -1)); }} />
-    {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18 + (full?.top ?? 0), right: '34%' }}>
+    {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18 + (full?.top ?? 0), right: full ? 20 : '34%' }}>
       <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{item.wanted ? 'ALMAK İSTİYORUM' : (item.category === 'Dış giyim' ? kindOf(item) : item.category).toLocaleUpperCase('tr')}</Text>
-      <Text numberOfLines={3} style={{ ...T.title(27), color: stage.ink }}>{item.name}</Text>
+      <Text numberOfLines={full ? 1 : 2} adjustsFontSizeToFit={!!full} minimumFontScale={.7} style={{ ...T.title(27), color: stage.ink }}>{item.name}</Text>
     </View>}
     {onFull && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="expand-outline" label="Gardırobu tam ekran aç" color={stage.ink} onPress={onFull} /></View>}
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 14 + (full?.bottom ?? 0), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

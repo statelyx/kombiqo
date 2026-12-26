@@ -1,22 +1,32 @@
 import React, { useId } from 'react';
-import { View } from 'react-native';
-import Svg, { Image as SvgImage, Path, Line, Ellipse, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { Image, View } from 'react-native';
+import Svg, { Path, Line, Ellipse, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Garment } from './domain';
 import { ProductImage } from './product-image';
 import { starterFor } from './starters';
+import { STAGE } from './theme';
 function ProductHanger({ category }: { category: Garment['category'] }) {
   if (['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(category)) return null;
   return <><Path d="M75 14 C75 4 88 5 87 13 C87 18 80 18 80 25 L80 29" fill="none" stroke="#AB8B67" strokeWidth="2" />
     {category === 'Altlar' ? <><Path d="M80 27 L80 36 M44 36 L116 36" stroke="#AB8B67" strokeWidth="3" strokeLinecap="round" /><Path d="M47 35 L47 46 L55 46 L55 35 M105 35 L105 46 L113 46 L113 35" fill="#AB8B67" stroke="#8F7354" /></> : <Path d="M80 27 L44 46 Q42 49 47 49 L113 49 Q118 49 115 46 Z" fill="none" stroke="#AB8B67" strokeWidth={category === 'Elbiseler' ? 2 : 3} />}
   </>;
 }
-function GarmentArtBase({ item, size = 130, hanger = false, tile }: { item: Garment; size?: number; hanger?: boolean; tile?: string }) {
+// What a piece casts on the wall behind it: its own outline, dark and soft. It keeps pale clothes apart from a pale wall.
+const Cast = ({ source, box }: { source: number; box: { width: number; height: number } }) => <Image source={source} accessible={false} resizeMode="contain" blurRadius={3} style={{ position: 'absolute', left: box.width * .022, top: box.width * .026, ...box, tintColor: STAGE.shade, opacity: .24 }} />;
+// A plain image view: the phone scales it once to the size it is shown at, which keeps lists quick and edges clean.
+function Starter({ source, size, middle, lifted }: { source: number; size: number; middle: boolean; lifted?: boolean }) {
+  const own = Image.resolveAssetSource?.(source), ratio = own?.width && own.height ? own.width / own.height : 0, height = size * 1.2;
+  if (!ratio) return <View>{lifted && <Cast source={source} box={{ width: size, height }} />}<Image source={source} resizeMode="contain" style={{ width: size, height }} /></View>;
+  const wide = Math.min(size, height * ratio), box = { width: wide, height: wide / ratio };
+  return <View style={{ width: size, height, alignItems: 'center', justifyContent: middle ? 'center' : 'flex-start' }}><View>{lifted && <Cast source={source} box={box} />}<Image source={source} style={box} /></View></View>;
+}
+function GarmentArtBase({ item, size = 130, hanger = false, tile, lifted }: { item: Garment; size?: number; hanger?: boolean; tile?: string; /** Hangs in front of a wall: it casts a soft shadow. */ lifted?: boolean }) {
   const gradientId = `fabric-${useId().replace(/:/g, '')}`;
   if (item.image) return <View accessible accessibilityLabel={item.name} style={{ width: size, height: size * 1.2, backgroundColor: item.backdrop === 'Taş' ? '#E0DFDB' : item.backdrop === 'Krem' ? '#F2EDE3' : tile, borderRadius: 16 }}>
     <View style={{ alignItems: 'center' }}><ProductImage image={item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image} strokes={item.preferredAngle === 'second' ? [] : item.brush} width={size} height={size * 1.2} /></View>
   </View>;
   const starter = starterFor(item);
-  if (starter !== undefined) return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Svg width={size} height={size * 1.2} viewBox="0 0 1000 1200"><SvgImage href={starter} width="1000" height="1200" preserveAspectRatio={['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(item.category) ? 'xMidYMid meet' : 'xMidYMin meet'} /></Svg></View>;
+  if (starter !== undefined) return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Starter source={starter} size={size} middle={['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(item.category)} lifted={lifted} /></View>;
   return <View accessible accessibilityLabel={item.name} style={{ backgroundColor: tile, borderRadius: 16 }}><Svg width={size} height={size * 1.2} viewBox="0 0 160 192">
     <Defs><LinearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={item.color} /><Stop offset="1" stopColor={item.color} stopOpacity="0.78" /></LinearGradient></Defs>
     <Ellipse cx="80" cy="181" rx="42" ry="4" fill="#30251C" opacity="0.06" />

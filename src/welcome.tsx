@@ -7,6 +7,7 @@ import { AppData, DEMO_ITEMS, Fit, OCCASIONS, Occasion, Style, toggleValue } fro
 import { Chip } from './feature-ui';
 import { GarmentArt } from './garment-art';
 import { SelectList } from './profile';
+import { Rail } from './rail';
 import { StageBackdrop } from './stage-backdrop';
 import { DirectionList } from './directions';
 import { ColorPicker, forWomen, StylePicker } from './style-picker';
@@ -41,7 +42,7 @@ export function Welcome({ data, stage, again, onDesign, onColor, onFinish, onClo
   const opening = <ScrollView bounces={false} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ flexGrow: 1 }}>
     <View style={{ flex: 1, minHeight: insets.top + 250, overflow: 'hidden', backgroundColor: stage.wall }} onLayout={event => setArea(event.nativeEvent.layout)}>
       <StageBackdrop stage={stage} width={area.width} height={area.height} horizon={.8} />
-      <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 92, height: 3, backgroundColor: stage.line }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 84 }}><Rail width={area.width} color={stage.line} thick={5} /></View>
       <Text style={[s.brand, { marginTop: insets.top + 22 }]}>kombiqo<Text style={{ color: C.coral }}>.</Text></Text>
       <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 80, flexDirection: 'row', justifyContent: 'center' }}>{(['Üstler', 'Dış giyim', 'Altlar'] as const).map((category, i) => <View key={category} style={{ marginHorizontal: -8, transform: [{ rotate: `${(i - 1) * -2}deg` }] }}><GarmentArt item={DEMO_ITEMS.find(item => item.category === category)!} size={Math.min(150, Math.max(100, area.width / 2.7))} hanger /></View>)}</View>
     </View>

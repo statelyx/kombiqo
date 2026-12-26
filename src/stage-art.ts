@@ -94,7 +94,7 @@ export function hangFor(item: Garment, picture: Pick<Picture, 'aspect' | 'drawn'
   // A studio picture brings its own hanger: the top of its hook, in the middle of the picture, goes over the line.
   if ((item.studio || starterFor(item) !== undefined) && !picture.drawn) {
     const width = Math.min(1.05, 1.34 * aspect);
-    return { shape: { width, height: width / aspect, top: .03, stiff: false }, strings: [] };
+    return { shape: { width, height: width / aspect, top: .026, stiff: false }, strings: [] };
   }
   const width = Math.min(1, 1.2 * aspect), height = width / aspect, framed = isFramed(item, picture);
   const upper = ['Üstler', 'Dış giyim', 'Elbiseler'].includes(item.category);

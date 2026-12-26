@@ -24,6 +24,6 @@ export function StageBackdrop({ stage, width, height, horizon = .66 }: { stage: 
     {pattern === 'stüdyo' && <G>{rays(6, width * .22, .8)}{rows([.1, .3, .62], .8)}</G>}
     {pattern === 'çizgili' && <G><Rect y={line - 13} width={width} height={13} fill={detail} /><Rect y={line - 1} width={width} height={1.5} fill={ink} fillOpacity={.18} />{rays(4, width * .3, .35)}</G>}
     {pattern === 'kort' && <G><Rect y={line - 5} width={width} height={5} fill={detail} />{rows([court], 1, 4)}<Line x1={middle - width * .3} y1={line} x2={middle - width * .75} y2={height} stroke={detail} strokeWidth={5} /><Line x1={middle + width * .3} y1={line} x2={middle + width * .75} y2={height} stroke={detail} strokeWidth={5} /><Line x1={middle} y1={line} x2={middle} y2={line + below * court} stroke={detail} strokeWidth={4} /></G>}
-    {pattern === 'rampa' && <G><Path d={`M${width * .5} ${line} C${width * .74} ${line} ${width * .9} ${line - height * .1} ${width} ${line - height * .3} V${line} Z`} fill={floor} fillOpacity={.75} /><Path d={`M${width * .5} ${line} C${width * .74} ${line} ${width * .9} ${line - height * .1} ${width} ${line - height * .3}`} stroke={detail} strokeWidth={4} fill="none" /><Rect y={line - 1} width={width} height={2.5} fill={detail} />{rows([.45], .7, 2)}</G>}
+    {pattern === 'rampa' && <G><Rect y={line - 9} width={width} height={9} fill={detail} fillOpacity={.55} /><Rect y={line - 1} width={width} height={1.5} fill={ink} fillOpacity={.14} /></G>}
   </Svg>;
 }

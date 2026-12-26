@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Garment, Outfit } from './domain';
 import { GarmentArt } from './garment-art';
+import { Rail } from './rail';
 import { STAGE, T } from './theme';
 import { typeOf } from './wardrobe-tools';
 
@@ -23,16 +24,17 @@ export function OutfitRack({ parts, height, onSelect, label, plain }: { parts: G
   const [width, setWidth] = useState(0);
   const hung = ORDER.flatMap(category => parts.filter(item => item.category === category)), floor = parts.filter(item => !ORDER.includes(item.category));
   const natural = hung.map(item => { const [tall, wide] = shape(item); return tall * wide * height; });
-  const room = width * .95, sum = natural.reduce((total, value) => total + value, 0), scale = Math.min(1, room / (sum || 1));
-  const gap = hung.length ? Math.max(0, (width - sum * scale) / (hung.length + 1)) : 0;
-  let x = 0;
+  // Four pieces on one rail overlap a little, the first in front, so that each stays large enough to be seen.
+  const room = width * .95, sum = natural.reduce((total, value) => total + value, 0), lap = hung.length > 3 ? 1.36 : hung.length === 3 ? 1.06 : 1, scale = Math.min(1, room * lap / (sum || 1));
+  const tight = sum * scale > room, gap = !hung.length ? 0 : tight ? (room - sum * scale) / (hung.length - 1) : (width - sum * scale) / (hung.length + 1);
+  let x = tight ? width * .025 - gap : 0;
   const places = hung.map((item, index) => { const tall = shape(item)[0] * height * scale, wide = natural[index] * scale, left = x + gap; x = left + wide; const own = bare(item) ? tall * BARE : tall; return { item, size: own / 1.2, left: left + wide / 2 - own / 2.4, top: height * .045 + (tall - own) * .55 }; });
   // Shoes stand below the tops, and beside a dress or trousers that reach the floor.
   const long = hung.length === 1, size = Math.min(height * .42, width * (long ? .32 : .33));
   const standing = floor.map((item, index) => { const own = index ? size * .62 : size; return { item, size: own, left: long ? width * .97 - size - index * own * .3 : width * .05 + (index ? size * .9 + (index - 1) * own * .8 : 0), top: height * .965 - own * (item.category !== 'Ayakkabılar' ? 1.16 : TALL.includes(typeOf(item) ?? '') ? 1.07 : .92) }; });
   return <View accessible={!onSelect} accessibilityLabel={onSelect ? undefined : label ?? parts.map(item => item.name).join(', ')} onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height, borderRadius: T.r(Math.min(24, height / 7)), overflow: 'hidden', backgroundColor: plain ? 'transparent' : STAGE.wall }}>
     {!plain && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '27%', backgroundColor: STAGE.floor }} />}
-    {hung.length > 0 && <View style={{ position: 'absolute', left: 0, right: 0, top: height * .045 + 3, height: 2, backgroundColor: STAGE.ink, opacity: .28 }} />}
-    {width > 0 && [...places, ...standing].map(place => <Pressable key={place.item.id} disabled={!onSelect} accessibilityRole={onSelect ? 'button' : undefined} accessibilityLabel={onSelect ? `${place.item.name}, parçayı aç` : undefined} onPress={() => onSelect?.(place.item)} style={{ position: 'absolute', left: place.left, top: place.top }}><GarmentArt item={{ ...place.item, backdrop: place.item.cutout ? 'Şeffaf' : place.item.backdrop }} size={place.size} /></Pressable>)}
+    {hung.length > 0 && <View style={{ position: 'absolute', left: 0, right: 0, top: height * .045 + 2 }}><Rail width={width} color={STAGE.line} thick={Math.max(3, height * .0145)} /></View>}
+    {width > 0 && [...places.reverse(), ...standing].map(place => <Pressable key={place.item.id} disabled={!onSelect} accessibilityRole={onSelect ? 'button' : undefined} accessibilityLabel={onSelect ? `${place.item.name}, parçayı aç` : undefined} onPress={() => onSelect?.(place.item)} style={{ position: 'absolute', left: place.left, top: place.top }}><GarmentArt item={{ ...place.item, backdrop: place.item.cutout ? 'Şeffaf' : place.item.backdrop }} size={place.size} lifted /></Pressable>)}
   </View>;
 }

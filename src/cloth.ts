@@ -1,7 +1,7 @@
 // A small cloth simulation: a grid of points that hangs from a hook, keeps its cut and swings.
 export type Vec = { x: number; y: number; z: number };
 export const COLS = 11, ROWS = 13;
-const COUNT = COLS * ROWS, STEP = 1 / 90;
+const COUNT = COLS * ROWS, STEP = 1 / 120;
 export type Shape = { width: number; height: number; top: number; stiff: boolean };
 // How far any point may leave its cut while swinging, and while a finger pulls it. Clothes sway; they never crumple.
 const SWAY = .05, PULL = .2;
@@ -21,10 +21,7 @@ export class Cloth {
   private previous = new Float32Array(COUNT * 3);
   private rest = new Float32Array(COUNT * 3);
   private placed = false;
-  private clock = 0;
-  // Rope dip and swing of the hanger. Both spring back.
-  readonly dip: Vec = { x: 0, y: 0, z: 0 };
-  private dipSpeed: Vec = { x: 0, y: 0, z: 0 };
+  // Swing of the hanger. The rail itself is rigid.
   roll = 0;
   private rollSpeed = 0;
   private lastHook?: Vec;
@@ -37,15 +34,13 @@ export class Cloth {
   update(seconds: number, hook: Vec, yaw: number, scale: number, grab?: Grab, calm = false): number {
     if (!this.placed) { this.place(hook, yaw, scale); this.placed = true; this.lastYaw = yaw; }
     this.turn(hook, (yaw - this.lastYaw) * .82); this.lastYaw = yaw;
-    this.clock = Math.min(this.clock + seconds, .05);
     let speed = 0;
     // The hanger glides between two frames. Moving it in one jump would throw the cloth forward.
-    const steps = Math.floor(this.clock / STEP + 1e-6), from = this.lastHook ?? hook;
+    const steps = Math.max(1, Math.min(6, Math.round(seconds / STEP))), from = this.lastHook ?? hook;
     for (let i = 1; i <= steps; i++) {
       const part = i / steps, at = { x: from.x + (hook.x - from.x) * part, y: from.y + (hook.y - from.y) * part, z: from.z + (hook.z - from.z) * part };
       speed = Math.max(speed, this.step(at, yaw, scale, grab, calm));
     }
-    this.clock = Math.max(0, this.clock - steps * STEP);
     this.shade();
     return speed;
   }
@@ -54,9 +49,9 @@ export class Cloth {
     for (let r = 0, i = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++, i += 3) {
       const x = (c / (COLS - 1) - .5) * width * scale, y = (top - r / (ROWS - 1) * height) * scale;
       const turned = x * cr - y * sr;
-      this.rest[i] = hook.x + this.dip.x + turned * cy;
-      this.rest[i + 1] = hook.y + this.dip.y + x * sr + y * cr;
-      this.rest[i + 2] = hook.z + this.dip.z - turned * sy;
+      this.rest[i] = hook.x + turned * cy;
+      this.rest[i + 1] = hook.y + x * sr + y * cr;
+      this.rest[i + 2] = hook.z - turned * sy;
     }
   }
   // Turning carries most of the cloth along; the rest trails. Otherwise a half turn wrings it to a point.
@@ -73,12 +68,7 @@ export class Cloth {
   }
   private step(hook: Vec, yaw: number, scale: number, grab: Grab | undefined, calm: boolean): number {
     const { position: p, previous: q, rest, shape } = this;
-    const drag = calm ? .8 : .95;
-    for (const axis of ['x', 'y', 'z'] as const) {
-      const pull = grab ? Math.max(-.1, Math.min(.1, grab.pull[axis] * .18)) : 0;
-      this.dipSpeed[axis] = (this.dipSpeed[axis] + (pull - this.dip[axis]) * 190 * STEP) * (calm ? .7 : .93);
-      this.dip[axis] += this.dipSpeed[axis] * STEP;
-    }
+    const drag = calm ? .85 : .962;
     const last = this.lastHook ?? hook, speedX = (hook.x - last.x) / STEP, kick = Math.max(-40, Math.min(40, (speedX - this.hookSpeed) / STEP));
     this.hookSpeed = speedX; this.lastHook = { ...hook };
     const lean = grab ? Math.max(-.12, Math.min(.12, grab.pull.x * .2)) : 0;

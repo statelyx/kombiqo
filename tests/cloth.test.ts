@@ -15,7 +15,6 @@ describe('cloth', () => {
     expect(cloth.position[hem + 1]).toBeCloseTo(-1.35, 1);
     run(cloth, 1, hook, { u: .5, v: .8, pull: { x: .4, y: -.3, z: .2 } });
     expect(cloth.position[hem]).toBeGreaterThan(.1);
-    expect(cloth.dip.y).toBeLessThan(-.02);
     expect(run(cloth, 6)).toBeLessThan(.03);
     expect(cloth.position[hem]).toBeCloseTo(0, 1);
   });
