@@ -5,7 +5,7 @@ vi.mock('../src/local-analysis', () => ({ localEvidence: (...a: unknown[]) => lo
 vi.mock('../src/link-view', () => ({ downloadPicture: (...a: unknown[]) => downloadPicture(...a) }));
 import { bringIn } from '../src/bring-in';
 import { findPicture } from '../src/product-finder';
-import { onShelf, inRow } from '../src/studio';
+import { onShelf } from '../src/studio';
 
 const worn = { person: true, kinds: [{ kind: 'tisort', confidence: .8 }] }, alone = { kinds: [{ kind: 'tisort', confidence: .9 }] }, shoe = { kinds: [{ kind: 'sneaker', confidence: .9 }] };
 const images = [1, 2, 3, 4, 5].map(n => `https://a.test/${n}.jpg`), at = (n: number) => `https://a.test/${n}.jpg`;
@@ -15,7 +15,12 @@ beforeEach(() => { vi.resetAllMocks(); downloadPicture.mockImplementation(async 
 it('passes over the cover and takes the studio shot further down', async () => {
   see({ [at(4)]: alone }); productPicture.mockResolvedValue('clean');
   expect(await findPicture({ images, category: 'Üstler' })).toMatchObject({ image: at(4), finished: 'clean', worn: false });
-  expect(productPicture.mock.calls).toEqual([[at(4), 'Üstler', true]]);
+  expect(productPicture.mock.calls).toEqual([[at(4), 'Üstler', 0]]);
+});
+it('prefers a slanted photo of the product itself to one that has to be drawn', async () => {
+  see({ [at(3)]: alone }); productPicture.mockImplementation(async (_: string, __: string, pose: number) => pose === 1 ? 'upright' : undefined);
+  expect(await findPicture({ images, category: 'Üstler' })).toMatchObject({ image: at(3), finished: 'upright', worn: false });
+  expect(productPicture.mock.calls.map(call => call[2])).toEqual([0, 1]);
 });
 it('does not take a picture of another garment', async () => {
   see({ [at(2)]: shoe, [at(5)]: alone }); productPicture.mockResolvedValue('clean');
@@ -39,6 +44,6 @@ it('makes a full garment that has its place in the row at once', async () => {
   expect(done).toMatchObject({ name: 'Basic tişört', brand: 'Zara', colorName: 'Kırmızı', fabric: 'Pamuk', image: 'clean', originalImage: 'photo', studio: true }); expect(onShelf(done)).toBe(true);
   removeBackground.mockResolvedValue('cut');
   const later = (await bringIn(product, { image: 'photo', evidence: worn, worn: true }))!;
-  expect(later).toMatchObject({ image: 'cut', cutout: true, worn: true }); expect([onShelf(later), inRow(later)]).toEqual([false, true]);
+  expect(later).toMatchObject({ image: 'cut', cutout: true, worn: true, shop: true }); expect(onShelf(later)).toBe(false);
   expect(await bringIn({}, { image: 'photo', evidence: {}, worn: false })).toBeUndefined();
 });

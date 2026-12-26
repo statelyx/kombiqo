@@ -48,7 +48,7 @@ export function ShoppingCheck({ data, onClose, onWant }: { data: AppData; onClos
       else if (known.category && !known.subtype && seen.category === known.category) add({ subtype: seen.subtype });
       if (!known.colorName && seen.colorName) add({ colorName: seen.colorName });
       if (cutoutAvailable && known.category && !known.studio) {
-        const shop = evidence.person ? undefined : await productPicture(image, known.category, !!product).catch(() => undefined);
+        const shop = evidence.person ? undefined : await productPicture(image, known.category, product ? 1 : undefined).catch(() => undefined);
         if (late()) return;
         if (shop) add({ image: shop, cutout: true, studio: true });
         else { const cut = await removeBackground(image, known.category === 'Ayakkabılar', partOf(known.category)).catch(() => undefined); if (late()) return; if (cut) add({ image: cut, cutout: true }); }
@@ -111,7 +111,7 @@ export function ShoppingCheck({ data, onClose, onWant }: { data: AppData; onClos
       <Text style={[s.muted, { marginTop: 18 }]}>Mağazadaysan etiketini değil, ürünün kendisini çek. Sen istemedikçe hiçbir şey kaydedilmez.</Text>
     </> : <>
       <View style={{ alignItems: 'center', gap: 8, marginTop: 6 }}>
-        <GarmentArt item={{ ...candidateOf({ ...thought, category: thought.category ?? 'Üstler' }), backdrop: 'Krem' }} size={170} tile={C.tile} hanger={hanging} />
+        <GarmentArt raw item={{ ...candidateOf({ ...thought, category: thought.category ?? 'Üstler' }), backdrop: 'Krem' }} size={170} tile={C.tile} hanger={hanging} />
         {!!thought.name && <Text numberOfLines={2} style={[s.lineTitle, { textAlign: 'center' }]}>{[thought.brand, thought.name].filter(Boolean).join(' · ')}</Text>}
       </View>
       {stage ? <Waiting text={stage} /> : <>

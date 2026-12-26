@@ -269,6 +269,34 @@ struct GarmentPixels {
     return drift
   }
 
+  /// How much of the garment has another colour than most of it: prints, stripes, trims, a lining that shows.
+  func contrast(hung: Bool = false) -> Float {
+    var seen = [SIMD3<Float>]()
+    // The hanger is not part of the garment.
+    let first = hung ? height * 14 / 100 : 0
+    for y in stride(from: first, to: height, by: 3) { for x in stride(from: 0, to: width, by: 3) {
+      let i = (y * width + x) * 4
+      if rgba[i + 3] > 200 { seen.append(Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])) }
+    } }
+    guard seen.count > 50 else { return 0 }
+    let half = seen.count / 2, main = SIMD3(seen.map(\.x).sorted()[half], seen.map(\.y).sorted()[half], seen.map(\.z).sorted()[half])
+    return Float(seen.filter { abs($0.x - main.x) > 0.28 || hypotf($0.y - main.y, $0.z - main.z) > 0.07 }.count) / Float(seen.count)
+  }
+
+  /// Paints over a part of the garment with the fabric to its left and right. The studio refuses some logos; without them it
+  /// can still draw the very same garment.
+  mutating func cover(x0: Int, y0: Int, x1: Int, y1: Int) {
+    let left = max(0, x0 - 2), right = min(width - 1, x1 + 2)
+    for y in max(0, y0)..<max(0, y0, min(height, y1)) {
+      let row = y * width, a = (row + left) * 4, b = (row + right) * 4, here = rgba[a + 3] > 200, there = rgba[b + 3] > 200
+      guard here || there, right > left else { continue }
+      for x in left...right where rgba[(row + x) * 4 + 3] > 128 {
+        let share = !here ? 1 : !there ? 0 : Float(x - left) / Float(right - left)
+        for k in 0..<3 { rgba[(row + x) * 4 + k] = UInt8(Float(rgba[a + k]) * (1 - share) + Float(rgba[b + k]) * share) }
+      }
+    }
+  }
+
   /// Takes the shoes off a trouser leg: in every column, everything from the top of the shoe down. Both cover the same photo.
   mutating func removeShoes(_ shoes: GarmentPixels) {
     guard shoes.width == width, shoes.height == height else { return }
@@ -306,6 +334,42 @@ struct GarmentPixels {
     return (best, line)
   }
 
+  /// The picture turned around its middle, `scale` times as large. Colours are mixed with their opacity, so edges stay clean.
+  private func turned(_ degrees: Double, scale: Double = 1) -> GarmentPixels {
+    let c = cos(degrees * .pi / 180), s = sin(degrees * .pi / 180), w = Double(width), h = Double(height)
+    let outWidth = max(1, Int((w * abs(c) + h * abs(s)) * scale)), outHeight = max(1, Int((w * abs(s) + h * abs(c)) * scale))
+    var out = [UInt8](repeating: 0, count: outWidth * outHeight * 4)
+    for y in 0..<outHeight { for x in 0..<outWidth {
+      let dx = (Double(x) + 0.5 - Double(outWidth) / 2) / scale, dy = (Double(y) + 0.5 - Double(outHeight) / 2) / scale
+      let u = dx * c + dy * s + w / 2 - 0.5, v = dy * c - dx * s + h / 2 - 0.5
+      let px = Int(u.rounded(.down)), py = Int(v.rounded(.down)), fx = Float(u - Double(px)), fy = Float(v - Double(py))
+      guard px >= -1, py >= -1, px < width, py < height else { continue }
+      var sum = SIMD4<Float>(repeating: 0)
+      for (qx, qy, share) in [(px, py, (1 - fx) * (1 - fy)), (px + 1, py, fx * (1 - fy)), (px, py + 1, (1 - fx) * fy), (px + 1, py + 1, fx * fy)]
+      where qx >= 0 && qy >= 0 && qx < width && qy < height {
+        let i = (qy * width + qx) * 4, a = Float(rgba[i + 3]) * share
+        sum += SIMD4(Float(rgba[i]) * a, Float(rgba[i + 1]) * a, Float(rgba[i + 2]) * a, a)
+      }
+      guard sum.w > 0.5 else { continue }
+      let i = (y * outWidth + x) * 4
+      for k in 0..<3 { out[i + k] = UInt8(min(255, sum[k] / sum.w)) }
+      out[i + 3] = UInt8(min(255, sum.w))
+    } }
+    return GarmentPixels(rgba: out, width: outWidth, height: outHeight)
+  }
+
+  /// A garment photographed at an angle, set upright: both halves then cover each other best.
+  func straightened() -> GarmentPixels {
+    guard let picture = trimmed(margin: 0) else { return self }
+    let small = 160 / Double(max(picture.width, picture.height)), before = picture.turned(0, scale: small).trimmed(margin: 0)?.symmetry() ?? 0
+    var best = before, angle = 0.0
+    for degrees in stride(from: -20.0, through: 20, by: 1) where degrees != 0 {
+      let share = picture.turned(degrees, scale: small).trimmed(margin: 0)?.symmetry() ?? 0
+      if share > best { best = share; angle = degrees }
+    }
+    return best > before + 0.05 && best >= 0.93 ? picture.turned(angle) : self
+  }
+
   /// Whether the garment runs out of the picture: a close-up of the fabric or a cropped photo.
   func touchesEdge() -> Bool {
     let shown = { (x: Int, y: Int) in self.rgba[(y * self.width + x) * 4 + 3] > 128 }
@@ -316,11 +380,12 @@ struct GarmentPixels {
 
   /// Shops also show clothes lying flat or on an invisible body. Puts such a garment on our own hanger, so that it hangs
   /// next to the others. `clips`: the hanger holds a waistband from the front; otherwise its shoulders go into the collar.
-  /// Nil when the shape is not one whole garment seen from the front.
-  func hung(on hanger: GarmentPixels, clips: Bool) -> GarmentPixels? {
+  /// Nil when the shape is not one whole garment seen from the front. `loose` also takes one that lies at an angle or has a
+  /// folded sleeve, and holds it in the middle of its top edge: the real product comes before a perfect pose.
+  func hung(on hanger: GarmentPixels, clips: Bool, loose: Bool = false) -> GarmentPixels? {
     guard let picture = trimmed(margin: 0), let rail = hanger.trimmed(margin: 0), picture.pieces() == 1 else { return nil }
-    let (share, axis) = picture.fold()
-    guard share >= Self.minimumSymmetry else { return nil }
+    var (share, axis) = picture.fold()
+    guard loose || share >= Self.minimumSymmetry else { return nil }
     let shown = { (x: Int, y: Int) in picture.rgba[(y * picture.width + x) * 4 + 3] > 128 }
     /// The part of a row around the fold line that belongs to the garment.
     func span(_ y: Int) -> (Int, Int)? {
@@ -329,6 +394,10 @@ struct GarmentPixels {
       return (first, last)
     }
     let depth = clips ? picture.height / 25 : picture.height / 28
+    if share < Self.minimumSymmetry {
+      let top = (0..<picture.width).filter { shown($0, max(1, depth)) }
+      if let first = top.first, let last = top.last { axis = (first + last) / 2 }
+    }
     guard let (left, right) = span(max(1, depth)) else { return nil }
     let across = Double(min(axis - left, right - axis) * 2)
     let scale: Double, drop: Int
@@ -407,8 +476,14 @@ struct GarmentPixels {
 
   /// A finished product picture, or nil when it would not look like one in a shop: clothes hang straight on a hanger
   /// whose hook ends in the top middle, shoes are one pair seen from the side.
-  func productPicture(_ kind: Kind) -> GarmentPixels? {
+  /// `loose` takes the real product as it was photographed, also when its pose is not like that.
+  func productPicture(_ kind: Kind, loose: Bool = false) -> GarmentPixels? {
     guard let picture = trimmed() else { return nil }
+    if loose {
+      guard picture.pieces() <= (kind == .shoes ? 2 : 1) else { return nil }
+      if kind != .hung { return picture }
+      return picture.hook().map(picture.centred)
+    }
     switch kind {
     case .hung:
       guard let hook = picture.hook(), picture.symmetry() >= Self.minimumSymmetry else { return nil }

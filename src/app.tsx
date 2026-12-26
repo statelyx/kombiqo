@@ -42,8 +42,8 @@ import { keepPhoto, persistPhoto } from './photos';
 import { replacePhotos } from './backup-format';
 import { backupFilesAvailable, clearBackupFiles, pickBackup, shareBackupFile } from './backup';
 import { plainMessage } from './cutout-domain';
-import { cutoutAvailable, pressAvailable } from './cutout';
-import { inRow, onShelf, studioDay, studioPicture, stuck, waiting } from './studio';
+import { pressAvailable } from './cutout';
+import { displayed, onShelf, Shown, studioDay, studioPicture, stuck, waiting } from './studio';
 import { pressDisclosure, PressError } from './press-domain';
 import { GarmentEditor } from './garment-editor';
 import { ShopImport } from './shop-import';
@@ -88,10 +88,12 @@ function Empty({ title, body, action, onPress, icon = 'shirt-outline' }: { title
 function StudioRow({ text, action, onPress }: { text: string; action: string; onPress: () => void }) {
   return <View style={s.studioRow}><Icon name="camera-outline" size={19} color={C.green} /><Text style={[s.meta, { flex: 1 }]}>{text}</Text><Pressable accessibilityRole="button" onPress={onPress} style={s.viewSwitch}><Text style={s.viewSwitchText}>{action}</Text></Pressable></View>;
 }
-const GarmentCard = React.memo(function GarmentCard({ item, fresh, onSelect }: { item: Garment; fresh: boolean; onSelect: (item: Garment) => void }) {
+// Every piece has its place on the rail, except on a phone that cannot make its product picture.
+const hangs = (item: Shown) => pressAvailable || onShelf(item);
+const GarmentCard = React.memo(function GarmentCard({ item, fresh, onSelect }: { item: Shown; fresh: boolean; onSelect: (item: Garment) => void }) {
   const motion = useRef(new Animated.Value(0)).current;
   const animate = useCallback(() => { Animated.sequence([Animated.timing(motion, { toValue: 1, duration: 130, useNativeDriver: true }), Animated.spring(motion, { toValue: 0, friction: 3, useNativeDriver: true })]).start(); }, [motion]);
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}${fresh ? ', yeni' : ''}, detayları aç`} onPressIn={animate} onPress={() => onSelect(item)} style={s.garmentCard}><Animated.View style={{ backgroundColor: C.tile, borderRadius: T.r(16), transform: [{ rotate: motion.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-7deg'] }) }] }}><GarmentArt item={item} size={142} hanger />{fresh && <NewTag width={34} />}</Animated.View><Text style={s.itemName} numberOfLines={1}>{item.name}</Text><Text style={s.meta}>{item.wanted ? `Almak istiyorsun · ${item.colorName}` : !onShelf(item) ? 'Kendi fotoğrafın' : item.similar ? `Benzer görsel · ${item.colorName}` : `${item.fit} kesim · ${item.colorName}`}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}${fresh ? ', yeni' : ''}, detayları aç`} onPressIn={animate} onPress={() => onSelect(item)} style={s.garmentCard}><Animated.View style={{ backgroundColor: C.tile, borderRadius: T.r(16), transform: [{ rotate: motion.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-7deg'] }) }] }}><GarmentArt item={item} size={142} hanger />{fresh && <NewTag width={34} />}</Animated.View><Text style={s.itemName} numberOfLines={1}>{item.name}</Text><Text style={s.meta}>{item.wanted ? `Almak istiyorsun · ${item.colorName}` : item.waits ? item.waits[0].toLocaleUpperCase('tr') + item.waits.slice(1) : !onShelf(item) ? 'Kendi fotoğrafın' : item.similar ? `Benzer görsel · ${item.colorName}` : `${item.fit} kesim · ${item.colorName}`}</Text></Pressable>;
 });
 
 // The start picture stays until the wardrobe can be shown whole: no half-ready page and no waiting text in between.
@@ -205,7 +207,7 @@ function Main() {
   const shelf = useRef<Set<string>>(undefined);
   useEffect(() => {
     if (!ready) return;
-    const now = data.items.filter(inRow).map(item => item.id), added = shelf.current ? now.filter(id => !shelf.current!.has(id) && !pressed.current.has(id)) : [];
+    const now = data.items.filter(hangs).map(item => item.id), added = shelf.current ? now.filter(id => !shelf.current!.has(id) && !pressed.current.has(id)) : [];
     early.current ??= new Set(data.items.map(item => item.id));
     shelf.current = new Set(now);
     if (added.length && added.length < 7 && added.length < now.length) { setFilter('Tümü'); setKind(undefined); setListed(false); setQuery(''); setFresh(added[added.length - 1]); }
@@ -218,18 +220,24 @@ function Main() {
   const outside = useMemo(() => weather && { temperature: weather.low, rain: weather.rain, wind: weather.wind }, [weather?.low, weather?.rain, weather?.wind]);
   const resting = useMemo(() => waitingPieces(data, date, outside), [data, date, outside]), forgotten = forgottenPieces(resting), unworn = forgotten[0];
   // A single pass over the wardrobe, grouped by category, replaces per-rail rescans.
+  // The same object as long as the piece is the same, so that its card and its place on the rail are not drawn anew.
+  const looks = useRef(new WeakMap<Garment, Shown>()), allowed = !!data.onlinePress, lastAllowed = useRef(allowed);
+  const shown = useMemo(() => {
+    if (lastAllowed.current !== allowed) { looks.current = new WeakMap(); lastAllowed.current = allowed; }
+    return data.items.map(item => { let look = looks.current.get(item); if (!look) looks.current.set(item, look = displayed(item, allowed)); return look; });
+  }, [data.items, allowed]);
   const rails = useMemo(() => {
     const needle = query.toLocaleLowerCase('tr');
-    const groups = new Map<Category, Garment[]>();
-    for (const item of data.items) {
+    const groups = new Map<Category, Shown[]>();
+    for (const item of shown) {
       if (filter !== 'Tümü' && item.category !== filter) continue;
       if (kind && filter !== 'Tümü' && kindOf(item) !== kind) continue;
       if (needle && !`${item.name} ${item.colorName}`.toLocaleLowerCase('tr').includes(needle)) continue;
       groups.set(item.category, [...(groups.get(item.category) ?? []), item]);
     }
     for (const [category, list] of groups) groups.set(category, byKind(list));
-    return { groups, total: [...groups.values()].reduce((sum, list) => sum + list.length, 0), line: CATEGORIES.flatMap(category => groups.get(category) ?? []).filter(inRow) };
-  }, [data.items, filter, query, kind]);
+    return { groups, total: [...groups.values()].reduce((sum, list) => sum + list.length, 0), line: CATEGORIES.flatMap(category => groups.get(category) ?? []).filter(hangs) };
+  }, [shown, filter, query, kind]);
   const kinds = useMemo(() => filter === 'Tümü' ? [] : kindsIn(data.items.filter(item => item.category === filter)), [data.items, filter]);
   const washing = basketOf(data.items).length, demo = data.items.some(item => item.demo), rack = !listed && !stageFailed && (rails.line.length > 0 || !rails.total);
   const plain = useMemo(() => data.items.filter(item => !onShelf(item)), [data.items]);
@@ -265,12 +273,12 @@ function Main() {
     const note = alike ? ` ${alike} parçada ürünün aynısı çıkmadı, benzer görsel kullanıldı.` : '';
     setNotice(quiet || !problem ? `${made} parçanın mağaza görünümü hazır.${note}` : `${made ? `${made} parça hazır, ${failed} parça olmadı.${note} ` : ''}${problem}`);
   }
-  /** Shows what was just added where it now is: in the row at the end of its own kind, or in the list while its photo could not be cut out. */
+  /** Shows what was just added where it now is: in the row at the end of its own kind, or in the list on a phone that cannot make its picture. */
   function showAdded(items: Garment[], notice: string) {
     openWardrobe('Parçalarım'); setFilter('Tümü'); setKind(undefined); setQuery('');
-    const last = [...items].reverse().find(inRow);
-    if (last) { setListed(false); setFresh(last.id); } else setListed(true);
-    setNotice(last || !cutoutAvailable ? notice : `${notice} Fotoğrafından ayrılamadığı için şimdilik listede, grubunun sonunda.`);
+    const last = items[items.length - 1], place = !!last && hangs(last);
+    setListed(!place); if (place) setFresh(last.id);
+    setNotice(last && place && !onShelf(last) ? `${notice} Görseli sırayla hazırlanacak.` : notice);
   }
   function askStudio(items: Garment[]) {
     if (!pressAvailable || !items.length) return;
@@ -444,7 +452,7 @@ function Main() {
     onReady={(day, outfit, planId) => { if (outfit) setData(previous => placeOutfit(previous, outfit, day, planId)); knock(); setPage(undefined); setNotice(outfit ? 'Yarın hazır. Kombinin sabah Bugün sayfasında. İyi geceler.' : 'Yarın hazır. İyi geceler.'); }}
     onPlan={(plan, day) => leave(() => setPlanning({ plan, date: day }))} onCity={() => leave(() => setCities(true))} onHealth={() => { setPage(undefined); openBalance('Sağlık'); }} onMenu={() => { setPage(undefined); openBalance('Bugün'); }} onAdd={() => leave(() => setAdding(true))} />}
   {page === 'report' && <ReportPage data={data} onClose={() => setPage(undefined)} onWorn={(outfit, day) => setData(previous => markWorn(previous, outfit, day))} onGarment={item => leave(() => setHeld(item))} onWeek={() => { setPage(undefined); openOutfits('Haftam'); }} onBalance={() => { setPage(undefined); openBalance('Bugün'); }} onHealth={() => { setPage(undefined); openBalance('Sağlık'); }} onRemind={changeReport} />}
-  {wide && <FullWardrobe items={data.items.filter(inRow)} stage={theme.stage} at={wideAt} tagged={tagged} onClose={() => setWide(false)} onFail={() => { setWide(false); setStageFailed(true); }} onOpen={item => { wideAt.current = item.id; back.current = true; setWide(false); next(() => setHeld(item)); }} />}
+  {wide && <FullWardrobe items={shown.filter(hangs)} stage={theme.stage} at={wideAt} tagged={tagged} onClose={() => setWide(false)} onFail={() => { setWide(false); setStageFailed(true); }} onOpen={item => { wideAt.current = item.id; back.current = true; setWide(false); next(() => setHeld(item)); }} />}
   {data.profile && editProfile && <ProfileEditor profile={data.profile} body={bodyOf(data)} planned={!!data.wellness} onSave={(values, body) => { setData(previous => withBody({ ...previous, profile: { brands: [], ...previous.profile, ...values } }, body, turkeyDate())); setEditProfile(false); }} onClose={() => setEditProfile(false)} />}
   {workshop && <OutfitWorkshop outfit={workshop} data={data} onClose={() => { setWorkshop(null); setWorkshopPlan(undefined); }} onSave={outfit => { setData(previous => ({ ...previous, saved: [outfit, ...previous.saved.filter(entry => entry.id !== outfit.id)], plans: workshopPlan ? [...(previous.plans ?? []).filter(p => p.id !== workshopPlan.id), { ...workshopPlan, title: workshopPlan.title.trim() || 'Günün planı', outfit }].slice(-100) : previous.plans, rejected: previous.rejected.filter(id => id !== outfit.id) })); setNotice(workshopPlan ? 'Kombin gün planına ve kayıtlara eklendi.' : 'Kombin kaydedildi.'); setWorkshop(null); setWorkshopPlan(undefined); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Giydiklerin kaydedildi. Bugün sayfanda görünüyor.'); setWorkshop(null); setWorkshopPlan(undefined); }} />}
   {held && <GarmentPage item={held} items={rails.line} data={data} stage={theme.stage} studio={studio} canPress={pressAvailable} onShow={item => { wideAt.current = item.id; setHeld(item); }} onClose={() => { if (back.current) next(() => setWide(true)); setHeld(null); }} onEdit={item => { setHeld(null); next(() => setEditor(item)); }} onCombine={item => { setHeld(null); discover({ item }); }} onOpen={outfit => { setHeld(null); next(() => setWorkshop(outfit)); }}

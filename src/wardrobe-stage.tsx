@@ -7,7 +7,7 @@ import { landing, PER_PIECE } from './glide';
 import { GarmentArt } from './garment-art';
 import { kindOf } from './kinds';
 import { StageBackdrop } from './stage-backdrop';
-import { rowNote } from './studio';
+import type { Shown } from './studio';
 import { stands } from './stage-art';
 import { StageEngine } from './stage-engine';
 import { T, Theme } from './theme';
@@ -132,7 +132,7 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
     {width > 0 && !failed && <GLView style={StyleSheet.absoluteFill} onContextCreate={create} />}
     <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityRole="adjustable" accessibilityLabel="Askıdaki kıyafetlerin" accessibilityValue={{ text: item ? `${item.name}${tagged?.has(item.id) ? ', yeni' : ''}, ${index + 1} / ${items.length}` : '' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'activate') { if (item) onOpen(item); } else go(index + (nativeEvent.actionName === 'increment' ? 1 : -1)); }} />
     {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18 + (full?.top ?? 0), right: full ? 20 : '34%' }}>
-      <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{[item.wanted ? 'Almak istiyorum' : item.category === 'Dış giyim' ? kindOf(item) : item.category, rowNote(item)].filter(Boolean).join(' · ').toLocaleUpperCase('tr')}</Text>
+      <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{[item.wanted ? 'Almak istiyorum' : item.category === 'Dış giyim' ? kindOf(item) : item.category, (item as Shown).waits].filter(Boolean).join(' · ').toLocaleUpperCase('tr')}</Text>
       <Text numberOfLines={full ? 1 : 2} adjustsFontSizeToFit={!!full} minimumFontScale={.7} style={{ ...T.title(27), color: stage.ink }}>{item.name}</Text>
     </View>}
     {onFull && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="expand-outline" label="Gardırobu tam ekran aç" color={stage.ink} onPress={onFull} /></View>}
