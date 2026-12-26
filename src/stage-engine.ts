@@ -1,7 +1,9 @@
 import type { ExpoWebGLRenderingContext } from 'expo-gl';
 import { COLS, Cloth, Grab, ROWS, Shape, Vec } from './cloth';
+import { stirred } from './at-rest';
 import type { BrushStroke, Garment } from './domain';
-import { hangFor, isFramed, loadTexture, Picture, stands } from './stage-art';
+import { Glide } from './glide';
+import { hangFor, isFramed, loadSmall, loadTexture, Picture, stands } from './stage-art';
 import { reliefFrom, reliefIndex, reliefMesh } from './relief';
 import { Sway } from './sway';
 import type { Theme } from './theme';
@@ -117,20 +119,23 @@ export function eraseMask(strokes: BrushStroke[], width = 200, height = 240): Ui
   return mask;
 }
 
-type Hung = { key: string; picture?: Picture; hang?: ReturnType<typeof hangFor>; sway: Sway; cloth?: Cloth; mask?: WebGLTexture; solid?: WebGLBuffer; shown: number };
+type Hung = { key: string; picture?: Picture; hang?: ReturnType<typeof hangFor>; sway: Sway; cloth?: Cloth; mask?: WebGLTexture; solid?: WebGLBuffer; shown: number; /** Quick to open and kept. */ small?: Picture; /** `picture` is the full one. */ sharp?: boolean; /** The full one could not be read. */ spoilt?: boolean };
 const LIGHT = '#FFF1DA', LAMP = '#FFDFA8';
 // How far the rail has climbed at a place along it: a calm sweep that grows steeper, like a line drawn in one movement.
 const rise = (d: number) => .27 * d + .075 * d * d;
-// Half the thickness of the rail, and how many pieces to each side are kept ready before they come into view.
-const BAR = .021, AHEAD = 6;
+// Half the thickness of the rail, how many pieces to each side are kept sharp, and how many have at least their small picture ready.
+const BAR = .021, AHEAD = 4, AROUND = 40;
 
 // Draws the rail, the hangers and the clothes. `rack` shows a row that recedes, `solo` one large piece.
 export class StageEngine {
-  scroll = 0; goal = 0; dragging = false; calm = false; zoom = 1;
+  readonly glide = new Glide();
+  calm = false; zoom = 1;
   spin = 0; spinGoal = 0; tilt = 0; tiltGoal = 0; grab?: Grab;
   onIndex?: (index: number) => void;
   onDirty?: () => void;
-  private speed = 0; private finger = 0; private loading = false; private spinSpeed = 0; private tiltSpeed = 0; private lastIndex = 0; private closed = false;
+  /** Pieces came or went before the one in front: its number changed by this much, its place on the screen did not. */
+  onShift?: (by: number) => void;
+  private loading = false; private quiet = 0; private greeted = false; private spinSpeed = 0; private tiltSpeed = 0; private lastIndex = 0; private closed = false;
   private items: Garment[] = []; private stage: Theme['stage'];
   private hung = new Map<string, Hung>();
   private cloths: WebGLProgram; private hangs: WebGLProgram; private lines: WebGLProgram; private bars: WebGLProgram;
@@ -162,19 +167,24 @@ export class StageEngine {
   }
   close() { this.closed = true; }
   setStage(stage: Theme['stage']) { this.stage = stage; }
-  setItems(items: Garment[], index?: number) {
-    const same = this.items.length === items.length && this.items.every((item, i) => item.id === items[i].id);
-    // Another selection starts at its beginning, unless it holds the piece in front; without one piece the line stays where it is.
-    const front = items.findIndex(item => item.id === this.items[Math.round(this.goal)]?.id), stay = front >= 0 ? front : Math.abs(items.length - this.items.length) < 2 ? this.goal : 0;
+  get scroll() { return this.glide.scroll; }
+  get goal() { return this.glide.goal; }
+  /** Takes over the pieces and returns which one is in front. That one stays exactly where it is; another selection without it starts at its beginning. */
+  setItems(items: Garment[], index?: number): number {
+    const { glide } = this, old = Math.round(glide.dragging ? glide.scroll : glide.goal), last = Math.max(0, items.length - 1), front = items.findIndex(item => item.id === this.items[old]?.id);
+    const near = Math.abs(items.length - this.items.length) < 2;
     this.items = items;
-    if (index !== undefined) { this.scroll = this.goal = this.lastIndex = index; this.speed = 0; }
-    else if (!same) { const next = clamp(stay, 0, Math.max(0, items.length - 1)); this.goal = next; this.scroll = next + .6; this.speed = 0; }
+    if (index !== undefined) glide.put(clamp(index, 0, last));
+    else if (front >= 0) { if (front !== old) { glide.shift(front - old); this.onShift?.(front - old); } }
+    else if (near) glide.goal = clamp(glide.goal, 0, last);
+    else { glide.put(0); this.still(); }
+    return this.lastIndex = clamp(Math.round(glide.scroll), 0, last);
   }
-  /** Takes the row along with a finger. Its position is followed closely, but not jump by jump. */
-  drag(to: number) { if (!this.dragging) { this.dragging = true; this.speed = 0; } this.finger = to; }
-  /** Lets go with the speed the finger had, in pieces a second. */
-  release(speed: number) { if (this.dragging) this.speed = clamp(speed, -14, 14); this.dragging = false; }
-  go(index: number) { this.goal = clamp(index, 0, Math.max(0, this.items.length - 1)); }
+  go(index: number) { this.glide.goal = clamp(Math.round(index), 0, Math.max(0, this.items.length - 1)); }
+  /** Shows this piece at once, without passing the others. */
+  put(index: number) { this.glide.put(clamp(index, 0, Math.max(0, this.items.length - 1))); this.still(); }
+  // After a jump the clothes hang still instead of being thrown aside.
+  private still() { for (const entry of this.hung.values()) entry.sway = new Sway(); }
 
   /** Whether this piece has a body that can be looked at from the side. Its back is unknown, so it does not turn all the way. */
   solid(index: number) { const item = this.items[index]; return !!item && !!this.hung.get(item.id)?.solid; }
@@ -191,7 +201,7 @@ export class StageEngine {
   private get tall() { return this.mode === 'rack' && this.halfHeight > 1.6; }
   // The rail climbs from the lower left to the upper right and leads away from the viewer. It stands still; the clothes glide along it.
   private along(d: number): Vec {
-    if (this.mode === 'solo') return { x: d * 2.3, y: this.halfHeight * .57 + rise(d) * .45, z: -Math.max(0, d) * .5 };
+    if (this.mode === 'solo') return { x: d * 2.3, y: this.halfHeight * .57 + rise(d) * .45, z: -.2 * d };
     if (this.tall) return { x: -.2 + 1.2 * d, y: this.top + rise(d) * 1.12, z: -.6 * d };
     return { x: -.27 + 1.0 * d, y: this.top + rise(d), z: -.55 * d };
   }
@@ -224,17 +234,28 @@ export class StageEngine {
   }
 
   private keyOf(item: Garment) { return [item.image, item.art, item.secondImage, item.preferredAngle, item.cutout, item.studio, item.color, item.subtype, item.category, item.brush?.length].join('|'); }
-  // Opening a picture holds up the drawing for a moment. So it is one at a time, nearest first, and pieces out of view wait until the row is at rest.
-  private load(first: number, last: number, moving: boolean) {
+  // Small pictures open in a moment and are fetched for the whole neighbourhood, also on the way, so no place on the rail is ever empty.
+  // Opening a sharp one holds up the drawing, so that waits until the row is at rest: one at a time, nearest first.
+  private load(first: number, last: number) {
     if (this.loading) return;
-    const near = Math.round(this.goal), from = moving ? first : Math.max(0, Math.min(first, near - AHEAD)), to = moving ? last : Math.min(this.items.length - 1, Math.max(last, near + (this.mode === 'solo' ? 2 : AHEAD)));
-    let next = -1;
-    for (let i = from; i <= to; i++) if (this.hung.get(this.items[i].id)?.key !== this.keyOf(this.items[i]) && (next < 0 || Math.abs(i - near) < Math.abs(next - near))) next = i;
-    if (next < 0) return;
-    const item = this.items[next], entry: Hung = { key: this.keyOf(item), sway: new Sway(), shown: this.calm ? 1 : 0 }, old = this.hung.get(item.id), { gl } = this;
+    const near = Math.round(this.scroll), nearest = (reach: number, missing: (item: Garment) => boolean) => {
+      for (let step = 0; step <= reach; step++) for (const i of [near + step, near - step]) if (this.items[i] && missing(this.items[i])) return i;
+      return -1;
+    };
+    const small = nearest(AROUND, item => this.hung.get(item.id)?.key !== this.keyOf(item));
+    // What is in front gets its sharp picture first, the neighbourhood comes after.
+    const sharp = this.resting && (small < 0 || (small < first || small > last)) ? nearest(AHEAD, item => { const entry = this.hung.get(item.id); return !!entry?.picture && !entry.sharp && !entry.spoilt; }) : -1;
+    if (sharp >= 0 && (small < 0 || (sharp >= first && sharp <= last))) this.sharpen(this.items[sharp]);
+    else if (small >= 0) this.open(this.items[small]);
+  }
+  private get resting() { return !this.glide.dragging && Math.abs(this.glide.speed) < .05 && this.quiet > .15; }
+  private done(run: () => void) { if (this.closed) return; run(); this.loading = false; this.onDirty?.(); }
+  private open(item: Garment) {
+    const entry: Hung = { key: this.keyOf(item), sway: new Sway(), shown: this.calm || this.greeted ? 1 : 0 }, { gl } = this;
     this.loading = true;
-    loadTexture(gl, item).then(picture => {
-      if (this.closed) return;
+    loadSmall(gl, item).then(async small => {
+      const picture = small ?? await loadTexture(gl, item); if (this.closed || !picture) return;
+      if (!small) entry.sharp = true;
       if (!picture.drawn && item.brush?.length && !(item.category === 'Ayakkabılar' && item.preferredAngle === 'second')) {
         entry.mask = gl.createTexture()!;
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, entry.mask);
@@ -242,18 +263,31 @@ export class StageEngine {
         for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
         for (const filter of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, filter, gl.LINEAR);
       }
-      entry.picture = picture; entry.hang = hangFor(item, picture);
-      if (stands(item) && !picture.drawn && !isFramed(item, picture)) { try { entry.solid = this.solidOf(picture, entry.hang.shape); } catch { /* It is then shown flat. */ } }
+      entry.picture = picture; entry.small = small; entry.hang = hangFor(item, picture);
       // Only the large piece can be pulled by hand; the row needs no cloth of its own.
-      else if (this.mode === 'solo') entry.cloth = new Cloth(entry.hang.shape);
-    }).catch(() => { /* It stays away; the row goes on without it. */ }).then(() => {
-      if (this.closed) return;
-      if (old) this.drop(old);
-      this.hung.set(item.id, entry); this.loading = false; this.onDirty?.();
-    });
+      if (this.mode === 'solo' && !this.bodied(item, entry)) entry.cloth = new Cloth(entry.hang.shape);
+    }).catch(() => { /* It stays away; the row goes on without it. */ }).then(() => this.done(() => {
+      const old = this.hung.get(item.id);
+      // A piece that got a new picture keeps hanging where it was.
+      if (old) { entry.shown = old.shown; entry.sway = old.sway; this.drop(old); }
+      this.hung.set(item.id, entry);
+    }));
+  }
+  private bodied(item: Garment, { picture }: Hung) { return stands(item) && !picture!.drawn && !isFramed(item, picture!); }
+  private sharpen(item: Garment) {
+    const entry = this.hung.get(item.id)!; let picture: Picture | undefined, failed = false;
+    this.loading = true;
+    // A finger may have come down while the file was looked up: then it waits for the next rest.
+    loadTexture(this.gl, item, entry.picture, () => !this.closed && this.resting).then(made => { picture = made; }).catch(() => { failed = true; }).then(() => this.done(() => {
+      if (failed) entry.spoilt = true;
+      if (!picture) return;
+      if (this.hung.get(item.id) !== entry) { this.gl.deleteTexture(picture.texture); return; }
+      entry.picture = picture; entry.sharp = true;
+      if (this.bodied(item, entry)) { try { entry.solid = this.solidOf(picture, entry.hang!.shape); } catch { /* It is then shown flat. */ } }
+    }));
   }
   private drop(entry: Hung) {
-    if (entry.picture && !entry.picture.drawn) this.gl.deleteTexture(entry.picture.texture);
+    for (const picture of new Set([entry.picture, entry.small])) if (picture && !picture.drawn) this.gl.deleteTexture(picture.texture);
     if (entry.mask) this.gl.deleteTexture(entry.mask);
     if (entry.solid) this.gl.deleteBuffer(entry.solid);
   }
@@ -279,27 +313,24 @@ export class StageEngine {
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, reliefMesh(reliefFrom(alpha, across, down, picture.aspect), width, height, top, width * .26), gl.STATIC_DRAW);
     return buffer;
   }
+  // Far pieces give their sharp picture back and keep the small one; only very far ones go altogether.
   private forgetFar() {
-    if (this.hung.size <= AHEAD * 2 + 6) return;
+    const places = new Map(this.items.map((item, i) => [item.id, i]));
     for (const [id, entry] of this.hung) {
-      const index = this.items.findIndex(item => item.id === id);
-      if (index >= 0 && Math.abs(index - this.goal) <= AHEAD + 2) continue;
-      this.drop(entry); this.hung.delete(id);
+      const index = places.get(id), away = index === undefined ? Infinity : Math.abs(index - this.scroll);
+      if (away > AROUND + 6 && this.hung.size > AROUND * 2) { this.drop(entry); this.hung.delete(id); }
+      else if (away > AHEAD + 3 && entry.sharp && entry.small && entry.picture !== entry.small) {
+        this.gl.deleteTexture(entry.picture!.texture); if (entry.solid) this.gl.deleteBuffer(entry.solid);
+        entry.picture = entry.small; entry.solid = undefined; entry.sharp = false;
+      }
     }
   }
 
   // Draws one frame. Returns false once everything has come to rest, so the loop can stop.
   frame(seconds: number): boolean {
     const { gl } = this, dt = clamp(seconds, .001, .05);
-    if (this.dragging) {
-      const next = this.scroll + (this.finger - this.scroll) * (1 - Math.exp(-dt * 48));
-      this.speed = (next - this.scroll) / dt; this.scroll = next;
-    } else if (this.calm) { this.scroll = this.goal; this.speed = 0; }
-    else {
-      // A spring that comes to rest without swinging past, worked out exactly for the time that has passed.
-      const pull = Math.abs(this.goal - this.scroll) > 1.5 ? 7 : 9.5, off = this.scroll - this.goal, push = this.speed + pull * off, fade = Math.exp(-pull * dt);
-      this.scroll = this.goal + (off + push * dt) * fade; this.speed = (this.speed - pull * push * dt) * fade;
-    }
+    this.glide.step(dt, this.calm);
+    if (this.glide.dragging || Math.abs(this.glide.speed) > .05) { this.quiet = 0; stirred(); } else this.quiet += dt;
     if (this.calm) { this.spin = this.spinGoal; this.tilt = this.tiltGoal; }
     for (let i = 0; i < 4; i++) { this.spinSpeed += ((this.spinGoal - this.spin) * 40 - this.spinSpeed * 9) * dt / 4; this.spin += this.spinSpeed * dt / 4; this.tiltSpeed += ((this.tiltGoal - this.tilt) * 40 - this.tiltSpeed * 9) * dt / 4; this.tilt += this.tiltSpeed * dt / 4; }
     const index = clamp(Math.round(this.scroll), 0, Math.max(0, this.items.length - 1));
@@ -308,14 +339,13 @@ export class StageEngine {
     const half = this.halfHeight, view: [number, number, number, number] = [1, 1 / half, EYE, this.zoom];
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); gl.clear(gl.COLOR_BUFFER_BIT);
     const reach = this.mode === 'solo' ? 1 : 3, first = Math.max(0, Math.ceil(this.scroll - 1.2)), lastSeen = Math.min(this.items.length - 1, Math.floor(this.scroll + reach));
-    const moving = this.dragging || Math.abs(this.speed) > .4;
     let lively = 0;
-    this.load(first, lastSeen, moving);
+    this.load(first, lastSeen);
     const seen: { item: Garment; entry: Hung; at: Vec; yaw: number; size: number }[] = [];
     for (let i = lastSeen; i >= first; i--) {
       const entry = this.hung.get(this.items[i].id); if (!entry?.picture || !entry.hang) continue;
       const stand = !!entry.hang.stand, at = this.hold(i, stand), yaw = this.turned(i - this.scroll, stand), size = this.sizeOf(stand);
-      if (entry.shown < 1) { entry.shown = Math.min(1, entry.shown + dt * 6); lively = 1; }
+      if (entry.shown < 1) { entry.shown = Math.min(1, entry.shown + dt * 7); lively = 1; }
       lively = Math.max(lively, entry.cloth ? entry.cloth.update(dt, at, yaw, size, i === index ? this.grab : undefined, this.calm) : stand ? 0 : entry.sway.update(dt, at, this.calm) * 6);
       seen.push({ item: this.items[i], entry, at, yaw, size });
     }
@@ -324,8 +354,10 @@ export class StageEngine {
     for (const one of seen) this.shadow(view, one.entry, one.at, one.yaw, one.size);
     for (const one of seen) this.garment(view, one.item, one.entry, one.at, one.yaw, one.size);
     gl.flush(); gl.endFrameEXP();
+    if (this.quiet > .1 && seen.length) this.greeted = true;
     this.forgetFar();
-    return !!this.grab || (this.dragging && Math.abs(this.finger - this.scroll) > .0005) || lively > .03 || (!this.dragging && (Math.abs(this.goal - this.scroll) > .0006 || Math.abs(this.speed) > .003)) || Math.abs(this.spinGoal - this.spin) > .002 || Math.abs(this.tiltGoal - this.tilt) > .002;
+    // It also goes on for the short wait before the sharp pictures.
+    return !!this.grab || this.glide.busy || lively > .03 || (!this.glide.dragging && this.quiet <= .2) || Math.abs(this.spinGoal - this.spin) > .002 || Math.abs(this.tiltGoal - this.tilt) > .002;
   }
   // One bent piece of polished metal with a line of light under it, which washes down the wall.
   private rail(view: number[]) {
@@ -335,7 +367,7 @@ export class StageEngine {
     this.stroke(view, moved(.02, -.16, -.1), .34, LIGHT, dark ? .2 : .42, true);
     this.stroke(view, moved(.04, -.1, -.06), thick * 2.2, this.stage.shade, dark ? .3 : .2, true);
     // A brighter stretch of the light waits above the front piece and runs ahead of a swipe.
-    const lead = solo ? 0 : clamp(this.speed * .09, -.7, .9), bright: Vec[] = [];
+    const lead = solo ? 0 : clamp(this.glide.speed * .09, -.7, .9), bright: Vec[] = [];
     for (let i = -8; i <= 8; i++) { const point = this.along(lead + i * .07); bright.push({ x: point.x, y: point.y - thick, z: point.z }); }
     this.stroke(view, moved(0, -thick, 0), thick * 1.9, LAMP, dark ? .42 : .5, true);
     this.stroke(view, bright, thick * 3.8, LAMP, dark ? .8 : .9, true, true);

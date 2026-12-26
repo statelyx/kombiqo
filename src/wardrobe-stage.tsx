@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, AppState, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { GLView, ExpoWebGLRenderingContext } from 'expo-gl';
 import type { Garment } from './domain';
+import { landing, PER_PIECE } from './glide';
 import { GarmentArt } from './garment-art';
 import { kindOf } from './kinds';
 import { StageBackdrop } from './stage-backdrop';
@@ -12,12 +13,13 @@ import { T, Theme } from './theme';
 
 type Mode = 'rack' | 'solo';
 // Owns the drawing loop: it runs only while something moves, so a still wardrobe costs no battery.
-function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: boolean, start = 0, entry?: number) {
+function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: boolean, start = 0, entry?: number, onShift?: (by: number) => void) {
   const [index, setIndex] = useState(start), [failed, setFailed] = useState(false);
   const engine = useRef<StageEngine>(undefined), request = useRef(0), last = useRef(0), asleep = useRef(paused);
   asleep.current = paused;
   // Where to go once the stage is ready.
   const wanted = useRef<number>(undefined);
+  const shifted = useRef(onShift); shifted.current = onShift;
   const place = useRef(entry); place.current = entry;
   const latest = useRef({ items, stage }); latest.current = { items, stage };
   const wake = useMemo(() => () => {
@@ -38,14 +40,15 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
     try {
       const made = new StageEngine(gl, mode, latest.current.stage);
       made.setItems(latest.current.items, start); made.onIndex = setIndex; made.onDirty = wake; made.entry = place.current;
+      made.onShift = by => shifted.current?.(by);
       engine.current = made;
-      if (mode === 'rack') made.scroll = start + 2.2;
-      if (wanted.current !== undefined) made.go(wanted.current);
+      if (wanted.current !== undefined) made.put(wanted.current);
       void AccessibilityInfo.isReduceMotionEnabled().then(calm => { made.calm = calm; wake(); });
       wake();
     } catch { setFailed(true); }
   }
-  useEffect(() => { engine.current?.setItems(items); setIndex(value => Math.max(0, Math.min(value, items.length - 1))); wake(); }, [items, wake]);
+  // Before anything is painted, so the name never belongs to another piece than the one in front.
+  useLayoutEffect(() => { const front = engine.current?.setItems(items); setIndex(value => front ?? Math.max(0, Math.min(value, items.length - 1))); wake(); }, [items, wake]);
   useEffect(() => { engine.current?.setStage(stage); wake(); }, [stage, wake]);
   useEffect(() => { if (!paused) wake(); }, [paused, wake]);
   useEffect(() => {
@@ -55,7 +58,9 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
   }, []);
   useEffect(() => { if (engine.current) { engine.current.entry = entry; wake(); } }, [entry, wake]);
   const go = (next: number) => { if (engine.current) engine.current.go(next); else wanted.current = next; wake(); };
-  return { engine, index, failed, create, wake, go };
+  /** Shows a piece at once. */
+  const put = (next: number) => { if (engine.current) engine.current.put(next); else wanted.current = next; wake(); };
+  return { engine, index, failed, create, wake, go, put };
 }
 
 function Arrow({ icon, label, disabled, color, onPress }: { icon: 'chevron-back' | 'chevron-forward' | 'sync-outline' | 'expand-outline'; label: string; disabled?: boolean; color: string; onPress: () => void }) {
@@ -66,21 +71,28 @@ type RackProps = {
   items: Garment[]; stage: Theme['stage']; paused: boolean; onOpen: (item: Garment) => void; onFail: () => void;
   /** Brings this piece forward, e.g. one that was just added or picked from a list. */
   focus?: string; onFocused?: () => void; onIndex?: (index: number) => void;
+  /** The piece that was last in front, kept by the page: the row opens there and returns to it when it is uncovered again. */
+  at?: { current: string | undefined };
   /** Fills the screen instead of a card. `inset` is the part covered by the page's own bars. */
   full?: { height: number; top: number; bottom: number }; onFull?: () => void;
   /** The page around the stage: held while a finger is on it, moved along when that finger goes up or down. */
   page?: { hold: (holding: boolean) => void; drag: (dy: number, speed?: number) => void };
 };
 // The wardrobe as a line of hanging clothes. Swipe along it, tap a piece to take it in your hand.
-export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onFocused, onIndex, full, onFull, page }: RackProps) {
-  const { engine, index, failed, create, wake, go } = useStage('rack', items, stage, paused, Math.max(0, full && focus ? items.findIndex(item => item.id === focus) : 0), full && (full.top + 104) / full.height);
+export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onFocused, onIndex, at, full, onFull, page }: RackProps) {
+  const from = useRef(0), placeOf = (id?: string) => id ? items.findIndex(item => item.id === id) : -1;
+  const { engine, index, failed, create, wake, go, put } = useStage('rack', items, stage, paused, Math.max(0, placeOf(focus ?? at?.current)), full && (full.top + 104) / full.height, by => { from.current += by; });
   const [width, setWidth] = useState(0), height = full?.height ?? Math.round(Math.min(520, Math.max(400, width * 1.24)));
-  const from = useRef(0), began = useRef(0), way = useRef<'x' | 'y' | undefined>(undefined), live = useRef({ width, height, items, onOpen, page }); live.current = { width, height, items, onOpen, page };
+  const began = useRef(0), way = useRef<'x' | 'y' | undefined>(undefined), live = useRef({ width, height, items, onOpen, page }); live.current = { width, height, items, onOpen, page };
   useEffect(() => { if (failed) onFail(); }, [failed]);
   // The page around follows once the row slows down; redrawing it at every piece would cost frames.
   useEffect(() => { const wait = setTimeout(() => onIndex?.(index), 160); return () => clearTimeout(wait); }, [index]);
   const room = useMemo(() => <StageBackdrop stage={stage} width={width} height={height} horizon={full ? .7 : .66} />, [stage, width, height, !!full]);
-  useEffect(() => { const at = focus ? items.findIndex(item => item.id === focus) : -1; if (at >= 0) { go(at); onFocused?.(); } }, [focus, items]);
+  // Nearby pieces come forward; the way to a far one would be a blur of everything in between.
+  useEffect(() => { const next = placeOf(focus); if (next >= 0) { if (Math.abs(next - (engine.current?.scroll ?? next)) > 3) put(next); else go(next); } if (focus) onFocused?.(); }, [focus, items]);
+  const covered = useRef(paused);
+  useEffect(() => { if (covered.current && !paused) { const next = placeOf(at?.current); if (next >= 0 && next !== index) put(next); } covered.current = paused; }, [paused]);
+  useEffect(() => { if (at && !paused) at.current = items[index]?.id; }, [index, items, paused]);
   const pan = useMemo(() => {
     const leave = () => { live.current.page?.hold(false); };
     return PanResponder.create({
@@ -91,8 +103,8 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
         if (!way.current) { if (Math.hypot(g.dx, g.dy) < 7) return; way.current = Math.abs(g.dy) > Math.abs(g.dx) * 1.2 ? 'y' : 'x'; began.current = g.dx; if (engine.current) from.current = engine.current.scroll; }
         if (way.current === 'y') { live.current.page?.drag(g.dy); return; }
         const e = engine.current; if (!e) return;
-        const end = live.current.items.length - 1, raw = from.current - (g.dx - began.current) / (live.current.width * .47);
-        e.drag(raw < 0 ? raw * .35 : raw > end ? end + (raw - end) * .35 : raw); wake();
+        const end = live.current.items.length - 1, raw = from.current - (g.dx - began.current) / (live.current.width * PER_PIECE);
+        e.glide.drag(raw < 0 ? raw * .35 : raw > end ? end + (raw - end) * .35 : raw); wake();
       },
       onPanResponderRelease: (event, g) => {
         leave();
@@ -102,13 +114,12 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
           const { locationX: x, locationY: y } = event.nativeEvent, hit = e.pick(x / live.current.width * 2 - 1, 1 - y / live.current.height * 2);
           if (hit) { if (hit.index === Math.round(e.scroll)) live.current.onOpen(live.current.items[hit.index]); else go(hit.index); }
         } else {
-          // A quick flick runs past several pieces and slows down by itself.
-          const speed = -g.vx * 1000 / (live.current.width * .47);
-          go(Math.round(e.scroll + Math.max(-7, Math.min(7, speed * .24)))); e.release(speed);
+          const speed = -g.vx * 1000 / (live.current.width * PER_PIECE);
+          go(landing(e.scroll, speed, live.current.items.length - 1)); e.glide.release(speed);
         }
         wake();
       },
-      onPanResponderTerminate: () => { leave(); const e = engine.current; if (e) { e.release(0); go(Math.round(e.scroll)); } },
+      onPanResponderTerminate: () => { leave(); const e = engine.current; if (e) { e.glide.release(0); go(Math.round(e.scroll)); } },
     });
   }, []);
   const item = items[index];

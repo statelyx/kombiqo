@@ -4,6 +4,8 @@ import { Image, Platform } from 'react-native';
 import type { Shape } from './cloth';
 import type { Garment } from './domain';
 import { photoUri } from './photos';
+import { SMALL } from './small-pictures';
+import { smallPhoto } from './small-photo';
 import { starterFor } from './starters';
 
 const ART = {
@@ -32,7 +34,9 @@ export type Picture = { texture: WebGLTexture; aspect: number; drawn: boolean };
 type GL = ExpoWebGLRenderingContext;
 const drawings = new WeakMap<GL, Map<Art, Promise<Picture>>>();
 
-async function upload(gl: GL, uri: string, drawn: boolean, known?: { width: number; height: number }): Promise<Picture> {
+async function upload(gl: GL, uri: string, drawn: boolean, known: { width: number; height: number } | undefined, now: (() => boolean) | undefined): Promise<Picture | undefined>;
+async function upload(gl: GL, uri: string, drawn: boolean, known?: { width: number; height: number }): Promise<Picture>;
+async function upload(gl: GL, uri: string, drawn: boolean, known?: { width: number; height: number }, now?: () => boolean): Promise<Picture | undefined> {
   let source: any, size = known;
   if (Platform.OS === 'web') {
     source = new (globalThis as any).Image(); source.src = uri; await source.decode();
@@ -42,6 +46,7 @@ async function upload(gl: GL, uri: string, drawn: boolean, known?: { width: numb
     source = { localUri: uri };
     size ??= await Image.getSize(uri);
   }
+  if (now && !now()) return;
   const texture = gl.createTexture()!;
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -60,14 +65,28 @@ function drawing(gl: GL, name: Art): Promise<Picture> {
   }
   return picture;
 }
-export async function loadTexture(gl: GL, item: Garment): Promise<Picture> {
-  const photo = item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image;
+const photoOf = (item: Garment) => item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image;
+/** The small picture of a piece, or nothing when only the full one exists. */
+export async function loadSmall(gl: GL, item: Garment): Promise<Picture | undefined> {
+  const photo = photoOf(item);
+  try {
+    if (photo) { const uri = await smallPhoto(photo); return uri ? await upload(gl, uri, false) : undefined; }
+    const source = starterFor(item) !== undefined && SMALL[item.art!]; if (!source) return;
+    const asset = await Asset.fromModule(source).downloadAsync();
+    return await upload(gl, asset.localUri ?? asset.uri, false, asset.width && asset.height ? { width: asset.width, height: asset.height } : undefined);
+  } catch { return; }
+}
+/** The full picture. `known` is its small copy, which has the same proportions. Opening it takes a moment: `now` says at the last instant whether this is still a good time. */
+export async function loadTexture(gl: GL, item: Garment): Promise<Picture>;
+export async function loadTexture(gl: GL, item: Garment, known: Picture | undefined, now: () => boolean): Promise<Picture | undefined>;
+export async function loadTexture(gl: GL, item: Garment, known?: Picture, now?: () => boolean): Promise<Picture | undefined> {
+  const photo = photoOf(item), size = known && { width: known.aspect, height: 1 };
   // A photo that cannot be read must not leave a gap on the line.
-  if (photo) { try { return await upload(gl, photoUri(photo), false); } catch { /* fall back to the drawing */ } }
+  if (photo) { try { return await upload(gl, photoUri(photo), false, size, now); } catch { /* fall back to the drawing */ } }
   const starter = starterFor(item);
   if (starter !== undefined) {
     const asset = await Asset.fromModule(starter).downloadAsync();
-    return upload(gl, asset.localUri ?? asset.uri, false, asset.width && asset.height ? { width: asset.width, height: asset.height } : undefined);
+    return upload(gl, asset.localUri ?? asset.uri, false, asset.width && asset.height ? { width: asset.width, height: asset.height } : undefined, now);
   }
   return drawing(gl, artFor(item));
 }

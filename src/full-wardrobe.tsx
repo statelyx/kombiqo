@@ -14,16 +14,16 @@ const Cell = React.memo(function Cell({ item, on, onPress }: { item: Garment; on
   return <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${item.name}, askıda göster`} onPress={() => onPress(item.id)} style={{ width: CELL, height: 76, alignItems: 'center', justifyContent: 'center', borderRadius: T.r(16), borderWidth: 2, borderColor: on ? C.ink : 'transparent', backgroundColor: C.tile }}><GarmentArt item={item} size={54} /></Pressable>;
 });
 /** The whole screen is the wardrobe: walk along the line, or jump to a piece from the row below. */
-export function FullWardrobe({ items, stage, start, onOpen, onClose, onFail }: { items: Garment[]; stage: Theme['stage']; start?: string; onOpen: (item: Garment) => void; onClose: () => void; onFail: () => void }) {
+export function FullWardrobe({ items, stage, at, onOpen, onClose, onFail }: { items: Garment[]; stage: Theme['stage']; at: { current: string | undefined }; onOpen: (item: Garment) => void; onClose: () => void; onFail: () => void }) {
   const { height } = useWindowDimensions(), { top, bottom } = useSafeAreaInsets(), [filter, setFilter] = useState<Category | 'Tümü'>('Tümü'), [kind, setKind] = useState<string>();
-  const [index, setIndex] = useState(0), [focus, setFocus] = useState(start), strip = useRef<FlatList<Garment>>(null);
+  const [index, setIndex] = useState(0), [focus, setFocus] = useState<string>(), strip = useRef<FlatList<Garment>>(null);
   const sorted = useMemo(() => CATEGORIES.flatMap(category => byKind(items.filter(item => item.category === category))), [items]), own = useMemo(() => filter === 'Tümü' ? sorted : sorted.filter(item => item.category === filter), [sorted, filter]);
   const types = useMemo(() => filter === 'Tümü' ? [] : kindsIn(own), [own, filter]), shown = useMemo(() => kind ? own.filter(item => kindOf(item) === kind) : own, [own, kind]);
   const kinds = CATEGORIES.filter(category => items.some(item => item.category === category)), foot = Math.max(12, bottom) + 92;
   function follow(next: number) { setIndex(next); strip.current?.scrollToOffset({ offset: Math.max(0, next * (CELL + 8) - 130), animated: true }); }
   const jump = useCallback((id: string) => setFocus(id), []);
   return <Modal visible animationType="fade" onRequestClose={onClose}><View style={{ flex: 1, backgroundColor: stage.wall }}>
-    <WardrobeStage items={shown} stage={stage} paused={false} full={{ height, top: top + (types.length > 1 ? 164 : 112), bottom: foot }} focus={focus} onFocused={() => setFocus(undefined)} onIndex={follow} onOpen={onOpen} onFail={onFail} />
+    <WardrobeStage items={shown} stage={stage} paused={false} full={{ height, top: top + (types.length > 1 ? 164 : 112), bottom: foot }} at={at} focus={focus} onFocused={() => setFocus(undefined)} onIndex={follow} onOpen={onOpen} onFail={onFail} />
     <View pointerEvents="box-none" style={{ position: 'absolute', top: top + 6, left: 0, right: 0, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18 }}><View style={{ borderRadius: 23, backgroundColor: C.bg }}><RoundButton icon="contract-outline" label="Tam ekrandan çık" onPress={onClose} /></View><Text accessibilityRole="header" style={[T.title(23), { color: stage.ink, flex: 1 }]}>Gardırobun</Text></View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 18 }}>{(['Tümü', ...kinds] as const).map(value => <Chip key={value} label={value} selected={filter === value} onPress={() => { setFilter(value); setKind(undefined); setFocus(undefined); }} />)}</ScrollView>

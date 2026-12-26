@@ -29,6 +29,7 @@ import { dailyLooks, dailyOutfits } from './daily';
 import { fetchWeather } from './weather-client';
 import { syncWidget } from './widget';
 import { onReminderOpened, requestReminderPermission, syncDoses, syncReminder } from './reminders';
+import { atRest } from './at-rest';
 import { AppData, CATEGORIES, Category, DEMO_ITEMS, Garment, Occasion, Outfit, createBackup, emptyData, parseBackup, recommend, removeItem, saveItem, tastes } from './domain';
 import { GarmentArt } from './garment-art';
 import { ErrorBoundary } from './error-boundary';
@@ -44,6 +45,7 @@ import { GarmentEditor } from './garment-editor';
 import { ShopImport } from './shop-import';
 import { linkAvailable } from './link-view';
 import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { FONTS } from './fonts';
 import { byKind, kindOf, kindsIn } from './kinds';
@@ -78,6 +80,9 @@ const GarmentCard = React.memo(function GarmentCard({ item, onSelect }: { item: 
   return <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}, detayları aç`} onPressIn={animate} onPress={() => onSelect(item)} style={s.garmentCard}><Animated.View style={{ backgroundColor: C.tile, borderRadius: T.r(16), transform: [{ rotate: motion.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-7deg'] }) }] }}><GarmentArt item={item} size={142} hanger /></Animated.View><Text style={s.itemName} numberOfLines={1}>{item.name}</Text><Text style={s.meta}>{item.wanted ? `Almak istiyorsun · ${item.colorName}` : !onShelf(item) ? 'Kendi fotoğrafın' : item.similar ? `Benzer görsel · ${item.colorName}` : `${item.fit} kesim · ${item.colorName}`}</Text></Pressable>;
 });
 
+// The start picture stays until the wardrobe can be shown whole: no half-ready page and no waiting text in between.
+void SplashScreen.preventAutoHideAsync().catch(() => {});
+
 export default function App() { return <SafeAreaProvider><ErrorBoundary><Main /></ErrorBoundary></SafeAreaProvider>; }
 function Main() {
   const [data, setData] = useState<AppData>(emptyData);
@@ -89,6 +94,8 @@ function Main() {
   useEffect(() => { if (Platform.OS !== 'web') Appearance.setColorScheme(theme.dark ? 'dark' : 'light'); }, [theme.dark]);
   useEffect(() => { SystemUI.setBackgroundColorAsync(theme.colors.bg).catch(() => {}); }, [theme]);
   const [loadError, setLoadError] = useState(false);
+  const open = loadError || (ready && (fontsLoaded || !!fontError));
+  useEffect(() => { if (open) SplashScreen.hide(); }, [open]);
   const [tab, setTab] = useState<Tab>('today');
   const [closet, setCloset] = useState<typeof WARDROBE[number]>('Parçalarım');
   const [style, setStyle] = useState<typeof OUTFIT[number]>('Keşfet');
@@ -112,7 +119,7 @@ function Main() {
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [loadWarning, setLoadWarning] = useState('');
   const [working, setWorking] = useState('');
-  const [studio, setStudio] = useState('');
+  const [studio, setStudio] = useState(''), [silent, setSilent] = useState(false), pressed = useRef(new Set<string>()), early = useRef<Set<string>>(undefined);
   const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; action: () => void } | null>(null);
   const [editProfile, setEditProfile] = useState(false);
   const [restoreError, setRestoreError] = useState('');
@@ -172,11 +179,12 @@ function Main() {
     const timer = setTimeout(() => { void greetedOn().then(last => { if (!active || last === date) return; void setGreeted(date); setGreeting(true); }); }, data.weatherCity && !forecast ? 2500 : 250);
     return () => { active = false; clearTimeout(timer); };
   }, [canGreet, date, forecast]);
-  // A piece that has just got its place on the line comes forward.
+  // A piece the person has just added comes forward. One that got its picture in the background only joins the line: the row stays where it is.
   const shelf = useRef<Set<string>>(undefined);
   useEffect(() => {
     if (!ready) return;
-    const now = data.items.filter(onShelf).map(item => item.id), added = shelf.current ? now.filter(id => !shelf.current!.has(id)) : [];
+    const now = data.items.filter(onShelf).map(item => item.id), added = shelf.current ? now.filter(id => !shelf.current!.has(id) && !pressed.current.has(id)) : [];
+    early.current ??= new Set(data.items.map(item => item.id));
     shelf.current = new Set(now);
     if (added.length && added.length < 7 && added.length < now.length) { setFilter('Tümü'); setKind(undefined); setListed(false); setQuery(''); setFresh(added[added.length - 1]); }
   }, [ready, data.items]);
@@ -203,20 +211,26 @@ function Main() {
   const demo = data.items.some(item => item.demo), rack = !listed && !stageFailed && (rails.line.length > 0 || !rails.total);
   const plain = useMemo(() => data.items.filter(item => !onShelf(item)), [data.items]);
   // Makes product pictures one after the other. A piece whose picture fails stays in the list with its own photo.
-  // `quiet` is for pieces the app takes up by itself: only good news is told.
+  // `quiet` is for pieces the app takes up by itself: only good news is told, and nothing at all about those that waited since an earlier day.
   async function makeStudio(items: Garment[], quiet = false) {
     if (studio) return;
+    const unseen = quiet && items.every(item => early.current?.has(item.id));
+    setSilent(unseen);
     let made = 0, alike = 0, failed = 0, problem = '';
     for (const [index, item] of items.entries()) {
       setStudio(`Mağaza görünümü hazırlanıyor · ${index + 1}/${items.length}`);
       const change = (next: Partial<Garment>) => setData(previous => ({ ...previous, items: previous.items.map(entry => entry.id === item.id && entry.image === item.image ? { ...entry, ...next } : entry) }));
+      pressed.current.add(item.id);
       try {
-        const picture = await studioPicture(item), image = persistPhoto(picture.image);
+        await atRest();
+        const picture = await studioPicture(item);
+        await atRest();
+        const image = persistPhoto(picture.image);
         if (picture.similar) alike++;
         change({ image, originalImage: item.originalImage ?? item.image, cutout: true, studio: true, similar: picture.similar, brush: [], studioTries: undefined, studioTried: undefined });
         made++;
       } catch (error) {
-        failed++;
+        failed++; pressed.current.delete(item.id);
         problem = plainMessage(error, 'Mağaza görünümü hazırlanamadı.');
         // Without free pictures or a connection the photo is not to blame, and the next piece would fail the same way.
         if (error instanceof PressError && !error.refused) { rest.current = error.spent ? studioDay() : 'soon'; break; }
@@ -224,7 +238,7 @@ function Main() {
       }
     }
     setStudio('');
-    if (quiet && !made) return;
+    if (unseen || (quiet && !made)) return;
     const note = alike ? ` ${alike} parçada ürünün aynısı çıkmadı, benzer görsel kullanıldı.` : '';
     setNotice(quiet || !problem ? `${made} parça yerini aldı.${note}` : `${made ? `${made} parça hazır, ${failed} parça olmadı.${note} ` : ''}${problem}`);
   }
@@ -240,7 +254,7 @@ function Main() {
     if (rest.current === 'soon' || rest.current === studioDay()) return;
     const next = waiting(data.items, studioDay());
     if (!next.length) return;
-    const timer = setTimeout(() => { void makeStudio(next, true); }, 1200);
+    const timer = setTimeout(() => { void makeStudio(next, true); }, next.every(item => early.current?.has(item.id)) ? 6000 : 1200);
     return () => clearTimeout(timer);
   }, [ready, data.items, data.onlinePress, studio, editor, held, importing, woken]);
   const unclear = useMemo(() => stuck(data.items), [data.items]);
@@ -331,7 +345,12 @@ function Main() {
     catch (error) { setNotice(error instanceof Error ? error.message : 'Yedek dosyası açılamadı.'); }
   }
   if (loadError) return <SafeAreaView style={s.safe}><Empty title="Gardırobunu açamadık" body="Kayıtlı verilerin üzerine yazmadık. Uygulamayı kapatıp tekrar açmayı dene." icon="cloud-offline-outline" /></SafeAreaView>;
-  if (!ready || (!fontsLoaded && !fontError)) return <SafeAreaView style={[s.safe, { justifyContent: 'center' }]}><ActivityIndicator color={C.coral} /><Text style={[s.body, { textAlign: 'center', marginTop: 15 }]}>Gardırobun hazırlanıyor…</Text></SafeAreaView>;
+  if (!open) return <View style={s.safe} />;
+  // Below the stage, so that nothing it says can push the clothes up or down.
+  const helper = studio ? !silent && <View accessibilityLiveRegion="polite" style={s.studioRow}><ActivityIndicator color={C.coral} /><Text style={[s.meta, { flex: 1 }]}>{studio}</Text></View>
+    : !pressAvailable && plain.length > 0 ? <View style={s.studioRow}><Icon name="list-outline" size={19} color={C.green} /><Text style={[s.meta, { flex: 1 }]}>{`Fotoğrafla eklediğin ${plain.length} parça listede duruyor. Askıdaki mağaza görünümü bu cihazda hazırlanamıyor.`}</Text></View>
+    : !data.onlinePress && plain.length > 0 ? <StudioRow text={`${plain.length} parçan mağaza görünümünü bekliyor. Bir kez izin ver, gerisi kendiliğinden hazırlansın.`} action="İzin ver" onPress={() => askStudio(plain)} />
+    : unclear.length > 0 ? <StudioRow text={`${unclear[0].name} için daha net bir görsel gerekiyor. Ürünün mağaza sitesindeki görselini ekleyebilirsin.`} action="Görsel ekle" onPress={() => setEditor(unclear[0])} /> : null;
   const start = <View style={s.welcome}><View style={s.row}><Icon name="sunny-outline" color={C.coral} /><Text style={s.cardLabel}>TANIŞALIM MI?</Text></View><Text style={s.welcomeTitle}>{'Dolabını ekle,\nher sabah hazır ol.'}</Text><Text style={s.body}>Kıyafetlerini bir kez ekle. Havaya ve planına göre kombinin her gün burada hazır olsun.</Text><View style={s.welcomeArt}>{(['Üstler', 'Altlar', 'Ayakkabılar'] as const).map(category => DEMO_ITEMS.find(item => item.category === category)!).map(item => <GarmentArt key={item.id} item={item} size={92} tile={theme.dark ? C.tile : undefined} />)}</View><Button label="İlk kıyafetimi ekle" icon="add" onPress={() => setEditor('new')} /><Button secondary label="Örnek gardıropla keşfet" onPress={() => setData(previous => ({ ...previous, items: [...DEMO_ITEMS], onboarded: true }))} /><Button secondary label="Mevsim kapsüllerine bak" onPress={() => openWardrobe('Kapsüller')} /><Text style={s.fine}>Fotoğrafların ve tercihlerin bu cihazda saklanır.</Text></View>;
   return <SafeAreaView style={s.safe} edges={['top', 'left', 'right', 'bottom']}><StatusBar style={theme.dark ? 'light' : 'dark'} /><View style={s.app}>
     {loadWarning ? <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>{loadWarning}</Text><Button secondary label="Anladım" onPress={() => setLoadWarning('')} /></View> : null}
@@ -350,11 +369,9 @@ function Main() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>{(['Tümü', ...CATEGORIES] as const).map(category => <Chip key={category} label={category} selected={filter === category} onPress={() => { setFilter(category); setKind(undefined); }} />)}</ScrollView>
           {kinds.length > 1 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>{kinds.map(value => <Chip key={value} label={value} selected={kind === value} onPress={() => setKind(kind === value ? undefined : value)} />)}</ScrollView>}
           {!rails.total && <Empty title={query ? 'Bu parça görünmüyor' : 'Burada henüz bir parça yok'} body={query ? 'Başka bir isim veya renk ile aramayı dene.' : 'Fotoğrafını ekle, gardırobunda yerini alsın.'} action="Kıyafet ekle" onPress={() => setEditor('new')} />}
-          {studio ? <View accessibilityLiveRegion="polite" style={s.studioRow}><ActivityIndicator color={C.coral} /><Text style={[s.meta, { flex: 1 }]}>{studio}</Text></View>
-            : !pressAvailable && plain.length > 0 ? <View style={s.studioRow}><Icon name="list-outline" size={19} color={C.green} /><Text style={[s.meta, { flex: 1 }]}>{`Fotoğrafla eklediğin ${plain.length} parça listede duruyor. Askıdaki mağaza görünümü bu cihazda hazırlanamıyor.`}</Text></View>
-            : !data.onlinePress && plain.length > 0 ? <StudioRow text={`${plain.length} parçan mağaza görünümünü bekliyor. Bir kez izin ver, gerisi kendiliğinden hazırlansın.`} action="İzin ver" onPress={() => askStudio(plain)} />
-            : unclear.length > 0 ? <StudioRow text={`${unclear[0].name} için daha net bir görsel gerekiyor. Ürünün mağaza sitesindeki görselini ekleyebilirsin.`} action="Görsel ekle" onPress={() => setEditor(unclear[0])} /> : null}
-          {rack && rails.line.length > 0 && <><View style={{ marginTop: 6 }}><WardrobeStage items={rails.line} stage={theme.stage} paused={!!held || !!editor || !data.profile || wide || greeting} page={scroll.current ?? undefined} focus={fresh} onFocused={() => setFresh(undefined)} onIndex={at => { wideAt.current = rails.line[at]?.id; }} onFull={() => setWide(true)} onOpen={setHeld} onFail={() => setStageFailed(true)} /></View><View style={s.sectionRow}><Text style={[s.meta, { flex: 1 }]}>Kaydırarak gez, dokunup eline al.</Text><Pressable accessibilityRole="button" onPress={() => { setListed(true); setQuery(''); }} style={s.viewSwitch}><Icon name="search-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Ara ve listele</Text></Pressable></View></>}
+          {!rack && helper}
+          {rack && rails.line.length > 0 && <><View style={{ marginTop: 6 }}><WardrobeStage items={rails.line} stage={theme.stage} paused={!!held || !!editor || !data.profile || wide || greeting} page={scroll.current ?? undefined} focus={fresh} onFocused={() => setFresh(undefined)} at={wideAt} onFull={() => setWide(true)} onOpen={setHeld} onFail={() => setStageFailed(true)} /></View><View style={s.sectionRow}><Text style={[s.meta, { flex: 1 }]}>Kaydırarak gez, dokunup eline al.</Text><Pressable accessibilityRole="button" onPress={() => { setListed(true); setQuery(''); }} style={s.viewSwitch}><Icon name="search-outline" size={16} color={C.green} /><Text style={s.viewSwitchText}>Ara ve listele</Text></Pressable></View></>}
+          {rack && helper}
           {demo && <View style={s.demoBanner}><Icon name="information-circle-outline" size={16} color={C.green} /><Text style={s.demoText}>Örnek parçalar gösteriliyor. Kendi kıyafetlerini ekleyebilirsin.</Text></View>}
           {unworn && rack && <View style={[s.panel, { marginTop: 14, paddingVertical: 4, paddingHorizontal: 16 }]}><Line icon="time-outline" title={`${unworn.item.name}, ${unworn.days} gündür askıda`} detail="Onunla yeni bir kombin yap" action="Gör" actionLabel={`${unworn.item.name}, parçayı aç`} onAction={() => setHeld(unworn.item)} last /></View>}
           {!rack && <>
@@ -386,7 +403,7 @@ function Main() {
   </View>
   {(!data.profile || again) && <Welcome data={data} stage={theme.stage} again={again} restoreError={restoreError} onDesign={design => setData(previous => ({ ...previous, design }))} onColor={color => setData(previous => ({ ...previous, color }))} onFinish={finishWelcome} onClose={() => setAgain(false)} onRestore={backupFilesAvailable ? restoreFirst : undefined} />}
   {greeting && daily && !busy && <Greeting data={data} daily={daily} hours={hours} onClose={() => setGreeting(false)} onOpen={outfit => { setGreeting(false); next(() => setWorkshop(outfit)); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setGreeting(false); changeTab('today'); setNotice('Giydiklerin kaydedildi. Güzel bir gün olsun.'); }} />}
-  {wide && <FullWardrobe items={data.items.filter(onShelf)} stage={theme.stage} start={wideAt.current} onClose={() => setWide(false)} onFail={() => { setWide(false); setStageFailed(true); }} onOpen={item => { wideAt.current = item.id; back.current = true; setWide(false); next(() => setHeld(item)); }} />}
+  {wide && <FullWardrobe items={data.items.filter(onShelf)} stage={theme.stage} at={wideAt} onClose={() => setWide(false)} onFail={() => { setWide(false); setStageFailed(true); }} onOpen={item => { wideAt.current = item.id; back.current = true; setWide(false); next(() => setHeld(item)); }} />}
   {data.profile && editProfile && <ProfileEditor profile={data.profile} onSave={values => { setData(previous => ({ ...previous, profile: { brands: [], ...previous.profile, ...values } })); setEditProfile(false); }} onClose={() => setEditProfile(false)} />}
   {workshop && <OutfitWorkshop outfit={workshop} data={data} onClose={() => { setWorkshop(null); setWorkshopPlan(undefined); }} onSave={outfit => { setData(previous => ({ ...previous, saved: [outfit, ...previous.saved.filter(entry => entry.id !== outfit.id)], plans: workshopPlan ? [...(previous.plans ?? []).filter(p => p.id !== workshopPlan.id), { ...workshopPlan, title: workshopPlan.title.trim() || 'Günün planı', outfit }].slice(-100) : previous.plans, rejected: previous.rejected.filter(id => id !== outfit.id) })); setNotice(workshopPlan ? 'Kombin gün planına ve kayıtlara eklendi.' : 'Kombin kaydedildi.'); setWorkshop(null); setWorkshopPlan(undefined); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Giydiklerin kaydedildi. Bugün sayfanda görünüyor.'); setWorkshop(null); setWorkshopPlan(undefined); }} />}
   {held && <GarmentPage item={held} items={rails.line} data={data} stage={theme.stage} studio={studio} canPress={pressAvailable} onShow={item => { wideAt.current = item.id; setHeld(item); }} onClose={() => { if (back.current) next(() => setWide(true)); setHeld(null); }} onEdit={item => { setHeld(null); next(() => setEditor(item)); }} onCombine={item => { setHeld(null); discover({ item }); }} onOpen={outfit => { setHeld(null); next(() => setWorkshop(outfit)); }}
