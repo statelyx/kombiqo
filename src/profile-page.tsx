@@ -47,7 +47,7 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings
 
     <Section title="Ayarlar"><View style={s.list}>
       <Row icon="person-outline" label="Kişisel bilgilerim" onPress={onEdit} />
-      <Row icon="notifications-outline" label="Hatırlatma ve widget" onPress={() => onSettings('reminder')} />
+      <Row icon="notifications-outline" label="Bildirimler ve widget" onPress={() => onSettings('reminder')} />
       <Row icon="cloud-outline" label="Çevrimiçi özellikler ve gizlilik" onPress={() => onSettings('privacy')} />
       <Row icon="archive-outline" label="Yedek ve verilerim" onPress={() => onSettings('data')} />
       <Row icon="refresh-outline" label="Karşılamayı ve soruları yeniden aç" onPress={onAgain} last={!data.feedback?.length} />

@@ -11,6 +11,7 @@ import { Big, Line, PageHead, Section, s } from './page-ui';
 import { OutfitRack } from './outfit-rack';
 import { dayLog, editDay, guided, nextMeal, targets, toggleMeal, total, WATER_GLASSES, Wellness, workoutOn } from './wellness';
 import { detailText, dosesOn } from './health';
+import { MORNING_TIME } from './morning';
 import { C, T } from './theme';
 import type { WeatherProblem } from './use-weather';
 
@@ -18,7 +19,7 @@ type Props = {
   data: AppData; daily?: DailyOutfit; weather?: DayWeather; /** When the forecast was fetched. */ updated?: string; problem?: WeatherProblem; hours: Hour[]; look: Look; start?: React.ReactNode;
   onWellness: (change: (previous: Wellness) => Wellness) => void; onHealth: () => void; onDose: (key: string) => void; onWorn: (outfit: Outfit) => void; onWash: (outfit: Outfit) => void;
   onChange: (outfit?: Outfit) => void; onWeek: () => void; onGarment: (item: Garment) => void; onOpen: (outfit: Outfit) => void; onPlan: (plan?: DayPlan) => void;
-  onMenu: () => void; onBalance: () => void; onSport: () => void; onCity: () => void; onRetry: () => void; onAdd: () => void;
+  onMenu: () => void; onBalance: () => void; onSport: () => void; onCity: () => void; onRetry: () => void; onAdd: () => void; /** Answers whether to call every morning. */ onMorning?: (wanted: boolean) => void;
 };
 const NO_WEATHER: Record<WeatherProblem, [string, string, string]> = {
   net: ['Hava şu an alınamadı', 'Bağlantı gelince yenilenir.', 'Yeniden dene'],
@@ -57,6 +58,7 @@ export function TodayPage({ data, daily, weather, updated, problem, hours, look,
       </View>
     </View> : <View style={[s.panel, { marginTop: 16, gap: 12, padding: 20 }]}><Text style={[T.title(23), { color: C.ink }]}>Kombin için birkaç parça daha</Text><Text style={s.muted}>Günün kombini için temiz bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor.</Text><Big label="Parça ekle" icon="add" onPress={on.onAdd} /></View>)}
     {problem && !weather && <View style={[s.panel, { marginTop: 18, paddingVertical: 4 }]}><Line icon="cloud-offline-outline" title={NO_WEATHER[problem][0]} detail={NO_WEATHER[problem][1]} action={NO_WEATHER[problem][2]} onAction={problem === 'net' ? on.onRetry : on.onCity} last /></View>}
+    {!start && !!outfit && on.onMorning && <View style={[s.panel, { marginTop: 16, gap: 10 }]}><Text style={[T.title(21), { color: C.ink }]}>Sabahları haber verelim mi?</Text><Text style={s.muted}>Her sabah {MORNING_TIME}’da günün kombinine çağıralım. Saatini Profil’den değiştirebilirsin.</Text><View style={{ flexDirection: 'row', gap: 10 }}><Big flex={1} label="Haber ver" icon="notifications-outline" onPress={() => on.onMorning!(true)} /><Big flex={1} secondary label="İstemiyorum" onPress={() => on.onMorning!(false)} /></View></View>}
     {hours.length > 1 && <Section title="Saat saat hava" note={outlook(hours)}><View style={[s.panel, { padding: 6 }]}><HourlyWeather hours={hours} /></View></Section>}
     <Section title="Günün akışı">
       {!w ? <Line icon="restaurant-outline" title="Beslenme planını oluştur" detail="Kalorini, menünü ve suyunu burada gör. İsteğe bağlı." onPress={on.onBalance} />
