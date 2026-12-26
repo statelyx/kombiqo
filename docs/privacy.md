@@ -26,5 +26,9 @@ Karşılamada söylenen boy ve kilo, Dengem planı kurulana kadar profilde (`pro
 Boy, kilo geçmişi, yaş, cinsiyet, hedef, beslenme tercihi, özel sağlık durumu işareti, alışılmış öğünler, iş saatleri, antrenman planı ve günlük kayıtlar gardıropla aynı yerel kayıtta tutulur; hiçbir sunucuya gönderilmez. AsyncStorage iOS'ta varsayılan olarak iCloud yedeğinin dışındadır (`RCTAsyncStorageExcludeFromBackup` ayarı değiştirilmemeli; App Store 5.1.3(ii)). HealthKit kullanılmaz. Kullanıcının aldığı yedek bu kayıtları içerir. Dengem sayfasından ayrıca silinebilir.
 
 
+## Sana yakışan renkler
+Seçilen ten, saç ve göz rengi ile kumaş cevapları `profile.coloring` içinde, yerel kayıtta durur; hiçbir sunucuya gönderilmez, yedeğe girer, sayfasından silinir. İsteğe bağlı özçekim yalnızca ekranda gösterilir: kayda, yedeğe ve hiçbir sunucuya girmez; seçicinin önbellekteki kopyası sayfa kapanınca silinir (`src/selfie.native.ts`). Uygulama fotoğraftan ten rengi okumaz, yüz tanıma yapmaz.
+
+
 ## Sağlık (ilaç ve vitamin programı)
 İlaç, vitamin ve takviyelerin adı, miktarı, günleri, saatleri ve işaretlenen dozlar aynı yerel kayıtta tutulur; hiçbir sunucuya gönderilmez. Hatırlatmalar yerel bildirimdir. Kullanıcının aldığı yedek bu kayıtları içerir. Sağlık bölümünden ayrıca silinebilir.
