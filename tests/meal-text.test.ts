@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DISHES, FOOD_NAMES, itemOf } from '../src/dishes';
 import { FOODS } from '../src/foods';
-import { estimate, readMeal } from '../src/meal-text';
+import { alike, estimate, readMeal } from '../src/meal-text';
 
 const read = (text: string) => { const { found, unknown } = readMeal(text); return [found.map(({ item, grams }) => [item.id, grams]), unknown]; };
 const only = (text: string) => readMeal(text).found.map(({ item }) => item.id);
@@ -49,5 +49,30 @@ describe('reading a meal', () => {
     expect(read('sushi ve pilav')).toEqual([[['pilav', 180]], ['sushi']]);
     expect(read('')).toEqual([[], []]);
     expect(read('şekersiz çay')).toEqual([[['cay', 100]], []]);
+  });
+});
+
+describe('not misleading anyone', () => {
+  it('knows dishes that used to be read as something else', () => {
+    for (const [text, id] of [['türlü', 'turlu'], ['mercimek köftesi', 'mercimekKofte'], ['adana dürüm', 'adanaDurum'], ['patlıcan musakka', 'musakka'], ['kabak mücver', 'mucver'], ['patlıcan kızartma', 'kizartma'], ['zeytinyağlı enginar', 'enginarZy'], ['patatesli börek', 'borekPatatesli'], ['elma suyu', 'elmaSuyu'], ['mısır ekmeği', 'misirEkmegi'], ['işkembe çorbası', 'iskembeCorbasi'], ['bulgur pilav', 'bulgurPilavi'], ['hünkar beğendi', 'hunkarBegendi'], ['imam bayıldı', 'imambayildi'], ['tantuni', 'tantuni']]) expect(read(text), text).toEqual([[[id, itemOf(id).grams]], []]);
+    for (const text of ['kola zero', 'şekersiz kola', 'diyet kola']) expect(only(text), text).toEqual(['kolaSekersiz']);
+  });
+  it('asks about a name it only half knows', () => {
+    for (const text of ['perde pilavı', 'tavuk göğsü tatlısı', 'balık çorbası', 'balık kroket', 'soğan halkası', 'elmalı turta', 'karışık pizza', 'ciğer dürüm']) { const { found, unknown } = readMeal(text); expect(found, text).toEqual([]); expect(unknown, text).toHaveLength(1); }
+    expect(only('2 yumurta ekmek çay')).toEqual(['yumurta', 'beyazEkmek', 'cay']);
+    expect(only('çorba pilav cacık')).toEqual(['sebzeCorbasi', 'pilav', 'cacik']);
+  });
+  it('keeps amounts believable', () => {
+    expect(read('200 pilav')).toEqual([[['pilav', 200]], []]);
+    expect(read('20 pilav')).toEqual([[], ['20 pilav']]);
+    expect(read('10 midye dolma')).toEqual([[['midyeDolma', 180]], []]);
+    expect(read('10 fındık, 5 zeytin')).toEqual([[['findik', 13], ['zeytin', 20]], []]);
+    expect(read('2 dilim pizza')).toEqual([[['pizza', 214]], []]);
+    expect(read('yarım kilo tavuk')).toEqual([[['tavuk', 500]], []]);
+  });
+  it('offers foods for a word it does not know', () => {
+    expect(alike('perde pilavi', 'Pirinç pilavı')).toBe(true);
+    expect(alike('fasuyle', 'Kuru fasulye yemeği')).toBe(true);
+    expect(alike('sushi', 'Pirinç pilavı')).toBe(false);
   });
 });

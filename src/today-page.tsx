@@ -5,7 +5,7 @@ import { AppData, Garment, Outfit } from './domain';
 import { DailyOutfit, DayWeather } from './daily';
 import { DayPlan, heldUp, turkeyDate, upcoming } from './day-planner';
 import { HourlyWeather } from './hourly-weather';
-import { Hour, isNight, outlook } from './hours';
+import { Hour, outlook } from './hours';
 import type { Look } from './look';
 import { Big, Line, PageHead, Section, s } from './page-ui';
 import { basketOf, washable, washNote } from './laundry';
@@ -14,12 +14,18 @@ import { dayLog, editDay, guided, nextMeal, targets, toggleMeal, total, WATER_GL
 import { detailText, dosesOn } from './health';
 import { MORNING_TIME } from './morning';
 import { C, T } from './theme';
+import type { WeatherProblem } from './use-weather';
 
 type Props = {
-  data: AppData; daily?: DailyOutfit; weather?: DayWeather; hours: Hour[]; look: Look; start?: React.ReactNode;
+  data: AppData; daily?: DailyOutfit; weather?: DayWeather; /** When the forecast was fetched. */ updated?: string; problem?: WeatherProblem; hours: Hour[]; look: Look; start?: React.ReactNode;
   onWellness: (change: (previous: Wellness) => Wellness) => void; onHealth: () => void; onDose: (key: string) => void; onWorn: (outfit: Outfit) => void; onUndress: (outfit: Outfit) => void; onBasket: () => void; onWashed: (outfit: Outfit) => void;
   onChange: (outfit?: Outfit) => void; onWeek: () => void; onGarment: (item: Garment) => void; onOpen: (outfit: Outfit) => void; onPlan: (plan?: DayPlan) => void;
-  onMenu: () => void; onBalance: () => void; onSport: () => void; onCity: () => void; onAdd: () => void; /** Answers whether to call every morning. */ onMorning?: (wanted: boolean) => void;
+  onMenu: () => void; onBalance: () => void; onSport: () => void; onCity: () => void; onRetry: () => void; onAdd: () => void; /** Answers whether to call every morning. */ onMorning?: (wanted: boolean) => void;
+};
+const NO_WEATHER: Record<WeatherProblem, [string, string, string]> = {
+  net: ['Hava şu an alınamadı', 'Bağlantı gelince yenilenir.', 'Yeniden dene'],
+  denied: ['Konum izni kapalı', 'İzin ver ya da şehrini seç.', 'Düzelt'],
+  unknown: ['Yerin bulunamadı', 'Hava için şehrini seçebilirsin.', 'Şehir seç'],
 };
 const lower = (text: string) => text.toLocaleLowerCase('tr');
 // The weather asks for shoes and a coat; say it in one sentence.
@@ -30,7 +36,7 @@ function advice(look: Look): string {
 }
 
 /** The day in one place: weather, outfit, the next meal, water, and what is planned. Everything else is one tap away. */
-export function TodayPage({ data, daily, weather, hours, look, start, ...on }: Props) {
+export function TodayPage({ data, daily, weather, updated, problem, hours, look, start, ...on }: Props) {
   const now = new Date(), date = turkeyDate(now), hour = new Date(now.getTime() + 10800000).getUTCHours(), w = data.wellness, full = !!w && guided(w);
   const worn = data.worn?.date === date, outfit = daily?.outfit, meal = full ? nextMeal(w, date, hour) : undefined;
   const plans = upcoming(data, now).filter(plan => plan.date === date && plan.id !== `gun-${date}`), workout = full ? workoutOn(w, date) : undefined;
@@ -40,7 +46,7 @@ export function TodayPage({ data, daily, weather, hours, look, start, ...on }: P
   return <>
     <PageHead kicker={now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' })} title={worn ? 'Bugün tamam.' : outfit ? 'Bugün hazır.' : 'Güne başlayalım.'}>
       <Pressable accessibilityRole="button" accessibilityLabel={weather ? `${weather.label}. Şehrini değiştir` : 'Hava için şehrini seç'} onPress={on.onCity} style={{ alignItems: 'flex-end', minHeight: 44, justifyContent: 'center' }}>
-        {weather ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name={weather.rain ? 'rainy-outline' : hours[0] && isNight(hours[0].time) ? 'moon-outline' : 'partly-sunny-outline'} size={22} color={C.ink} /><Text style={[T.title(22), { color: C.ink }]}>{weather.temperature}</Text></View><Text style={s.muted}>{data.weatherCity}</Text></>
+        {weather ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name={weather.rain ? 'rainy-outline' : hours[0]?.night ? 'moon-outline' : 'partly-sunny-outline'} size={22} color={C.ink} /><Text style={[T.title(22), { color: C.ink }]}>{weather.temperature}</Text></View><Text style={s.muted}>{data.weatherCity}</Text></>
           : data.weatherCity === undefined ? <><Ionicons name="partly-sunny-outline" size={22} color={C.coral} /><Text style={s.link}>Şehrini seç</Text></> : data.weatherCity ? <Text style={s.muted}>{data.weatherCity}</Text> : null}
       </Pressable>
     </PageHead>
@@ -53,6 +59,7 @@ export function TodayPage({ data, daily, weather, hours, look, start, ...on }: P
           : <><Big flex={1.35} label="Bugün giydim" icon="checkmark" onPress={() => on.onWorn(outfit)} /><Big flex={1} secondary label="Değiştir" onPress={() => on.onChange(outfit)} /></>}
       </View>
     </View> : <View style={[s.panel, { marginTop: 16, gap: 12, padding: 20 }]}><Text style={[T.title(23), { color: C.ink }]}>Kombin için birkaç parça daha</Text><Text style={s.muted}>Günün kombini için temiz bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor.</Text>{washing > 0 && <Big label={`Kirli sepetine bak · ${washing}`} icon="basket-outline" onPress={on.onBasket} />}<Big secondary={washing > 0} label="Parça ekle" icon="add" onPress={on.onAdd} /></View>)}
+    {problem && !weather && <View style={[s.panel, { marginTop: 18, paddingVertical: 4 }]}><Line icon="cloud-offline-outline" title={NO_WEATHER[problem][0]} detail={NO_WEATHER[problem][1]} action={NO_WEATHER[problem][2]} onAction={problem === 'net' ? on.onRetry : on.onCity} last /></View>}
     {!start && !!outfit && on.onMorning && <View style={[s.panel, { marginTop: 16, gap: 10 }]}><Text style={[T.title(21), { color: C.ink }]}>Sabahları haber verelim mi?</Text><Text style={s.muted}>Her sabah {MORNING_TIME}’da günün kombinine çağıralım. Saatini Profil’den değiştirebilirsin.</Text><View style={{ flexDirection: 'row', gap: 10 }}><Big flex={1} label="Haber ver" icon="notifications-outline" onPress={() => on.onMorning!(true)} /><Big flex={1} secondary label="İstemiyorum" onPress={() => on.onMorning!(false)} /></View></View>}
     {hours.length > 1 && <Section title="Saat saat hava" note={outlook(hours)}><View style={[s.panel, { padding: 6 }]}><HourlyWeather hours={hours} /></View></Section>}
     <Section title="Günün akışı">
@@ -66,6 +73,6 @@ export function TodayPage({ data, daily, weather, hours, look, start, ...on }: P
       {plans.map(plan => <Line key={plan.id} icon="calendar-outline" title={`${plan.time} ${plan.title}`} detail={plan.outfit ? 'Kombinin hazır' : 'Kombini henüz seçilmedi'} onPress={() => on.onPlan(plan)} />)}
       <Line icon="add-outline" title="Güne plan ekle" detail="Yemek, iş, davet: kombini ona göre gelsin" onPress={() => on.onPlan()} last />
     </Section>
-    {weather && <Text accessibilityRole="link" onPress={() => { Linking.openURL('https://api.met.no/doc/License').catch(() => {}); }} style={[s.muted, { fontSize: 12, marginTop: 18 }]}>Hava: MET Norway, CC BY 4.0. Tahmin gün içinde değişebilir.</Text>}
+    {weather && <Text accessibilityRole="link" onPress={() => { Linking.openURL('https://api.met.no/doc/License').catch(() => {}); }} style={[s.muted, { fontSize: 12, marginTop: 18 }]}>Hava: MET Norway, CC BY 4.0. {updated && now.getTime() - Date.parse(updated) > 5400000 ? `Bağlantı kurulamadı, son alınan tahmin: ${new Date(updated).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })}.` : 'Tahmin gün içinde değişebilir.'}</Text>}
   </>;
 }

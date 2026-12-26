@@ -3,7 +3,7 @@ import { Contains, FOODS } from './foods';
 // What a person may leave out: the allergens Turkish and EU labels must name, then single foods people often
 // react to or dislike. `contains` follows the tags in foods.ts and `foods` lists ingredients one by one.
 // Keys are stored in the person's record, so an existing key must never be renamed.
-// Celery, mustard, lupin and molluscs are label allergens too, but no ingredient list here tracks them, so
+// Celery, mustard, lupin and molluscs are label allergens too, but the ingredient lists here do not track them reliably, so
 // offering them would promise a check the app cannot make. The screen says to read the label instead.
 type Avoid = { label: string; detail?: string; contains?: Contains; foods?: string[] };
 const group = <T extends Record<string, Avoid>>(value: T) => value;
@@ -14,7 +14,7 @@ const ALLERGENS = group({
   'balık': { label: 'Balık ve deniz ürünleri', contains: 'balık' },
   'karides': { label: 'Karides', detail: 'Kabuklu deniz ürünü', foods: ['karides'] },
   'soya': { label: 'Soya', foods: ['tofu', 'soyaSutu', 'mayonez', 'sutluCikolata', 'bitter'] },
-  'susam': { label: 'Susam', detail: 'Tahin ve simit dahil', foods: ['susam', 'helva'] },
+  'susam': { label: 'Susam', detail: 'Tahin ve simit dahil', foods: ['susam', 'helva', 'tahin'] },
   'sülfit': { label: 'Sülfit', detail: 'Kuru meyve, şarap', foods: ['kuruKayisi', 'kuruUzum', 'hurma', 'sarap'] },
 });
 const NUTS = group({
@@ -27,7 +27,7 @@ const NUTS = group({
   'kaju': { label: 'Kaju', foods: ['kaju'] },
 });
 const PROTEIN = group({
-  'kırmızı et': { label: 'Kırmızı et', foods: ['kiyma', 'kuzu', 'kuzuKiyma', 'dana', 'ciger', 'sucuk', 'salam', 'sosis', 'hamburger'] },
+  'kırmızı et': { label: 'Kırmızı et', foods: ['kiyma', 'kuzu', 'kuzuKiyma', 'dana', 'ciger', 'sucuk', 'salam', 'sosis', 'hamburger', 'iskembe'] },
   'tavuk': { label: 'Tavuk ve hindi', foods: ['tavuk', 'hindi', 'tavukBut', 'tavukDerili', 'kanat', 'nugget'] },
   'mercimek': { label: 'Mercimek', foods: ['mercimek'] },
   'nohut': { label: 'Nohut', foods: ['nohut'] },
@@ -45,7 +45,7 @@ const VEGETABLES = group({
   'brokoli': { label: 'Brokoli ve lahana', detail: 'Karnabahar dahil', foods: ['brokoli', 'lahana', 'karnabahar'] },
   'salatalık': { label: 'Salatalık', foods: ['salatalik', 'tursu'] },
   'mantar': { label: 'Mantar', foods: ['mantar'] },
-  'mısır': { label: 'Mısır', foods: ['misir'] },
+  'mısır': { label: 'Mısır', foods: ['misir', 'misirUnu'] },
   'zeytin': { label: 'Zeytin', foods: ['zeytin'] },
 });
 const FRUIT = group({
@@ -53,7 +53,7 @@ const FRUIT = group({
   'muz': { label: 'Muz', foods: ['muz'] },
   'narenciye': { label: 'Portakal ve mandalina', foods: ['portakal', 'mandalina', 'portakalSuyu'] },
   'kivi': { label: 'Kivi', foods: ['kiwi'] },
-  'elma': { label: 'Elma', foods: ['elma'] },
+  'elma': { label: 'Elma', foods: ['elma', 'elmaSuyu'] },
   'avokado': { label: 'Avokado', foods: ['avokado'] },
   'kayısı': { label: 'Kayısı', foods: ['kayisi', 'kuruKayisi'] },
   'bal': { label: 'Bal', contains: 'bal' },
