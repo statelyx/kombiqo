@@ -83,7 +83,7 @@ function Main() {
   const [fontsLoaded, fontError] = useFonts(FONTS);
   // Colors and typefaces are shared by every screen, so they are set before any of them renders.
   const theme = applyTheme(data.design, data.color);
-  // The keyboard, the menus and Apple's own controls follow the colour too.
+  // The keyboard, the menus and Apple's own controls follow the colour, not the phone's dark mode. This needs 'automatic' in app.config.ts.
   useEffect(() => { if (Platform.OS !== 'web') Appearance.setColorScheme(theme.dark ? 'dark' : 'light'); }, [theme.dark]);
   useEffect(() => { SystemUI.setBackgroundColorAsync(theme.colors.bg).catch(() => {}); }, [theme]);
   const [loadError, setLoadError] = useState(false);

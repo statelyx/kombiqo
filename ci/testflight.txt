@@ -1,1 +1,1 @@
-1.5.0 with shoe depth
+1.6.0
