@@ -1,54 +1,65 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { fromEvidence, nameFor, PLAIN } from './analysis-domain';
-import { COLORS, Garment } from './domain';
-import { habits } from './habits';
-import { downloadPicture, ShopHandle, ShopView } from './link-view';
-import { localEvidence } from './local-analysis';
-import { largerPictures, Purchase, readPurchases } from './order-read';
+import { bringIn } from './bring-in';
+import { Garment } from './domain';
+import { ShopHandle, ShopView } from './link-view';
+import { Purchase, readPurchases } from './order-read';
 import { Big, Line, RoundButton, s as p } from './page-ui';
-import { persistPhoto } from './photos';
-import { findLink } from './product-link';
+import { findPicture } from './product-finder';
+import { findLink, PageFacts, Product, readProduct } from './product-link';
+import { ProductRow } from './product-row';
 import { SafePage } from './safe-page';
+import { ShopFrame } from './shop-frame';
 import { isClosedShop, SHOPS } from './shops';
 import { C, T, themed } from './theme';
 
-/** Brings the picture of a purchase to the phone and makes a garment of it. Undefined when it turns out to be none. */
-async function bringIn(purchase: Purchase): Promise<Garment | undefined> {
-  let image: string | undefined, problem: unknown;
-  for (const address of largerPictures(purchase.image)) { try { image = await downloadPicture(address); break; } catch (error) { problem = error; } }
-  if (!image) throw problem;
-  const evidence = await localEvidence(image).catch(() => ({} as Awaited<ReturnType<typeof localEvidence>>)), seen = fromEvidence(evidence);
-  const category = purchase.category ?? seen.category;
-  if (!category) return undefined;
-  const subtype = purchase.category ? purchase.subtype : seen.subtype, colorName = purchase.colorName ?? seen.colorName;
-  const color = COLORS.find(entry => entry.name === colorName) ?? COLORS[0];
-  return { id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, name: purchase.name || seen.name || nameFor(colorName, PLAIN[category]), brand: purchase.brand, category, subtype, color: color.hex, colorName: color.name, fit: 'Düz', ...habits(subtype), backdrop: 'Krem', image: persistPhoto(image), worn: !!evidence.person || undefined };
+const ACCOUNT = /sipari[sş]|order|hesab|account|profil/i;
+/** A product's own page inside the shop, as opposed to a list of purchases. */
+function productHere(facts?: PageFacts): Product | undefined {
+  const product = facts && !ACCOUNT.test(new URL(facts.url).pathname) ? readProduct(facts) : undefined;
+  return product?.category ? product : undefined;
 }
 
 /** Past purchases: the person signs in to a shop, opens their orders and picks what goes into the wardrobe. */
 export function ShopImport({ items, onClose, onAdd, onDone }: { items: Garment[]; onClose: () => void; onAdd: (item: Garment) => void; onDone: (count: number) => void }) {
   const [shop, setShop] = useState<{ name: string; url: string }>(), [query, setQuery] = useState(''), [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false), [reading, setReading] = useState(false), [found, setFound] = useState<Purchase[]>(), [chosen, setChosen] = useState(new Set<string>());
-  const [step, setStep] = useState(''), [added, setAdded] = useState(0);
-  const view = useRef<ShopHandle>(null), place = useRef(''), alive = useRef(true), patience = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; clearTimeout(patience.current); }; }, []);
+  const [step, setStep] = useState(''), [product, setProduct] = useState<Product>(), [added, setAdded] = useState(0);
+  const view = useRef<ShopHandle>(null), place = useRef(''), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const needle = query.trim().toLocaleLowerCase('tr'), shops = SHOPS.filter(entry => entry.name.toLocaleLowerCase('tr').includes(needle));
   function open(next: { name: string; url: string }) {
     if (isClosedShop(next.url)) { setNotice('Amazon, sipariş bilgilerinin başka uygulamalarca okunmasına izin vermiyor. Ürün görselini kopyalayıp yapıştırarak ekleyebilirsin.'); return; }
-    setNotice(''); place.current = next.url; setLoading(true); setShop(next);
+    setNotice(''); place.current = next.url; setProduct(undefined); setLoading(true); setShop(next); Keyboard.dismiss();
   }
   function other() {
     const link = findLink(query.includes('/') ? query : `${query.trim()}/`) ?? findLink(`https://${query.trim()}`);
     if (link) open({ name: new URL(link).hostname.replace(/^(www|m|tr)\./, ''), url: link }); else setNotice('Listede yok. Mağazanın internet adresini yaz, örneğin network.com.tr');
   }
-  function read() {
-    if (reading) return;
+  async function read() {
+    if (reading || step) return;
     if (isClosedShop(place.current)) { setNotice('Bu sayfa okunmuyor.'); return; }
-    setNotice(''); setReading(true); view.current?.read();
-    clearTimeout(patience.current);
-    patience.current = setTimeout(() => { setReading(false); setNotice('Sayfa cevap vermedi. Tam açılınca yeniden dene.'); }, 6000);
+    setNotice(''); setProduct(undefined); setReading(true);
+    const page = await view.current?.read();
+    if (!alive.current) return;
+    setReading(false);
+    if (!page) { setNotice('Sayfa cevap vermedi. Tam açılınca yeniden dene.'); return; }
+    const own = productHere(page.facts), purchases = own ? [] : readPurchases(page.entries, shop!.name, items);
+    if (own) { setProduct(own); return; }
+    if (!purchases.length) { setNotice('Bu sayfada kıyafet bulamadım. Siparişlerim sayfasını veya bir ürünün kendi sayfasını aç, görseller yüklenince yeniden dene.'); return; }
+    setChosen(new Set(purchases.filter(entry => entry.category && !entry.returned && !entry.owned).map(entry => entry.key))); setFound(purchases);
+  }
+  async function addProduct() {
+    if (!product || step) return;
+    setNotice(''); setStep('Stüdyo fotoğrafı aranıyor…');
+    try {
+      const item = await bringIn(product, await findPicture(product, () => alive.current));
+      if (!alive.current) return;
+      if (item) { onAdd(item); setAdded(value => value + 1); setProduct(undefined); setNotice(`${item.name} gardırobuna eklendi. Başka ürün de açabilirsin.`); }
+      else setNotice('Bunun bir kıyafet olduğunu anlayamadım.');
+    } catch { if (alive.current) setNotice('Mağaza görsellerin indirilmesine izin vermedi. Görseli kopyalayıp “Kıyafetlerimi ekle” bölümüne yapıştırabilirsin.'); }
+    if (alive.current) setStep('');
   }
   async function add() {
     const wanted = found?.filter(entry => chosen.has(entry.key)) ?? [];
@@ -56,7 +67,7 @@ export function ShopImport({ items, onClose, onAdd, onDone }: { items: Garment[]
     let done = 0; const missed: string[] = [];
     for (const [index, purchase] of wanted.entries()) {
       setStep(`Ekleniyor · ${index + 1}/${wanted.length}`);
-      try { const item = await bringIn(purchase); if (!alive.current) return; if (item) { onAdd(item); done++; } else missed.push(purchase.key); }
+      try { const item = await bringIn({ ...purchase, name: purchase.name || undefined }, await findPicture({ images: [purchase.image], category: purchase.category }, () => alive.current)); if (!alive.current) return; if (item) { onAdd(item); done++; } else missed.push(purchase.key); }
       catch { missed.push(purchase.key); }
       if (!alive.current) return;
     }
@@ -77,16 +88,13 @@ export function ShopImport({ items, onClose, onAdd, onDone }: { items: Garment[]
       {!!notice && <Text accessibilityLiveRegion="polite" style={[s.notice, { marginTop: 12 }]}>{notice}</Text>}
     </ScrollView>}
     {shop && <View style={{ flex: 1 }}>
-      <View style={{ flex: 1, backgroundColor: C.panel }}><ShopView ref={view} url={shop.url} onLoading={setLoading} onPlace={url => { place.current = url; }} onFail={() => { setLoading(false); setNotice('Sayfa açılamadı. İnternetini kontrol edip geri dön ve yeniden dene.'); }} onEntries={entries => {
-        clearTimeout(patience.current); setReading(false);
-        const purchases = readPurchases(entries, shop.name, items);
-        if (!purchases.length) { setNotice('Bu sayfada kıyafet bulamadım. Siparişlerim sayfasını veya bir siparişin ayrıntısını aç, görseller yüklenince yeniden dene.'); return; }
-        setNotice(''); setChosen(new Set(purchases.filter(entry => entry.category && !entry.returned && !entry.owned).map(entry => entry.key))); setFound(purchases);
-      }} /></View>
-      <View accessibilityLiveRegion="polite" style={s.foot}>
-        <Text style={notice ? s.notice : p.muted}>{notice || 'Giriş yap ve siparişlerim sayfasını aç. Sayfadaki görseller görününce düğmeye dokun.'}</Text>
-        <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><RoundButton icon="arrow-back" label="Önceki sayfa" onPress={() => view.current?.back()} /><Big flex={1} label={reading ? 'Okunuyor…' : loading ? 'Sayfa açılıyor…' : 'Bu sayfadaki kıyafetleri bul'} icon="shirt-outline" disabled={reading} onPress={read} /></View>
-      </View>
+      <ShopFrame loading={loading} guide={step || reading || notice || product ? undefined : 'Bir ürünü veya siparişlerim sayfanı aç. Kıyafeti dolabına şuradan ekleyebilirsin.'}
+        page={<ShopView ref={view} url={shop.url} onLoading={setLoading} onPlace={url => { if (url !== place.current) setProduct(undefined); place.current = url; }} onFail={() => { setLoading(false); setNotice('Sayfa açılamadı. İnternetini kontrol edip geri dön ve yeniden dene.'); }} />}
+        panel={step && !found ? <View style={s.busy}><ActivityIndicator color={C.coral} /><Text style={p.muted}>{step}</Text></View> : <>
+          {product ? <ProductRow product={product} picture={product.images[0]} /> : <Text style={notice ? s.notice : p.muted}>{notice || 'Bir ürünün sayfasını veya giriş yapıp siparişlerini aç, sonra düğmeye dokun.'}</Text>}
+          {!!product && !!notice && <Text style={s.notice}>{notice}</Text>}
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><RoundButton icon="arrow-back" label="Önceki sayfa" onPress={() => view.current?.back()} />{product ? <Big flex={1} label="Gardırobuma ekle" icon="add" onPress={() => { void addProduct(); }} /> : <Big flex={1} label={reading ? 'Okunuyor…' : loading ? 'Sayfa açılıyor…' : 'Bu sayfadaki kıyafetleri bul'} icon="shirt-outline" disabled={reading} onPress={() => { void read(); }} />}</View>
+        </>} />
       {found && <View style={[StyleSheet.absoluteFill, { backgroundColor: C.bg }]}>
         <ScrollView contentContainerStyle={p.pageBody}>
           <Text accessibilityLiveRegion="polite" style={notice ? s.notice : p.muted}>{notice || `${found.length} ürün bulundu. Sende olmayanların veya başkasına aldıklarının işaretini kaldır.`}</Text>

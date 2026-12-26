@@ -287,8 +287,11 @@ struct GarmentPixels {
   }
 
   /// How well the left half covers the right half when folded over, 0 to 1. Tries fold lines near the middle.
-  func symmetry() -> Float {
-    var best: Float = 0
+  func symmetry() -> Float { fold().share }
+
+  /// The best fold line, as a column, and how well the halves cover each other there.
+  private func fold() -> (share: Float, column: Int) {
+    var best: Float = 0, line = width / 2
     let shown = { (x: Int, y: Int) in x >= 0 && x < self.width && self.rgba[(y * self.width + x) * 4 + 3] > 128 }
     for shift in stride(from: -width / 12, through: width / 12, by: max(1, width / 120)) {
       var both = 0, either = 0
@@ -297,9 +300,79 @@ struct GarmentPixels {
         if here && there { both += 1 }
         if here || there { either += 1 }
       } }
-      best = max(best, Float(both) / Float(max(1, either)))
+      let share = Float(both) / Float(max(1, either))
+      if share > best { best = share; line = (width - 1 + shift) / 2 }
     }
-    return best
+    return (best, line)
+  }
+
+  /// Whether the garment runs out of the picture: a close-up of the fabric or a cropped photo.
+  func touchesEdge() -> Bool {
+    let shown = { (x: Int, y: Int) in self.rgba[(y * self.width + x) * 4 + 3] > 128 }
+    let sides = (0..<height).filter { shown(0, $0) || shown(width - 1, $0) }.count
+    let ends = (0..<width).filter { shown($0, 0) || shown($0, height - 1) }.count
+    return sides * 50 > height || ends * 50 > width
+  }
+
+  /// Shops also show clothes lying flat or on an invisible body. Puts such a garment on our own hanger, so that it hangs
+  /// next to the others. `clips`: the hanger holds a waistband from the front; otherwise its shoulders go into the collar.
+  /// Nil when the shape is not one whole garment seen from the front.
+  func hung(on hanger: GarmentPixels, clips: Bool) -> GarmentPixels? {
+    guard let picture = trimmed(margin: 0), let rail = hanger.trimmed(margin: 0), picture.pieces() == 1 else { return nil }
+    let (share, axis) = picture.fold()
+    guard share >= Self.minimumSymmetry else { return nil }
+    let shown = { (x: Int, y: Int) in picture.rgba[(y * picture.width + x) * 4 + 3] > 128 }
+    /// The part of a row around the fold line that belongs to the garment.
+    func span(_ y: Int) -> (Int, Int)? {
+      let inside = (0..<picture.width).filter { shown($0, y) }
+      guard let first = inside.first, let last = inside.last, first <= axis, last >= axis else { return nil }
+      return (first, last)
+    }
+    let depth = clips ? picture.height / 25 : picture.height / 28
+    guard let (left, right) = span(max(1, depth)) else { return nil }
+    let across = Double(min(axis - left, right - axis) * 2)
+    let scale: Double, drop: Int
+    if clips {
+      guard across >= Double(picture.width) * 0.25 else { return nil }
+      scale = across * 0.78 / (Double(rail.width) * 0.70)
+      drop = depth / 2 - Int(Double(rail.height) * 0.88 * scale)
+    } else {
+      scale = min(max(across, Double(picture.width) * 0.15), Double(picture.width) * 0.34) * 0.92 / Double(rail.width)
+      drop = depth + depth / 3 - Int(Double(rail.height) * scale)
+    }
+    let w = Int(Double(rail.width) * scale), h = Int(Double(rail.height) * scale)
+    guard w > 8, h > 8 else { return nil }
+    // The middle of the stem, where every hanger of ours is held.
+    let x0 = axis - w / 2, lift = max(0, -drop), wide = max(0, -x0, x0 + w - picture.width)
+    let outWidth = picture.width + 2 * wide, outHeight = picture.height + lift
+    var out = [Float](repeating: 0, count: outWidth * outHeight * 4)
+    // Colours are mixed with their opacity, so see-through pixels do not darken an edge.
+    func lay(_ x: Int, _ y: Int, _ c: SIMD4<Float>) {
+      guard x >= 0, y >= 0, x < outWidth, y < outHeight, c.w > 0 else { return }
+      let i = (y * outWidth + x) * 4, rest = 1 - c.w
+      for k in 0..<4 { out[i + k] = c[k] + out[i + k] * rest }
+    }
+    func at(_ p: GarmentPixels, _ x: Int, _ y: Int) -> SIMD4<Float> {
+      let i = (min(max(y, 0), p.height - 1) * p.width + min(max(x, 0), p.width - 1)) * 4, a = Float(p.rgba[i + 3]) / 255
+      return SIMD4(Float(p.rgba[i]) / 255 * a, Float(p.rgba[i + 1]) / 255 * a, Float(p.rgba[i + 2]) / 255 * a, a)
+    }
+    func layHanger() {
+      for y in 0..<h { for x in 0..<w {
+        let u = (Double(x) + 0.5) / scale - 0.5, v = (Double(y) + 0.5) / scale - 0.5
+        let fx = Float(u - u.rounded(.down)), fy = Float(v - v.rounded(.down)), px = Int(u.rounded(.down)), py = Int(v.rounded(.down))
+        let upper = at(rail, px, py) * (1 - fx) + at(rail, px + 1, py) * fx, lower = at(rail, px, py + 1) * (1 - fx) + at(rail, px + 1, py + 1) * fx
+        lay(x + x0 + wide, y + drop + lift, upper * (1 - fy) + lower * fy)
+      } }
+    }
+    if !clips { layHanger() }
+    for y in 0..<picture.height { for x in 0..<picture.width { lay(x + wide, y + lift, at(picture, x, y)) } }
+    if clips { layHanger() }
+    var bytes = [UInt8](repeating: 0, count: out.count)
+    for i in stride(from: 0, to: out.count, by: 4) where out[i + 3] > 0 {
+      for k in 0..<3 { bytes[i + k] = UInt8(min(255, max(0, out[i + k] / out[i + 3] * 255)).rounded()) }
+      bytes[i + 3] = UInt8(min(255, out[i + 3] * 255).rounded())
+    }
+    return GarmentPixels(rgba: bytes, width: outWidth, height: outHeight).trimmed()
   }
 
   /// Number of separate sizeable things. Two shoes in side view overlap and count as one.

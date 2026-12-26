@@ -40,8 +40,8 @@ import { keepPhoto, persistPhoto } from './photos';
 import { replacePhotos } from './backup-format';
 import { backupFilesAvailable, clearBackupFiles, pickBackup, shareBackupFile } from './backup';
 import { plainMessage } from './cutout-domain';
-import { pressAvailable } from './cutout';
-import { onShelf, studioDay, studioPicture, stuck, waiting } from './studio';
+import { cutoutAvailable, pressAvailable } from './cutout';
+import { inRow, onShelf, studioDay, studioPicture, stuck, waiting } from './studio';
 import { pressDisclosure, PressError } from './press-domain';
 import { GarmentEditor } from './garment-editor';
 import { ShopImport } from './shop-import';
@@ -191,11 +191,11 @@ function Main() {
     const timer = setTimeout(() => { void greetedOn().then(last => { if (!active || last === date) return; void setGreeted(date); setGreeting(true); }); }, data.weatherCity && !forecast ? 2500 : 250);
     return () => { active = false; clearTimeout(timer); };
   }, [canGreet, date, forecast]);
-  // A piece the person has just added comes forward. One that got its picture in the background only joins the line: the row stays where it is.
+  // A piece the person has just added comes forward in its own place. One whose picture is made later changes there: the row stays where it is.
   const shelf = useRef<Set<string>>(undefined);
   useEffect(() => {
     if (!ready) return;
-    const now = data.items.filter(onShelf).map(item => item.id), added = shelf.current ? now.filter(id => !shelf.current!.has(id) && !pressed.current.has(id)) : [];
+    const now = data.items.filter(inRow).map(item => item.id), added = shelf.current ? now.filter(id => !shelf.current!.has(id) && !pressed.current.has(id)) : [];
     early.current ??= new Set(data.items.map(item => item.id));
     shelf.current = new Set(now);
     if (added.length && added.length < 7 && added.length < now.length) { setFilter('Tümü'); setKind(undefined); setListed(false); setQuery(''); setFresh(added[added.length - 1]); }
@@ -217,7 +217,7 @@ function Main() {
       groups.set(item.category, [...(groups.get(item.category) ?? []), item]);
     }
     for (const [category, list] of groups) groups.set(category, byKind(list));
-    return { groups, total: [...groups.values()].reduce((sum, list) => sum + list.length, 0), line: CATEGORIES.flatMap(category => groups.get(category) ?? []).filter(onShelf) };
+    return { groups, total: [...groups.values()].reduce((sum, list) => sum + list.length, 0), line: CATEGORIES.flatMap(category => groups.get(category) ?? []).filter(inRow) };
   }, [data.items, filter, query, kind]);
   const kinds = useMemo(() => filter === 'Tümü' ? [] : kindsIn(data.items.filter(item => item.category === filter)), [data.items, filter]);
   const demo = data.items.some(item => item.demo), rack = !listed && !stageFailed && (rails.line.length > 0 || !rails.total);
@@ -252,7 +252,14 @@ function Main() {
     setStudio('');
     if (unseen || (quiet && !made)) return;
     const note = alike ? ` ${alike} parçada ürünün aynısı çıkmadı, benzer görsel kullanıldı.` : '';
-    setNotice(quiet || !problem ? `${made} parça yerini aldı.${note}` : `${made ? `${made} parça hazır, ${failed} parça olmadı.${note} ` : ''}${problem}`);
+    setNotice(quiet || !problem ? `${made} parçanın mağaza görünümü hazır.${note}` : `${made ? `${made} parça hazır, ${failed} parça olmadı.${note} ` : ''}${problem}`);
+  }
+  /** Shows what was just added where it now is: in the row at the end of its own kind, or in the list while its photo could not be cut out. */
+  function showAdded(items: Garment[], notice: string) {
+    openWardrobe('Parçalarım'); setFilter('Tümü'); setKind(undefined); setQuery('');
+    const last = [...items].reverse().find(inRow);
+    if (last) { setListed(false); setFresh(last.id); } else setListed(true);
+    setNotice(last || !cutoutAvailable ? notice : `${notice} Fotoğrafından ayrılamadığı için şimdilik listede, grubunun sonunda.`);
   }
   function askStudio(items: Garment[]) {
     if (!pressAvailable || !items.length) return;
@@ -414,7 +421,7 @@ function Main() {
     <View style={s.nav}>{NAV.map(entry => <Pressable key={entry.id} onPress={() => changeTab(entry.id)} accessibilityRole="tab" accessibilityState={{ selected: tab === entry.id }} style={s.navItem}><View style={[s.navIcon, tab === entry.id && s.navIconActive]}><Icon name={entry.icon} color={tab === entry.id ? C.coral : C.muted} size={22} /></View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[s.navText, tab === entry.id && { color: C.coral }]}>{entry.label}</Text></Pressable>)}</View>
   </View>
   {greeting && daily && !busy && <Greeting data={data} daily={daily} hours={hours} onClose={() => setGreeting(false)} onOpen={outfit => { setGreeting(false); next(() => setWorkshop(outfit)); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setGreeting(false); changeTab('today'); setNotice('Giydiklerin kaydedildi. Güzel bir gün olsun.'); }} />}
-  {wide && <FullWardrobe items={data.items.filter(onShelf)} stage={theme.stage} at={wideAt} tagged={tagged} onClose={() => setWide(false)} onFail={() => { setWide(false); setStageFailed(true); }} onOpen={item => { wideAt.current = item.id; back.current = true; setWide(false); next(() => setHeld(item)); }} />}
+  {wide && <FullWardrobe items={data.items.filter(inRow)} stage={theme.stage} at={wideAt} tagged={tagged} onClose={() => setWide(false)} onFail={() => { setWide(false); setStageFailed(true); }} onOpen={item => { wideAt.current = item.id; back.current = true; setWide(false); next(() => setHeld(item)); }} />}
   {data.profile && editProfile && <ProfileEditor profile={data.profile} body={bodyOf(data)} planned={!!data.wellness} onSave={(values, body) => { setData(previous => withBody({ ...previous, profile: { brands: [], ...previous.profile, ...values } }, body, turkeyDate())); setEditProfile(false); }} onClose={() => setEditProfile(false)} />}
   {workshop && <OutfitWorkshop outfit={workshop} data={data} onClose={() => { setWorkshop(null); setWorkshopPlan(undefined); }} onSave={outfit => { setData(previous => ({ ...previous, saved: [outfit, ...previous.saved.filter(entry => entry.id !== outfit.id)], plans: workshopPlan ? [...(previous.plans ?? []).filter(p => p.id !== workshopPlan.id), { ...workshopPlan, title: workshopPlan.title.trim() || 'Günün planı', outfit }].slice(-100) : previous.plans, rejected: previous.rejected.filter(id => id !== outfit.id) })); setNotice(workshopPlan ? 'Kombin gün planına ve kayıtlara eklendi.' : 'Kombin kaydedildi.'); setWorkshop(null); setWorkshopPlan(undefined); }} onWear={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Giydiklerin kaydedildi. Bugün sayfanda görünüyor.'); setWorkshop(null); setWorkshopPlan(undefined); }} />}
   {held && <GarmentPage item={held} items={rails.line} data={data} stage={theme.stage} studio={studio} canPress={pressAvailable} onShow={item => { wideAt.current = item.id; setHeld(item); }} onClose={() => { if (back.current) next(() => setWide(true)); setHeld(null); }} onEdit={item => { setHeld(null); next(() => setEditor(item)); }} onCombine={item => { setHeld(null); discover({ item }); }} onOpen={outfit => { setHeld(null); next(() => setWorkshop(outfit)); }}
@@ -427,10 +434,10 @@ function Main() {
     <Line icon="bag-outline" title="Almak istediğim parçalar" detail="Fotoğrafını ekle, haftanda ve seyahatinde dene" onPress={() => { setAdding(false); wish.current = true; next(() => setEditor('new')); }} />
     <Line icon="pricetag-outline" title="Almadan önce sor" detail="Dolabına uyuyor mu, benzeri var mı?" onPress={() => { setAdding(false); next(() => setShopping(true)); }} />
     <Line icon="leaf-outline" title="Mevsim kapsülünden seç" detail="Birbirine uyan hazır parçalar" onPress={() => { setAdding(false); openWardrobe('Kapsüller'); }} last /></View></BottomSheet>}
-  {importing && <ShopImport items={data.items} onClose={() => setImporting(false)} onAdd={item => setData(previous => saveItem(previous, item))} onDone={count => { setImporting(false); setNotice(`${count} parça gardırobuna eklendi.`); if (!data.onlinePress) next(() => askStudio(latest.current.filter(item => !onShelf(item)))); }} />}
+  {importing && <ShopImport items={data.items} onClose={() => setImporting(false)} onAdd={item => setData(previous => saveItem(previous, item))} onDone={count => { setImporting(false); showAdded(latest.current.slice(-count), `${count} parça gardırobuna eklendi.`); if (!data.onlinePress) next(() => askStudio(latest.current.filter(item => !onShelf(item)))); }} />}
   {shopping && <ShoppingCheck data={data} onClose={() => setShopping(false)} />}
   {cities && <FullPage title="Hangi şehirdesin?" onClose={() => setCities(false)}><Text style={s.body}>Kombinin ve araç takımın bu şehrin havasına göre hazırlanır. Tahmin için yalnızca şehrin adı gönderilir.</Text>{[...CITIES.map(city => city.name), ''].map(city => <Line key={city} title={city || 'Havayı kullanma'} detail={data.weatherCity === city ? 'Seçili' : undefined} onPress={() => { setData(previous => ({ ...previous, weatherCity: city })); setCities(false); }} />)}</FullPage>}
-  {editor && <GarmentEditor online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} pressAllowed={!!data.onlinePress} onPressAllowed={onlinePress => setData(previous => ({ ...previous, onlinePress }))} item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={saved => { const known = data.items.find(entry => entry.id === saved.id), item = { ...saved, wanted: known ? known.wanted : wish.current || undefined }; setData(previous => saveItem(previous, item)); setEditor(null); setNotice(!known ? 'Parçan gardıroba eklendi.' : known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onSaveAll={saved => { const items = saved.map(item => ({ ...item, wanted: wish.current || undefined })); setData(previous => items.reduce(saveItem, previous)); setEditor(null); setNotice(items.length > 1 ? `${items.length} parça gardırobuna eklendi.` : 'Parçan gardıroba eklendi.'); if (!data.onlinePress) setTimeout(() => askStudio(items), 500); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
+  {editor && <GarmentEditor online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} pressAllowed={!!data.onlinePress} onPressAllowed={onlinePress => setData(previous => ({ ...previous, onlinePress }))} item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={saved => { const known = data.items.find(entry => entry.id === saved.id), item = { ...saved, wanted: known ? known.wanted : wish.current || undefined }; setData(previous => saveItem(previous, item)); setEditor(null); if (!known) showAdded([item], `${item.name} gardırobuna eklendi.`); else setNotice(known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onSaveAll={saved => { const items = saved.map(item => ({ ...item, wanted: wish.current || undefined })); setData(previous => items.reduce(saveItem, previous)); setEditor(null); showAdded(items, items.length > 1 ? `${items.length} parça gardırobuna eklendi.` : `${items[0].name} gardırobuna eklendi.`); if (!data.onlinePress) setTimeout(() => askStudio(items), 500); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
   <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => setConfirm(null)}><View style={s.backdrop}><View style={s.confirm}><Text style={s.sectionTitle}>{confirm?.title}</Text><Text style={s.body}>{confirm?.body}</Text><Button label={confirm?.label ?? ''} onPress={() => { confirm?.action(); setConfirm(null); }} /><Button secondary label="Vazgeç" onPress={() => setConfirm(null)} /></View></View></Modal>
   {working ? <View style={[StyleSheet.absoluteFill, s.backdrop]}><View accessibilityViewIsModal accessibilityLiveRegion="polite" style={s.confirm}><ActivityIndicator color={C.coral} /><Text style={[s.body, { textAlign: 'center' }]}>{working} Uygulamayı kapatma.</Text></View></View> : null}
   </SafeAreaView>}

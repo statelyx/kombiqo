@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findLink, PageFacts, readProduct, shopColour, shopKind } from '../src/product-link';
+import { findLink, pageFacts, PageFacts, readProduct, shopColour, shopKind } from '../src/product-link';
 import { SUBTYPES } from '../src/wardrobe-tools';
 
 const page = (facts: Partial<PageFacts>): PageFacts => ({ url: 'https://www.boyner.com.tr/bej-erkek-triko-kazak-p-15520450', title: '', refused: false, meta: {}, data: [], pictures: [], ...facts });
@@ -19,7 +19,7 @@ describe('reading the product', () => {
     { '@type': 'Product', name: 'Yırtık Detay Siyah Erkek Triko Kazak', color: 'Siyah', url: 'https://www.boyner.com.tr/siyah-p-1', image: 'https://cdn.example.com/siyah.jpg' },
     { '@type': 'Product', name: 'Yırtık Detay Bej Erkek Triko Kazak', color: 'Bej', url: 'https://www.boyner.com.tr/bej-erkek-triko-kazak-p-15520450', image: ['https://cdn.example.com/bej-1.jpg', 'https://cdn.example.com/bej-2.jpg'] }] });
   it('takes the colour whose page is open, not the first one', () => {
-    expect(readProduct(page({ data: [group], meta: { 'og:image': 'https://cdn.example.com/bej-1.jpg' } }))).toEqual({ name: 'Yırtık Detay Bej Erkek Triko Kazak', brand: 'Vincent', colorName: 'Ekru', category: 'Üstler', subtype: 'Triko', images: ['https://cdn.example.com/bej-1.jpg', 'https://cdn.example.com/bej-2.jpg'] });
+    expect(readProduct(page({ data: [group], meta: { 'og:image': 'https://cdn.example.com/bej-1.jpg' } }))).toEqual({ name: 'Yırtık Detay Bej Erkek Triko Kazak', brand: 'Vincent', colorName: 'Ekru', category: 'Üstler', subtype: 'Triko', fabric: 'Triko örgü', images: ['https://cdn.example.com/bej-1.jpg', 'https://cdn.example.com/bej-2.jpg'] });
   });
   it('manages with the preview picture and title alone, and knows the shop', () => {
     expect(readProduct(page({ url: 'https://www.zara.com/tr/tr/x-p1.html', meta: { 'og:title': 'RELAXED FIT DERİ CEKET | ZARA', 'og:image': '//static.zara.net/a.jpg' } }))).toMatchObject({ brand: 'Zara', category: 'Dış giyim', subtype: 'Deri ceket', images: ['https://static.zara.net/a.jpg'] });
@@ -29,6 +29,32 @@ describe('reading the product', () => {
     expect(readProduct(page({ title: 'Erkek kazak', pictures: ['https://a.com/a.jpg'] }))).toBeUndefined();
     expect(readProduct(page({ data: ['{"@type":"Product"'] }))).toBeUndefined();
     expect(readProduct(page({ data: ['{"@type":"Product","name":"Kazak","image":"javascript:1"}'] }))).toBeUndefined();
+  });
+});
+describe('pages that say little about themselves', () => {
+  const tee = { url: 'https://www.zara.com/tr/tr/basic-tisort-p01234567.html', heading: 'REGULAR FIT BASIC TİŞÖRT', pictures: ['https://static.zara.net/1.jpg?w=750', 'https://static.zara.net/1.jpg?w=1500', 'https://static.zara.net/2.jpg'] };
+  it('names the product after the page, not after everything the model wears', () => {
+    const read = readProduct(page({ ...tee, alts: ['Kırmızı tişört ve bol pantolon giyen erkek model'], about: 'REGULAR FIT BASIC TİŞÖRT\nKIRMIZI | 1234/567\nDIŞ KISIM\n%100 pamuk' }));
+    expect(read).toEqual({ name: 'Regular fit basic tişört', brand: 'Zara', colorName: 'Kırmızı', category: 'Üstler', subtype: 'Tişört', fabric: 'Pamuk', images: ['https://static.zara.net/1.jpg?w=1500', 'https://static.zara.net/2.jpg'] });
+    expect(readProduct(page({ ...tee, url: 'https://www.zara.com/tr/tr/x-p01234567.html', heading: 'BASIC', meta: { 'og:title': 'BASIC', 'og:image': 'https://static.zara.net/1.jpg' }, alts: ['Kırmızı tişört ve bol pantolon giyen erkek model'] }))?.category).toBe('Üstler');
+  });
+  it('does not mix up products when the person walks on inside the shop', () => {
+    const old = JSON.stringify({ '@type': 'Product', name: 'Yün Palto', color: 'Siyah', image: 'https://static.zara.net/palto.jpg', url: 'https://www.zara.com/tr/tr/palto-p1.html' });
+    const read = readProduct(page({ ...tee, moved: true, data: [old], meta: { 'og:title': 'Yün Palto | ZARA', 'og:image': 'https://static.zara.net/palto.jpg' } }))!;
+    expect([read.name, read.category, read.images.some(image => image.includes('palto'))]).toEqual(['Regular fit basic tişört', 'Üstler', false]);
+  });
+  it('offers the products of a look to choose from', () => {
+    const offers = ['kaban', 'pantolon'].map(name => ({ link: `https://www.zara.com/tr/tr/${name}-p1.html`, image: `https://static.zara.net/${name}.jpg`, name: name.toUpperCase() }));
+    expect(readProduct(page({ url: 'https://www.zara.com/tr/tr/look-p99999999.html', heading: 'LOOK', meta: { 'og:title': 'LOOK | ZARA', 'og:image': 'https://static.zara.net/look.jpg' }, offers }))?.offers?.map(offer => offer.name)).toEqual(['Kaban', 'Pantolon']);
+    expect(readProduct(page({ ...tee, offers }))?.offers).toBeUndefined();
+  });
+  it('never ends a name in the middle of a word', () => {
+    expect(readProduct(page({ ...tee, heading: 'Kapüşonlu Fermuarlı Yanları Şeritli Oversize Pamuklu Uzun Kollu Sweatshirt' }))!.name).toBe('Kapüşonlu Fermuarlı Yanları Şeritli Oversize Pamuklu Uzun');
+  });
+  it('takes only well-formed messages from the page', () => {
+    expect(pageFacts({ kombiqo: 'page', url: 'javascript:1' })).toBeUndefined();
+    expect(pageFacts(null)).toBeUndefined();
+    expect(pageFacts({ kombiqo: 'page', url: 'https://a.com/x', meta: { a: 1, b: 'c' }, pictures: ['x', 2], offers: [{ link: 1 }, null] })).toMatchObject({ meta: { b: 'c' }, pictures: ['x'], offers: [], data: [] });
   });
 });
 it('understands shop names for colours and garments', () => {

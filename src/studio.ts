@@ -5,8 +5,13 @@ import { pressGarment, productPicture, removeBackground } from './cutout';
 import { Garment } from './domain';
 import { PressError } from './press-domain';
 
-/** Only product pictures hang on the line or stand on a plinth: our own, or one made by the studio. */
+/** A finished product picture: our own, or one made by the studio. */
 export const onShelf = (item: Pick<Garment, 'image' | 'studio'>) => !item.image || !!item.studio;
+
+/** What has a place in the row: also a piece cut out of its photo, from the moment it is added until its picture is made. */
+export const inRow = (item: Pick<Garment, 'image' | 'studio' | 'cutout'>) => onShelf(item) || !!item.cutout;
+/** What to say under the name of a piece that hangs there with its own photo. */
+export const rowNote = (item: Garment) => onShelf(item) ? undefined : (item.studioTries ?? 0) >= TRIES ? 'Daha net bir görsel ister' : 'Mağaza görünümü bekleniyor';
 
 export type StudioPicture = { image: string; similar: boolean };
 type Piece = Pick<Garment, 'category' | 'subtype' | 'colorName' | 'worn'>;

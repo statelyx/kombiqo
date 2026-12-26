@@ -7,6 +7,7 @@ import { landing, PER_PIECE } from './glide';
 import { GarmentArt } from './garment-art';
 import { kindOf } from './kinds';
 import { StageBackdrop } from './stage-backdrop';
+import { rowNote } from './studio';
 import { stands } from './stage-art';
 import { StageEngine } from './stage-engine';
 import { T, Theme } from './theme';
@@ -92,7 +93,7 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
   useEffect(() => { const wait = setTimeout(() => onIndex?.(index), 160); return () => clearTimeout(wait); }, [index]);
   const room = useMemo(() => <StageBackdrop stage={stage} width={width} height={height} horizon={full ? .7 : .66} />, [stage, width, height, !!full]);
   // Nearby pieces come forward; the way to a far one would be a blur of everything in between.
-  useEffect(() => { const next = placeOf(focus); if (next >= 0) { if (Math.abs(next - (engine.current?.scroll ?? next)) > 3) put(next); else go(next); } if (focus) onFocused?.(); }, [focus, items]);
+  useEffect(() => { const next = placeOf(focus); if (next >= 0) { if (Math.abs(next - (engine.current?.scroll ?? next)) > 3) put(next); else go(next); if (at) at.current = focus; } if (focus) onFocused?.(); }, [focus, items]);
   const covered = useRef(paused);
   useEffect(() => { if (covered.current && !paused) { const next = placeOf(at?.current); if (next >= 0 && next !== index) put(next); } covered.current = paused; }, [paused]);
   useEffect(() => { if (at && !paused) at.current = items[index]?.id; }, [index, items, paused]);
@@ -133,6 +134,7 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
     {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18 + (full?.top ?? 0), right: full ? 20 : '34%' }}>
       <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{item.wanted ? 'ALMAK İSTİYORUM' : (item.category === 'Dış giyim' ? kindOf(item) : item.category).toLocaleUpperCase('tr')}</Text>
       <Text numberOfLines={full ? 1 : 2} adjustsFontSizeToFit={!!full} minimumFontScale={.7} style={{ ...T.title(27), color: stage.ink }}>{item.name}</Text>
+      {!!rowNote(item) && <Text style={{ color: stage.ink, fontSize: 13, lineHeight: 18, marginTop: 4, opacity: .75 }}>{rowNote(item)}</Text>}
     </View>}
     {onFull && <View pointerEvents="box-none" style={{ position: 'absolute', right: 14, top: 14 }}><Arrow icon="expand-outline" label="Gardırobu tam ekran aç" color={stage.ink} onPress={onFull} /></View>}
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: 14 + (full?.bottom ?? 0), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

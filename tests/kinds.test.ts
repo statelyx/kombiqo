@@ -9,6 +9,11 @@ test('keeps kinds together and leaves nothing out', () => {
   expect(kindsIn(items)).toEqual(['Palto', 'Deri ceket', 'Diğer']);
   expect(byKind(items).map(item => item.name)).toEqual(['Palto A', 'Palto B', 'Deri ceket', 'Siyah deri ceket', 'Bir şey']);
 });
+test('puts a new piece at the end of its own group', () => {
+  const tops = [coat('Tişört A', 'Tişört', 'Üstler'), coat('Gömlek', 'Gömlek', 'Üstler'), coat('Tişört B', 'Tişört', 'Üstler')];
+  expect(byKind(tops).map(item => item.name)).toEqual(['Tişört A', 'Gömlek', 'Tişört B']);
+  expect(byKind([coat('Palto A'), coat('Deri ceket'), coat('Palto B')]).map(item => item.name)).toEqual(['Palto A', 'Palto B', 'Deri ceket']);
+});
 test('gives a shoe depth without moving its picture', () => {
   const width = 96, height = 60, alpha = Uint8Array.from({ length: width * height }, (_, i) => { const x = i % width, y = Math.floor(i / width); return x > 8 && x < 88 && y > 20 ? 255 : 0; });
   const depth = reliefFrom(alpha, width, height, width / height), at = (r: number, c: number) => depth[r * ACROSS + c];
