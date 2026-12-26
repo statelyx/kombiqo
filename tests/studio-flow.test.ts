@@ -15,8 +15,13 @@ it('keeps the exact picture when it is good', async () => {
   expect(await pressPiece('cut', piece)).toEqual({ image: 'exact', similar: false });
   expect(pressGarment).toHaveBeenCalledTimes(1);
 });
+it('gives the very item a second chance before a lookalike', async () => {
+  pressGarment.mockRejectedValueOnce(new Error('Askı yok.')).mockResolvedValueOnce('exact'); localEvidence.mockResolvedValue(jeans);
+  expect(await pressPiece('cut', piece)).toEqual({ image: 'exact', similar: false });
+  expect(pressGarment).toHaveBeenLastCalledWith('cut', 'Altlar', true);
+});
 it('falls back to a lookalike of the same kind and colour, and says so', async () => {
-  pressGarment.mockResolvedValueOnce('bad').mockResolvedValueOnce('alike'); localEvidence.mockResolvedValueOnce(bag).mockResolvedValueOnce(jeans);
+  pressGarment.mockResolvedValueOnce('bad').mockResolvedValueOnce('bad').mockResolvedValueOnce('alike'); localEvidence.mockResolvedValueOnce(bag).mockResolvedValueOnce(bag).mockResolvedValueOnce(jeans);
   expect(await pressPiece('cut', piece)).toEqual({ image: 'alike', similar: true });
   expect(pressGarment).toHaveBeenLastCalledWith('cut', 'Altlar', true, { subtype: 'Jean', colorName: 'Mavi' });
   pressGarment.mockReset().mockRejectedValueOnce(new PressError('logo', true)).mockResolvedValueOnce('alike'); localEvidence.mockResolvedValue(jeans);

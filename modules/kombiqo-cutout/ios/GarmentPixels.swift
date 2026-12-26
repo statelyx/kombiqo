@@ -182,6 +182,9 @@ struct GarmentPixels {
         for nx in max(0, x - 4)...min(width - 1, x + 4) { beside[ny * width + nx] = true }
       }
     } }
+    // Around the hanger the backdrop shows through slits too thin for that: between its wire, clips and the waistband.
+    let top = (alpha.firstIndex { $0 > 0.5 } ?? 0) / width, bottom = (alpha.lastIndex { $0 > 0.5 } ?? 0) / width
+    for p in 0..<count where alpha[p] < 1 && p / width < top + (bottom - top) * 3 / 10 { beside[p] = true }
     for p in 0..<count where !beside[p] && alpha[p] >= 0.05 { alpha[p] = 1 }
 
     // Keep the garment, other sizeable pieces and the thin wire of a hanger's hook; drop specks.
@@ -250,12 +253,14 @@ struct GarmentPixels {
     let drift = hypotf(shift.y, shift.z)
     // Hue follows the photo; brightness only half way, because dim photos are what we are fixing.
     shift.x = max(-0.12, min(0.12, shift.x * 0.5))
-    // The hanger is not part of the photo and keeps its own wood colour.
+    // The hanger is not part of the photo and keeps its own wood colour. On a garment of nearly that colour the two
+    // cannot be told apart: there everything moves together, or a patch of the chest would stay behind.
     let wood = SIMD2<Float>(0.045, 0.085)
+    let distinct = hypotf(have.mean.y - wood.x, have.mean.z - wood.y) > 0.09
     for i in stride(from: 0, to: rgba.count, by: 4) where rgba[i + 3] > 0 {
       var c = Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])
       let x = i / 4 % width, y = i / 4 / width
-      if hung, y * 3 < height, abs(2 * x - width) * 5 < width * 2, c.x > 0.45, hypotf(c.y - wood.x, c.z - wood.y) < 0.055 { continue }
+      if hung, distinct, y * 3 < height, abs(2 * x - width) * 5 < width * 2, c.x > 0.45, hypotf(c.y - wood.x, c.z - wood.y) < 0.055 { continue }
       // Leave pure white prints and deep blacks neutral.
       let tone = max(0, min(1, (0.99 - c.x) / 0.12)) * max(0, min(1, c.x / 0.2))
       c.x += shift.x * tone; c.y += shift.y * tone; c.z += shift.z * tone

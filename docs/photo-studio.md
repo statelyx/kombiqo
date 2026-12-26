@@ -59,11 +59,11 @@ Hedef, mağaza sitesindeki tek ürün fotoğrafıdır:
 - **Kıyafet** gerçek bir askıda, önden, düz ve simetrik durur. Askı görselin parçasıdır; çengelin ucu üst kenarda ve yatayda ortadadır (gerekirse kenara boşluk eklenir). Fiyat ve karton etiketleri silinir.
 - **Ayakkabı** yandan görünür. Parlak deride renkli fon yansıdığı için fon gridir; gri fon renkle silinemez, telefonda Vision ile kesilir.
 - **Kişi üzerindeki parça** (`worn`) boş gösterilir; el, kol veya başka kıyafetin kapattığı yerleri model tamamlar. Bu yerler tahmindir.
-- **Benzeri** (`similar`): servis parçayı reddederse ya da sonuç denetimden geçmezse aynı tür, renk ve kumaşta bir parça istenir ve ekranda “Benzer görsel” diye işaretlenir. Tür ve renk sabit listelerden seçilir, serbest metin kabul edilmez.
+- **Benzeri** (`similar`): servis parçayı reddederse ya da parçanın kendisi iki denemede de denetimden geçmezse aynı tür, renk ve kumaşta bir parça istenir ve ekranda “Benzer görsel” diye işaretlenir. Tür ve renk sabit listelerden seçilir, serbest metin kabul edilmez.
 
 `productPicture` zayıf sonucu geri çevirir: kıyafette ince bir çengel ve en az 0,85 simetri, ayakkabıda tek parça hâlinde yatay bir görünüm aranır. Renk tonu fotoğraftan 0,09’dan fazla saparsa sonuç kullanılmaz. Ayrıntı değişimini (kaybolan bir fermuar gibi) denetim göremez.
 
-- Ücretsiz plan günde 10.000 nöron verir; bu, bütün kullanıcılar için toplam yaklaşık 80–85 görseldir ve 00:00 UTC’de yenilenir. Benzeri istenen parça iki görsel harcar. Kişi başı günlük sınır 20’dir. Sınır dolunca ücret oluşmaz, temizlenmiş fotoğraf kalır.
+- Ücretsiz plan günde 10.000 nöron verir; bu, bütün kullanıcılar için toplam yaklaşık 80–85 görseldir ve 00:00 UTC’de yenilenir. Bir parça en çok üç görsel harcar: iki deneme ve benzeri. Kişi başı günlük sınır 20’dir. Sınır dolunca ücret oluşmaz, temizlenmiş fotoğraf kalır.
 - Model büyük marka logolu parçaları reddedebilir.
 - Sonuç yapay zekâ çizimidir: küçük yazı, etiket, ince şerit, cep, kol ve yaka ayrıntısı değişebilir. Orijinal her zaman saklanır ve seçilebilir.
 - Kesimde yarı saydam kalan yerlere fon rengi sızabilir. Vision kesimi gerçek iPhone’da sınanmalıdır.

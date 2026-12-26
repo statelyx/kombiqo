@@ -12,17 +12,20 @@ export type StudioPicture = { image: string; similar: boolean };
 type Piece = Pick<Garment, 'category' | 'subtype' | 'colorName' | 'worn'>;
 
 /**
- * Turns a cutout into a product picture of that very item. When that does not come out well, tries one that shares its
- * kind, colour and fabric. Throws when neither is good enough to show.
+ * Turns a cutout into a product picture of that very item. The studio draws a little differently every time, so a picture
+ * that is not good enough gets a second chance. After that, or when the service refuses the item, tries one that shares its
+ * kind, colour and fabric. Throws when none is good enough to show.
  */
 export async function pressPiece(cut: string, piece: Piece): Promise<StudioPicture> {
-  try {
-    const image = await pressGarment(cut, piece.category, piece.worn);
-    await checkPicture(image, piece);
-    return { image, similar: false };
-  } catch (error) {
-    // Without a connection or free pictures left, a second attempt would fail the same way.
-    if (error instanceof PressError && !error.refused) throw error;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const image = await pressGarment(cut, piece.category, piece.worn);
+      await checkPicture(image, piece);
+      return { image, similar: false };
+    } catch (error) {
+      // Without a connection or free pictures left, another attempt would fail the same way.
+      if (error instanceof PressError) { if (!error.refused) throw error; break; }
+    }
   }
   const image = await pressGarment(cut, piece.category, piece.worn, { subtype: piece.subtype, colorName: piece.colorName });
   await checkPicture(image, piece);
