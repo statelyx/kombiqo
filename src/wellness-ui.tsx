@@ -7,7 +7,7 @@ import { Item, itemOf } from './dishes';
 import { toggleValue } from './domain';
 import { f as base } from './feature-ui';
 import { CATEGORIES, FoodIcon } from './food-catalog';
-import { fold } from './meal-text';
+import { alike, fold } from './meal-text';
 import { SafePage } from './safe-page';
 import { C, T, themed } from './theme';
 
@@ -21,8 +21,7 @@ export const CATALOG = CATEGORIES.map(category => ({ ...category, items: categor
 export const EVERYTHING = CATALOG.flatMap(category => category.items);
 // What the person may be looking for while a word is still unknown: "merc" finds mercimek çorbası.
 export function suggest(word: string): Item[] {
-  const typed = fold(word);
-  return typed.length < 2 ? [] : EVERYTHING.filter(item => fold(item.name).split(/[\s(]+/).some(part => part.startsWith(typed))).slice(0, 5);
+  return word.trim().length < 2 ? [] : EVERYTHING.filter(item => alike(word, item.name)).slice(0, 5);
 }
 
 export function Tile({ icon, large = false }: { icon: FoodIcon; large?: boolean }) {
