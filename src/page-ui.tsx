@@ -22,10 +22,10 @@ export function Section({ title, note, children }: { title: string; note?: strin
   return <View style={{ marginTop: 30 }}><Text accessibilityRole="header" style={[T.title(23), { color: C.ink, marginBottom: note ? 2 : 8 }]}>{title}</Text>{!!note && <Text style={[s.muted, { marginBottom: 10 }]}>{note}</Text>}{children}</View>;
 }
 /** One line of a list: opens something when pressed, and may carry a single quick action on its right. */
-export function Line({ icon, title, detail, action, actionLabel, onAction, onPress, last = false, children }: { icon?: IconName; title: string; detail?: string; action?: string; actionLabel?: string; onAction?: () => void; onPress?: () => void; last?: boolean; children?: React.ReactNode }) {
+export function Line({ icon, title, detail, action, actionLabel, onAction, onPress, last = false, tile, children }: { icon?: IconName; /** A picture of its own instead of an icon. */ tile?: React.ReactNode; title: string; detail?: string; action?: string; actionLabel?: string; onAction?: () => void; onPress?: () => void; last?: boolean; children?: React.ReactNode }) {
   return <View style={[s.line, last && { borderBottomWidth: 0 }]}>
     <Pressable accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={[title, detail].filter(Boolean).join('. ')} disabled={!onPress} onPress={onPress} style={({ pressed }) => [s.lineMain, pressed && { opacity: .6 }]}>
-      {icon && <View style={s.tile}><Ionicons name={icon} size={19} color={C.coral} /></View>}
+      {tile}{icon && <View style={s.tile}><Ionicons name={icon} size={19} color={C.coral} /></View>}
       <View style={{ flex: 1 }}><Text style={s.lineTitle}>{title}</Text>{!!detail && <Text style={s.muted}>{detail}</Text>}</View>
       {!action && !children && onPress && <Ionicons name="chevron-forward" size={17} color={C.muted} />}
     </Pressable>

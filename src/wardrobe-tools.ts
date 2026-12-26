@@ -33,9 +33,17 @@ export function replacePiece(outfit: Outfit, oldId: string, replacement: Garment
   const itemIds = outfit.itemIds.map(id => id === oldId ? replacement.id : id);
   return { ...outfit, layout: outfit.layout?.[oldId] ? { ...outfit.layout, [replacement.id]: outfit.layout[oldId] } : outfit.layout, id: outfitId(itemIds, outfit.occasion), itemIds, title: 'Senin dokunuşun', reason: 'Seçtiğin parçalarla düzenlendi.' };
 }
-/** Counts a wear once a day. A piece that was in the laundry basket must have come out of it clean. */
+const WEARS_KEPT = 60;
+/** Every day with something worn, oldest first. The last day of an older version is part of it too. */
+export function wearLog({ wears = [], worn }: Pick<AppData, 'wears' | 'worn'>): NonNullable<AppData['wears']> {
+  return (worn && !wears.some(day => day.date === worn.date) ? [...wears, worn] : [...wears]).sort((a, b) => a.date.localeCompare(b.date));
+}
+/** Also takes a day that has passed: that leaves what is worn today, and a later last time, as they are.
+ * A piece worn today while in the laundry basket must have come out of it clean; one worn on an earlier day may be there because of it. */
 export function markWorn(data: AppData, outfit: Outfit, stamp = turkeyDate()): AppData {
-  return { ...data, worn: { date: stamp, outfit }, items: data.items.map(item => outfit.itemIds.includes(item.id) && item.lastWorn !== stamp ? { ...item, ...(item.wanted ? { wanted: undefined } : {}), ...(item.laundry ? { laundry: false } : {}), lastWorn: stamp, wearCount: (item.wearCount ?? 0) + 1, washedAt: (item.laundry ? undefined : item.washedAt) ?? item.wearCount ?? 0 } : item) };
+  const log = wearLog(data), late = stamp < turkeyDate(), before = log.find(day => day.date === stamp)?.outfit.itemIds ?? [];
+  return { ...data, worn: data.worn && data.worn.date > stamp ? data.worn : { date: stamp, outfit }, wears: [...log.filter(day => day.date !== stamp), { date: stamp, outfit }].sort((a, b) => a.date.localeCompare(b.date)).slice(-WEARS_KEPT),
+    items: data.items.map(item => outfit.itemIds.includes(item.id) && item.lastWorn !== stamp && !before.includes(item.id) ? { ...item, ...(item.wanted ? { wanted: undefined } : {}), ...(item.laundry && !late ? { laundry: false } : {}), lastWorn: item.lastWorn && item.lastWorn > stamp ? item.lastWorn : stamp, wearCount: (item.wearCount ?? 0) + 1, washedAt: (item.laundry && !late ? undefined : item.washedAt) ?? item.wearCount ?? 0 } : item) };
 }
 export function packOutfits(ideas: Outfit[], days: number): Outfit[] {
   const remaining = [...ideas], picked: Outfit[] = [], used = new Set<string>();

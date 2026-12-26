@@ -3,7 +3,7 @@ import { addDays } from './day-date';
 import { seasonNow, seasonBonus } from './day-planner';
 import { Conditions, suitsWeather, usual } from './stylist';
 import { turkeyDate } from './turkey-date';
-import { available } from './wardrobe-tools';
+import { available, wearLog } from './wardrobe-tools';
 
 export const FORGOTTEN_AFTER = 21, REST_DAYS = 30;
 /** `days` since it was last worn or, when it never was, since it was added. */
@@ -32,7 +32,7 @@ export const letRest = (data: AppData, id: string, today = turkeyDate()): AppDat
 const key = (outfit: Outfit) => outfit.itemIds.slice().sort().join();
 /** Outfits around one piece that the person has not kept, planned or worn, as different from each other as the wardrobe allows. */
 export function freshOutfits(data: AppData, item: Garment, { today = turkeyDate(), weather, shown = [], count = 3 }: { today?: string; weather?: Conditions; shown?: string[]; count?: number } = {}): Outfit[] {
-  const known = new Set([...data.saved, ...(data.plans ?? []).flatMap(plan => plan.outfit ?? []), ...(data.worn ? [data.worn.outfit] : [])].map(key)), bonus = seasonBonus(today, weather?.temperature), first = data.profile?.occasions ?? ['Günlük'];
+  const known = new Set([...data.saved, ...(data.plans ?? []).flatMap(plan => plan.outfit ?? []), ...wearLog(data).map(day => day.outfit)].map(key)), bonus = seasonBonus(today, weather?.temperature), first = data.profile?.occasions ?? ['Günlük'];
   const occasions = [...item.occasions].sort((a, b) => Number(first.includes(b)) - Number(first.includes(a)));
   const pool = occasions.flatMap(occasion => recommend(data.items, tastes(data), occasion, data.saved, data.rejected, data.feedback, data.profile?.brands, { pinned: item.id, profile: data.profile, weather, date: noon(today), itemBonus: bonus }).map((outfit, rank) => ({ outfit, rank })))
     .filter(({ outfit }, index, all) => outfit.itemIds.includes(item.id) && !known.has(key(outfit)) && !shown.includes(outfit.id) && all.findIndex(other => key(other.outfit) === key(outfit)) === index);

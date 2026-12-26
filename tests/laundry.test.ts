@@ -31,6 +31,10 @@ describe('laundry basket', () => {
     const worn = markWorn(setLaundry(data, ['demo-1'], true), outfit, today);
     expect([item(worn, 'demo-1').laundry, wearsSinceWash(item(worn, 'demo-1'))]).toEqual([false, 1]);
   });
+  it('leaves a piece in the basket when a day that has passed is filled in later', () => {
+    const late = markWorn(setLaundry(data, ['demo-1'], true), outfit, '2020-01-05');
+    expect([item(late, 'demo-1').laundry, item(late, 'demo-1').wearCount]).toEqual([true, 1]);
+  });
   it('never suggests a piece from the basket, not even in an outfit put on today', () => {
     const planned = setLaundry(placeOutfit(data, outfit, today), ['demo-1'], true);
     expect(settledOutfit(planned, today, now)).toBeUndefined();
