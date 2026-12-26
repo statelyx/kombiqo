@@ -12,6 +12,10 @@ for (name, side, scale) in [(GarmentModels.Name.clothes, 256, Float(1)), (.kinds
   let result = try GarmentModels.run(name, input, side: side, folder: folder)
   let wanted = expected[name.rawValue]!
   let step = name == .clothes ? 997 : 1
+  let count = (result.count + step - 1) / step
+  print("\(name.rawValue): \(result.count) numbers, \(count) compared with \(wanted.count) expected")
+  guard count == wanted.count else { fatalError("\(name.rawValue): expected.json was made for another version of this network") }
+  if name == .kinds { guard result.count == GarmentModels.kinds.count else { fatalError("GarmentModels.kinds has \(GarmentModels.kinds.count) names for \(result.count) numbers") } }
   let worst = wanted.enumerated().map { abs(result[$0.offset * step] - $0.element) }.max()!
   print("\(name.rawValue): largest difference \(worst)")
   guard worst < 0.08 else { fatalError("\(name.rawValue) does not match its expected output") }
