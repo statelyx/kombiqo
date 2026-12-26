@@ -39,7 +39,7 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
       const made = new StageEngine(gl, mode, latest.current.stage);
       made.setItems(latest.current.items, start); made.onIndex = setIndex; made.onDirty = wake; made.entry = place.current;
       engine.current = made;
-      if (mode === 'rack') made.scroll = start + .6;
+      if (mode === 'rack') made.scroll = start + 2.2;
       if (wanted.current !== undefined) made.go(wanted.current);
       void AccessibilityInfo.isReduceMotionEnabled().then(calm => { made.calm = calm; wake(); });
       wake();

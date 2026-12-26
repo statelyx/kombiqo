@@ -21,10 +21,11 @@ void main() {
   gl_Position = vec4(at.x * view.x * view.w, (at.y * view.w) * view.y, 0.0, (view.z - at.z) / view.z);
 }`;
 const CLOTH_PIXEL = `precision highp float; varying vec3 n; varying vec2 t; varying vec3 at;
-uniform sampler2D art; uniform sampler2D erased; uniform vec3 color; uniform vec4 look; uniform vec4 fit; uniform vec2 show;
+uniform sampler2D art; uniform sampler2D erased; uniform vec3 color; uniform vec4 look; uniform vec4 fit; uniform vec2 show; uniform float lit;
 // fit: brush box, aspect, keep the picture when seen from behind
 // look: tint with color, fold strength, rounded card, use erased mask
 // show: how far it has faded in, draw only its soft shadow on the wall
+// lit: how much light falls on the piece
 void main() {
   if (show.y > .5) {
     vec2 edge = smoothstep(vec2(-.07), vec2(.05), t) * smoothstep(vec2(-.07), vec2(.05), 1.0 - t);
@@ -47,7 +48,7 @@ void main() {
   float shade = .56 + .52 * max(light, 0.0) + .1 * pow(max(light, 0.0), 12.0);
   vec3 body = look.x > .5 ? c.rgb * mix(color, vec3(1.0), .04) * 1.06 : c.rgb;
   body = mix(body, color * .74, back * .82 * (1.0 - fit.w));
-  alpha *= show.x; gl_FragColor = vec4(min(body * shade, 1.0) * alpha, alpha);
+  alpha *= show.x; gl_FragColor = vec4(min(body * shade * lit, 1.0) * alpha, alpha);
 }`;
 // A solid piece: turned and tilted around its middle. `rest` is its light when seen from the front, where the picture must stay as it is.
 const SOLID_VERTEX = `attribute vec3 position; attribute vec3 normal; attribute vec2 uv; uniform vec4 view; uniform vec4 place; uniform vec4 turn; uniform float middle; varying vec3 n; varying vec3 rest; varying vec2 t;
@@ -75,9 +76,9 @@ void main() {
 const BAR_PIXEL = `precision highp float; varying vec2 t; uniform vec4 color; uniform float soft;
 float band(float at, float size) { float d = (t.y - at) / size; return exp(-d * d); }
 void main() {
-  float round = sqrt(max(0.0, 1.0 - t.y * t.y)), run = .93 + .07 * sin(t.x * 1.7 + .6) * sin(t.x * .63);
+  float round = sqrt(max(0.0, 1.0 - t.y * t.y)), glint = pow(.5 + .5 * sin(t.x * 2.1), 6.0), run = .62 + .75 * glint;
   float shade = .34 + .3 * round + .42 * band(-.42, .34) - .2 * band(.3, .26) + .2 * band(.74, .16);
-  vec3 body = color.rgb * shade * 1.12 + vec3(1.0, .985, .96) * .72 * band(-.46, .115) * run;
+  vec3 body = color.rgb * shade * 1.12 + vec3(1.0, .985, .96) * .72 * band(-.46, .115 + .05 * glint) * run;
   float a = 1.0 - smoothstep(1.0 - soft, 1.0, abs(t.y));
   gl_FragColor = vec4(min(body, 1.0) * a, a) * color.a;
 }`;
@@ -117,6 +118,9 @@ export function eraseMask(strokes: BrushStroke[], width = 200, height = 240): Ui
 }
 
 type Hung = { key: string; picture?: Picture; hang?: ReturnType<typeof hangFor>; sway: Sway; cloth?: Cloth; mask?: WebGLTexture; solid?: WebGLBuffer; shown: number };
+const LIGHT = '#FFF1DA', LAMP = '#FFDFA8';
+// How far the rail has climbed at a place along it: a calm sweep that grows steeper, like a line drawn in one movement.
+const rise = (d: number) => .27 * d + .075 * d * d;
 // Half the thickness of the rail, and how many pieces to each side are kept ready before they come into view.
 const BAR = .021, AHEAD = 6;
 
@@ -150,8 +154,8 @@ export class StageEngine {
     this.indexCount = index.length;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.uv); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(uv), gl.STATIC_DRAW);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(index), gl.STATIC_DRAW);
-    for (const name of ['view', 'color', 'look', 'fit', 'art', 'erased', 'show']) this.places[name] = gl.getUniformLocation(this.cloths, name);
-    for (const name of ['view', 'color', 'look', 'fit', 'art', 'erased', 'show', 'place', 'turn', 'cut', 'grow']) this.places[`hang-${name}`] = gl.getUniformLocation(this.hangs, name);
+    for (const name of ['view', 'color', 'look', 'fit', 'art', 'erased', 'show', 'lit']) this.places[name] = gl.getUniformLocation(this.cloths, name);
+    for (const name of ['view', 'color', 'look', 'fit', 'art', 'erased', 'show', 'place', 'turn', 'cut', 'grow', 'lit']) this.places[`hang-${name}`] = gl.getUniformLocation(this.hangs, name);
     for (const name of ['view', 'place', 'turn', 'middle', 'art', 'erased', 'fit']) this.places[`solid-${name}`] = gl.getUniformLocation(this.solids, name);
     for (const name of ['view', 'color', 'soft']) { this.places[`line-${name}`] = gl.getUniformLocation(this.lines, name); this.places[`bar-${name}`] = gl.getUniformLocation(this.bars, name); }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
@@ -181,14 +185,15 @@ export class StageEngine {
   private sizeOf(stand: boolean) { return stand && this.mode === 'solo' ? this.size * 1.4 : this.size; }
   /** Where the rail enters on the left, as a share of the height from above. A full screen sets it below the page's own bars and the name. */
   entry?: number;
-  private get top() { return this.tall && this.entry !== undefined ? (1 - 2 * this.entry) * this.halfHeight * .94 : this.halfHeight * .45; }
+  // The rail climbs, so the name above it only has to clear the part it reaches.
+  private get top() { return this.tall && this.entry !== undefined ? Math.min(this.halfHeight * .42, (1 - 2 * this.entry) * this.halfHeight * 1.06 - rise(.45)) : this.halfHeight * .42; }
   // A rack that fills the screen of a phone.
   private get tall() { return this.mode === 'rack' && this.halfHeight > 1.6; }
-  // A level rail that runs slightly away from the viewer, the way it does along the wall of a shop.
+  // The rail climbs from the lower left to the upper right and leads away from the viewer. It stands still; the clothes glide along it.
   private along(d: number): Vec {
-    if (this.mode === 'solo') return { x: d * 2.3, y: this.halfHeight * .66, z: 0 };
-    if (this.tall) return { x: -.2 + 1.2 * d, y: this.top, z: -.4 * d };
-    return { x: -.27 + .98 * d, y: this.halfHeight * .47, z: -.36 * d };
+    if (this.mode === 'solo') return { x: d * 2.3, y: this.halfHeight * .57 + rise(d) * .45, z: -Math.max(0, d) * .5 };
+    if (this.tall) return { x: -.2 + 1.2 * d, y: this.top + rise(d) * 1.12, z: -.6 * d };
+    return { x: -.27 + 1.0 * d, y: this.top + rise(d), z: -.55 * d };
   }
   private get floor() { return -this.halfHeight * (this.mode === 'solo' ? .42 : this.tall ? .5 : .74); }
   private get plinth() { return this.mode === 'solo' ? .3 : .36; }
@@ -314,6 +319,7 @@ export class StageEngine {
       lively = Math.max(lively, entry.cloth ? entry.cloth.update(dt, at, yaw, size, i === index ? this.grab : undefined, this.calm) : stand ? 0 : entry.sway.update(dt, at, this.calm) * 6);
       seen.push({ item: this.items[i], entry, at, yaw, size });
     }
+    this.spot(view);
     if (this.items.some(item => !stands(item))) this.rail(view);
     for (const one of seen) this.shadow(view, one.entry, one.at, one.yaw, one.size);
     for (const one of seen) this.garment(view, one.item, one.entry, one.at, one.yaw, one.size);
@@ -321,30 +327,36 @@ export class StageEngine {
     this.forgetFar();
     return !!this.grab || (this.dragging && Math.abs(this.finger - this.scroll) > .0005) || lively > .03 || (!this.dragging && (Math.abs(this.goal - this.scroll) > .0006 || Math.abs(this.speed) > .003)) || Math.abs(this.spinGoal - this.spin) > .002 || Math.abs(this.tiltGoal - this.tilt) > .002;
   }
-  // The rail with its two ends and the plates that hold it to the wall.
+  // One bent piece of polished metal with a line of light under it, which washes down the wall.
   private rail(view: number[]) {
-    const solo = this.mode === 'solo', from = solo ? -3 : -.92 - this.scroll, to = solo ? 3 : Math.max(this.items.length - .08, 2.7) - this.scroll, at = (d: number) => this.along(d), thick = solo ? BAR * 1.1 : BAR, metal = this.stage.line;
-    const a = at(Math.max(from, -1.9)), b = at(Math.min(to, 5.2)), under = (point: Vec): Vec => ({ x: point.x + .035, y: point.y - .085, z: point.z - .06 });
-    this.stroke(view, [under(a), under(b)], thick * 2.6, this.stage.shade, .3, true);
-    if (!solo) for (let i = Math.ceil((this.scroll - 1.9 - .5) / 3); i * 3 + .5 < this.scroll + 5 && i * 3 + .5 < this.scroll + to; i++) {
-      const d = i * 3 + .5 - this.scroll; if (d < from) continue;
-      const p = at(d), plate = (dx: number, dy: number, dz: number): Vec => ({ x: p.x + dx, y: p.y + dy, z: p.z + dz });
-      this.stroke(view, [plate(.02, .06, -.05), plate(.02, -.12, -.05)], .04, this.stage.shade, .28, true);
-      this.stroke(view, [plate(0, .078, -.02), plate(0, -.078, -.02)], .026, metal);
-    }
-    this.stroke(view, [a, b], thick, metal);
-    if (!solo) {
-      for (let i = Math.ceil((this.scroll - 2.4) / 3); i * 3 + .5 < this.scroll + Math.min(to, 5); i++) { const d = i * 3 + .5 - this.scroll; if (d > from) this.stroke(view, [at(d - .022), at(d + .022)], thick * 1.38, metal); }
-      for (const [end, step] of [[from, .05], [to, -.05]]) if (end > -1.9 && end < 5.2) this.stroke(view, [at(end), at(end + step)], thick * 1.45, metal);
-    }
+    const solo = this.mode === 'solo', points: Vec[] = [], thick = solo ? BAR * 1.1 : BAR, dark = this.stage.glow < .3;
+    for (let d = solo ? -.9 : -1.3; d <= (solo ? .9 : 2.6); d += solo ? .06 : .09) points.push(this.along(d));
+    const moved = (x: number, y: number, z: number) => points.map(point => ({ x: point.x + x, y: point.y + y, z: point.z + z }));
+    this.stroke(view, moved(.02, -.16, -.1), .34, LIGHT, dark ? .2 : .42, true);
+    this.stroke(view, moved(.04, -.1, -.06), thick * 2.2, this.stage.shade, dark ? .3 : .2, true);
+    // A brighter stretch of the light waits above the front piece and runs ahead of a swipe.
+    const lead = solo ? 0 : clamp(this.speed * .09, -.7, .9), bright: Vec[] = [];
+    for (let i = -8; i <= 8; i++) { const point = this.along(lead + i * .07); bright.push({ x: point.x, y: point.y - thick, z: point.z }); }
+    this.stroke(view, moved(0, -thick, 0), thick * 1.9, LAMP, dark ? .42 : .5, true);
+    this.stroke(view, bright, thick * 3.8, LAMP, dark ? .8 : .9, true, true);
+    this.stroke(view, moved(0, -thick * 1.02, 0), thick * .24, LIGHT);
+    this.stroke(view, points, thick, this.stage.line);
+    this.stroke(view, bright, thick * .5, '#FFFFFF', 1, true, true);
+  }
+  // The light that stays where the front piece hangs.
+  private spot(view: number[]) {
+    const at = this.along(0), solo = this.mode === 'solo', wide = solo ? .95 : .92 * this.size, tall = 1.02 * this.size, data: number[] = [];
+    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) data.push(at.x + x * wide, at.y - .62 * this.size + y * tall, -.2, x, y);
+    this.strip(view, data, [...rgb(LIGHT), this.stage.glow < .3 ? .24 : .4], true);
   }
   // A ribbon that always faces the viewer, shaded across its width so it reads as round.
-  private stroke(view: number[], points: Vec[], width: number, color: string, opacity = 1, soft = false) {
-    const data: number[] = []; let run = this.scroll * .94;
+  private stroke(view: number[], points: Vec[], width: number, color: string, opacity = 1, soft = false, ends = false) {
+    const data: number[] = []; let run = this.scroll * .5;
     points.forEach((point, i) => {
       const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)], length = Math.hypot(b.x - a.x, b.y - a.y) || 1, nx = -(b.y - a.y) / length * width, ny = (b.x - a.x) / length * width;
       if (i) run += Math.hypot(point.x - a.x, point.y - a.y);
-      data.push(point.x + nx, point.y + ny, point.z, soft ? 0 : run, -1, point.x - nx, point.y - ny, point.z, soft ? 0 : run, 1);
+      const along = ends ? 2 * i / (points.length - 1) - 1 : soft ? 0 : run;
+      data.push(point.x + nx, point.y + ny, point.z, along, -1, point.x - nx, point.y - ny, point.z, along, 1);
     });
     if (soft) this.strip(view, data, [...rgb(color), opacity], true);
     else this.strip(view, data, [...rgb(color), opacity], false, Math.min(.6, 2.2 / Math.max(1, width * this.zoom * this.gl.drawingBufferWidth / 2)));
@@ -383,12 +395,14 @@ export class StageEngine {
     if (stand) { this.block(view, at, shape.width * size * .5 + .1); return; }
     this.hang(view, entry, { x: at.x + .055, y: at.y - .05, z: at.z - .12 }, yaw, size, rgb(this.stage.shade), true);
   }
+  // The front piece stands in the light; those further along wait in the half shade.
+  private lit(at: Vec) { return this.mode === 'solo' ? 1.03 : 1.03 - .2 * Math.min(1, Math.abs(at.z) / .9); }
   private hang(view: number[], entry: Hung, at: Vec, yaw: number, size: number, color: number[], ghost: boolean, dress?: () => void) {
     const { gl, places } = this, { shape } = entry.hang!, roll = entry.cloth ? entry.cloth.roll : entry.sway.roll;
     gl.useProgram(this.hangs);
     gl.uniform4f(places['hang-view'], view[0], view[1], view[2], view[3]); gl.uniform4f(places['hang-place'], at.x, at.y, at.z, size);
     gl.uniform4f(places['hang-turn'], Math.sin(yaw), Math.cos(yaw), Math.sin(roll), Math.cos(roll)); gl.uniform4f(places['hang-cut'], shape.width, shape.height, shape.top, shape.stiff ? 0 : entry.sway.hem);
-    gl.uniform1f(places['hang-grow'], ghost ? 1.14 : 1); gl.uniform3f(places['hang-color'], color[0], color[1], color[2]); gl.uniform2f(places['hang-show'], entry.shown, ghost ? 1 : 0);
+    gl.uniform1f(places['hang-grow'], ghost ? 1.14 : 1); gl.uniform1f(places['hang-lit'], this.lit(at)); gl.uniform3f(places['hang-color'], color[0], color[1], color[2]); gl.uniform2f(places['hang-show'], entry.shown, ghost ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, entry.picture!.texture); gl.uniform1i(places['hang-art'], 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, entry.mask ?? entry.picture!.texture); gl.uniform1i(places['hang-erased'], 1);
     dress?.();
@@ -419,7 +433,7 @@ export class StageEngine {
     };
     if (!cloth) { this.hang(view, entry, hook, yaw, size, rgb(item.color), false, () => dress('hang-')); return; }
     gl.useProgram(this.cloths);
-    gl.uniform4f(this.places.view, view[0], view[1], view[2], view[3]); gl.uniform3f(this.places.color, ...rgb(item.color)); gl.uniform2f(this.places.show, entry.shown, 0); dress('');
+    gl.uniform4f(this.places.view, view[0], view[1], view[2], view[3]); gl.uniform3f(this.places.color, ...rgb(item.color)); gl.uniform2f(this.places.show, entry.shown, 0); gl.uniform1f(this.places.lit, 1.03); dress('');
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, picture.texture); gl.uniform1i(this.places.art, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, entry.mask ?? picture.texture); gl.uniform1i(this.places.erased, 1);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.position); gl.bufferData(gl.ARRAY_BUFFER, cloth.position, gl.DYNAMIC_DRAW); this.attribute(this.cloths, 'position', 3);
