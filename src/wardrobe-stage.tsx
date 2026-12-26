@@ -13,7 +13,7 @@ import { T, Theme } from './theme';
 
 type Mode = 'rack' | 'solo';
 // Owns the drawing loop: it runs only while something moves, so a still wardrobe costs no battery.
-function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: boolean, start = 0, entry?: number, onShift?: (by: number) => void) {
+function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: boolean, start = 0, entry?: number, onShift?: (by: number) => void, tagged?: ReadonlySet<string>) {
   const [index, setIndex] = useState(start), [failed, setFailed] = useState(false);
   const engine = useRef<StageEngine>(undefined), request = useRef(0), last = useRef(0), asleep = useRef(paused);
   asleep.current = paused;
@@ -40,7 +40,7 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
     try {
       const made = new StageEngine(gl, mode, latest.current.stage);
       made.setItems(latest.current.items, start); made.onIndex = setIndex; made.onDirty = wake; made.entry = place.current;
-      made.onShift = by => shifted.current?.(by);
+      if (tagged) made.tagged = tagged; made.onShift = by => shifted.current?.(by);
       engine.current = made;
       if (wanted.current !== undefined) made.put(wanted.current);
       void AccessibilityInfo.isReduceMotionEnabled().then(calm => { made.calm = calm; wake(); });
@@ -57,6 +57,7 @@ function useStage(mode: Mode, items: Garment[], stage: Theme['stage'], paused: b
     return () => { active.remove(); calm.remove(); cancelAnimationFrame(request.current); request.current = 0; engine.current?.close(); engine.current = undefined; };
   }, []);
   useEffect(() => { if (engine.current) { engine.current.entry = entry; wake(); } }, [entry, wake]);
+  useEffect(() => { if (engine.current && tagged) { engine.current.tagged = tagged; wake(); } }, [tagged, wake]);
   const go = (next: number) => { if (engine.current) engine.current.go(next); else wanted.current = next; wake(); };
   /** Shows a piece at once. */
   const put = (next: number) => { if (engine.current) engine.current.put(next); else wanted.current = next; wake(); };
@@ -73,15 +74,17 @@ type RackProps = {
   focus?: string; onFocused?: () => void; onIndex?: (index: number) => void;
   /** The piece that was last in front, kept by the page: the row opens there and returns to it when it is uncovered again. */
   at?: { current: string | undefined };
+  /** Pieces that are new in the wardrobe: they carry a tag. */
+  tagged?: ReadonlySet<string>;
   /** Fills the screen instead of a card. `inset` is the part covered by the page's own bars. */
   full?: { height: number; top: number; bottom: number }; onFull?: () => void;
   /** The page around the stage: held while a finger is on it, moved along when that finger goes up or down. */
   page?: { hold: (holding: boolean) => void; drag: (dy: number, speed?: number) => void };
 };
 // The wardrobe as a line of hanging clothes. Swipe along it, tap a piece to take it in your hand.
-export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onFocused, onIndex, at, full, onFull, page }: RackProps) {
+export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onFocused, onIndex, at, tagged, full, onFull, page }: RackProps) {
   const from = useRef(0), placeOf = (id?: string) => id ? items.findIndex(item => item.id === id) : -1;
-  const { engine, index, failed, create, wake, go, put } = useStage('rack', items, stage, paused, Math.max(0, placeOf(focus ?? at?.current)), full && (full.top + 104) / full.height, by => { from.current += by; });
+  const { engine, index, failed, create, wake, go, put } = useStage('rack', items, stage, paused, Math.max(0, placeOf(focus ?? at?.current)), full && (full.top + 104) / full.height, by => { from.current += by; }, tagged);
   const [width, setWidth] = useState(0), height = full?.height ?? Math.round(Math.min(520, Math.max(400, width * 1.24)));
   const began = useRef(0), way = useRef<'x' | 'y' | undefined>(undefined), live = useRef({ width, height, items, onOpen, page }); live.current = { width, height, items, onOpen, page };
   useEffect(() => { if (failed) onFail(); }, [failed]);
@@ -126,7 +129,7 @@ export function WardrobeStage({ items, stage, paused, onOpen, onFail, focus, onF
   return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height, borderRadius: full ? 0 : T.r(26), overflow: 'hidden', backgroundColor: stage.wall }}>
     {room}
     {width > 0 && !failed && <GLView style={StyleSheet.absoluteFill} onContextCreate={create} />}
-    <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityRole="adjustable" accessibilityLabel="Askıdaki kıyafetlerin" accessibilityValue={{ text: item ? `${item.name}, ${index + 1} / ${items.length}` : '' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'activate') { if (item) onOpen(item); } else go(index + (nativeEvent.actionName === 'increment' ? 1 : -1)); }} />
+    <View {...pan.panHandlers} style={StyleSheet.absoluteFill} accessible accessibilityRole="adjustable" accessibilityLabel="Askıdaki kıyafetlerin" accessibilityValue={{ text: item ? `${item.name}${tagged?.has(item.id) ? ', yeni' : ''}, ${index + 1} / ${items.length}` : '' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }]} onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'activate') { if (item) onOpen(item); } else go(index + (nativeEvent.actionName === 'increment' ? 1 : -1)); }} />
     {item && <View pointerEvents="none" style={{ position: 'absolute', left: 20, top: 18 + (full?.top ?? 0), right: full ? 20 : '34%' }}>
       <Text style={{ color: stage.ink, fontSize: 11, letterSpacing: 1.4, fontWeight: '700', marginBottom: 5 }}>{item.wanted ? 'ALMAK İSTİYORUM' : (item.category === 'Dış giyim' ? kindOf(item) : item.category).toLocaleUpperCase('tr')}</Text>
       <Text numberOfLines={full ? 1 : 2} adjustsFontSizeToFit={!!full} minimumFontScale={.7} style={{ ...T.title(27), color: stage.ink }}>{item.name}</Text>

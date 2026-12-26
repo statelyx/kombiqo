@@ -18,6 +18,10 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 
 `greeting.tsx` günde bir kez, başka sayfa açık değilken ve o gün henüz bir şey giyilmemişken çıkar. Gün `greeted.ts` içinde, yedeğin dışında tutulur. Uygulamaya yeni gelen kişi ilk gün karşılanmaz. Tahmin için en çok 2,5 saniye beklenir.
 
+## Sabah kombin bildirimi
+
+`morning.ts` haftanın her günü için ayrı bir metin verir; yedi haftalık yerel bildirim olarak kurulur (`syncMorning`), böylece uygulama açılmasa da sürer. Metin önceden yazıldığı için hava, parça adı veya kişinin giyinip giyinmediği hakkında bir şey söylemez. Dolap kombin veremiyorsa kurulmaz. `AppData.morning`: saat, boşsa istenmiyor, yoksa henüz sorulmadı (Bugün sayfasındaki kart sorar). Saat Profil › Bildirimler ve widget’ta değişir. Dokununca Bugün açılır. iPhone’un 64 bildirim sınırı üç hatırlatma arasında paylaşılır (`docs/health.md`).
+
 ## Tarih ve saat
 
 `when.tsx` gün şeridini, ay görünümünü ve `clock.tsx` içindeki saati birleştirir. Akrep saati, yelkovan beşer dakikayı değiştirir; yelkovan 12'yi geçince saat de ilerler (`clock-math.ts`). Başlangıç değişince bitiş aynı süreyle kayar. Bitiş başlangıçtan önceyse ertesi gündür.
@@ -44,4 +48,6 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 - Bütün hareket tek bir kaydırma değerinden türetilir ve iPhone'da ekran kartında yürür. “Hareketi Azalt” açıksa salınım ve giriş hareketleri yapılmaz.
 - Tabaktaki kalori aralığı Dengem'in kendi hesabıdır (`mealText`), elle yazılmış sayı değildir. Tanıtımda reklam, üyelik, abonelik veya verinin nerede durduğu hakkında söz verilmez (kullanıcı, 26 Aralık 2026: ileride reklam alınabilir).
 - İkinci sayfada kıyafetlere veya “Başka göster”e dokununca kombin değişir (`LOOKS`). Son sayfadaki askıda önceki sayfalar üç etiket olarak geri gelir; kombin etiketi kişinin bıraktığı kombini gösterir.
+- Cinsiyet sorusundaki kadın ve erkek çizimleri `people.tsx` içindedir; boyları ekranda kalan yere göre büyür. Tarz sayfasında renkler tek sıradır ve yana kayar. Sayfanın düğmenin altında devamı varsa alt kenar solar ve bir ok görünür.
+- Koşan ışık (`Glow`) düz renkli halkalardan yapılır: dışa doğru saydamlaşan degrade iPhone'da parlak ortasını kaybediyordu (1.9.0).
 - Cevapları `welcome-data.ts` uygular. Boy ve kilonun tek yeri vardır: plan varsa Dengem, yoksa `profile.body`; okumak için `bodyOf`. Boy değişince sağlıksız kalan hedef `fitTarget` ile en yakın sağlıklı değere çekilir.

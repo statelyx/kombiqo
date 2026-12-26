@@ -94,6 +94,22 @@ describe('reminders', () => {
     expect(until).toBe(reminders[REMINDER_LIMIT - 1].id.slice(2));
     expect(reminders.filter(entry => entry.id.startsWith('h-'))).toHaveLength(2);
   });
+  it('rings on the chosen dates only, however far away, and then is over', () => {
+    const plan = health(draft({ days: [], dates: ['2027-06-15', '2026-12-28'], times: ['10:30'] })), item = plan.items[0];
+    expect(reminderPlan(plan, NOW).reminders.map(entry => entry.at)).toEqual([{ date: '2026-12-28', time: '10:30' }, { date: '2027-06-15', time: '10:30' }]);
+    expect(all(plan, '2026-12-26', 200).map(dose => dose.date)).toEqual(['2026-12-28', '2027-06-15']);
+    expect(scheduleText(item)).toBe('28 Aralık ve 15 Haziran, saat 10:30');
+    expect(firstDose(item, '2027-01-01T00:00')).toBe('2027-06-15T10:30');
+    expect(lastDose(item)).toBe('2027-06-15T10:30');
+    expect([isOver(item, '2027-06-15T23:59'), isOver(item, '2027-06-16T00:00')]).toEqual([false, true]);
+    expect(isHealth(plan)).toBe(true);
+    expect(saveMedicine(plan, draft({ days: [], dates: item.dates, times: ['10:30'], name: 'D3' }), '2026-12-27T09:00').items[0]).toMatchObject({ name: 'D3', start: NOW, end: item.end });
+    expect(saveMedicine(plan, draft(), NOW).items[0]).toMatchObject({ dates: undefined, end: undefined, days: [0, 3] });
+  });
+  it('refuses dates that are missing or already past', () => {
+    for (const dates of [[], ['2026-12-25'], ['2026-12-26']]) expect(validateDraft(draft({ dates }), [], NOW)).not.toBe('');
+    expect(validateDraft(draft({ dates: ['2026-12-26'], times: ['15:01'] }), [], NOW)).toBe('');
+  });
   it('is quiet when reminders are off', () => { expect(reminderPlan(health(draft({ remind: false })), NOW).reminders).toEqual([]); });
 });
 describe('the stored record', () => {

@@ -29,11 +29,13 @@ export const Metal = React.memo(function Metal({ d, width, height, dark }: { d: 
   </Svg>;
 });
 
+// Rings of one plain colour that add up to a soft glow. A gradient that fades out loses its bright middle on the iPhone (seen in 1.9.0).
+const HALO = Array.from({ length: 16 }, (_, i) => 49 - i * 2.6);
 /** The light that runs along the line. */
 export const Glow = React.memo(function Glow({ size }: { size: number }) {
   return <Svg width={size} height={size} viewBox="0 0 100 100">
-    <Defs><RadialGradient id="spark" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor="#FFFFFF" /><Stop offset=".13" stopColor="#FFF9EA" /><Stop offset=".2" stopColor="#FFE3A8" stopOpacity={.75} /><Stop offset=".5" stopColor="#FFD58A" stopOpacity={.26} /><Stop offset="1" stopColor="#FFD58A" stopOpacity={0} /></RadialGradient></Defs>
-    <Circle cx="50" cy="50" r="50" fill="url(#spark)" />
+    {HALO.map((r, i) => <Circle key={r} cx="50" cy="50" r={r} fill="#FFCF7A" fillOpacity={.012 + i * .0062} />)}
+    <Circle cx="50" cy="50" r="12.5" fill="#FFE9BC" fillOpacity={.8} /><Circle cx="50" cy="50" r="9.5" fill="#FFFBF0" />
   </Svg>;
 });
 
@@ -60,12 +62,12 @@ const Bowl = ({ id, children, ware = '#FFFFFF', edge = '#E4DACB' }: { id: string
     <RadialGradient id={`${id}-sauce`} cx="40%" cy="34%" r="70%"><Stop offset="0" stopColor="#DE7A3F" /><Stop offset=".6" stopColor="#C4562A" /><Stop offset="1" stopColor="#9C3D1C" /></RadialGradient>
     <RadialGradient id={`${id}-pale`} cx="42%" cy="36%" r="65%"><Stop offset="0" stopColor="#FFFEFA" /><Stop offset="1" stopColor="#EFE4CD" /></RadialGradient></Defs>
   <Ellipse cx="51" cy="54" rx="49" ry="46" fill={`url(#${id}-under)`} /><Circle cx="50" cy="49" r="45" fill={ware} stroke={edge} strokeWidth="1" />{children}</Svg>;
-const Beans = React.memo(() => <Bowl id="beans"><Circle cx="50" cy="49" r="37.5" fill="url(#beans-sauce)" stroke="#8E3817" strokeOpacity={.35} strokeWidth="1.4" />
+const Beans = React.memo(() => <Bowl id="beans"><Circle cx="50" cy="49" r="37.5" fill="#C4562A" /><Circle cx="50" cy="49" r="37.5" fill="url(#beans-sauce)" stroke="#8E3817" strokeOpacity={.35} strokeWidth="1.4" />
   {strew(24, 31).map(({ x, y, tilt }, i) => <G key={i} transform={`rotate(${tilt} ${x} ${y})`}><Ellipse cx={x + .5} cy={y + .9} rx="5.6" ry="3.5" fill="#7D2F12" fillOpacity={.45} /><Ellipse cx={x} cy={y} rx="5.5" ry="3.3" fill={i % 3 ? '#F3E0BD' : '#EBD2A6'} /><Ellipse cx={x - 1} cy={y - 1} rx="2.7" ry=".9" fill="#FFFFFF" fillOpacity={.65} /></G>)}
   {strew(7, 27).map(({ x, y, tilt }, i) => <Path key={i} transform={`rotate(${tilt} ${x} ${y})`} d={`M${x - 2.4} ${y} Q${x} ${y - 2.6} ${x + 2.4} ${y} Q${x} ${y + 2} ${x - 2.4} ${y}Z`} fill="#5E7D3A" />)}</Bowl>);
-const Rice = React.memo(() => <Bowl id="rice"><Circle cx="50" cy="49" r="36" fill="none" stroke="#E9DFD0" strokeWidth="1.2" /><Circle cx="50" cy="49" r="31" fill="url(#rice-pale)" />
+const Rice = React.memo(() => <Bowl id="rice"><Circle cx="50" cy="49" r="36" fill="none" stroke="#E9DFD0" strokeWidth="1.2" /><Circle cx="50" cy="49" r="31" fill="#F8F1E2" /><Circle cx="50" cy="49" r="31" fill="url(#rice-pale)" />
   {strew(120, 30).map(({ x, y, tilt }, i) => <Ellipse key={i} cx={x} cy={y - 1} rx="2.7" ry=".95" transform={`rotate(${tilt} ${x} ${y - 1})`} fill={i % 9 === 4 ? '#D79B4E' : i % 2 ? '#FFFFFF' : '#F6EBD4'} stroke="#CDB98F" strokeOpacity={.5} strokeWidth=".35" />)}</Bowl>);
-const Ayran = React.memo(() => <Bowl id="ayran" ware="#D59A6B" edge="#A66B40"><Circle cx="50" cy="49" r="38" fill="#B97A4B" /><Circle cx="50" cy="49" r="36" fill="url(#ayran-pale)" />
+const Ayran = React.memo(() => <Bowl id="ayran" ware="#D59A6B" edge="#A66B40"><Circle cx="50" cy="49" r="38" fill="#B97A4B" /><Circle cx="50" cy="49" r="36" fill="#F8F1E2" /><Circle cx="50" cy="49" r="36" fill="url(#ayran-pale)" />
   {strew(22, 31).map(({ x, y }, i) => <Circle key={i} cx={x} cy={y - 1} r={1.4 + i % 4 * .9} fill="#FFFFFF" stroke="#DCCFB6" strokeWidth=".6" />)}</Bowl>);
 
 export function PlateScene(scene: Scene) {
