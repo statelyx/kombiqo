@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Garment, Outfit } from './domain';
 import { GarmentArt } from './garment-art';
 import { STAGE, T } from './theme';
+import { typeOf } from './wardrobe-tools';
 
 const ORDER = ['Dış giyim', 'Üstler', 'Elbiseler', 'Altlar'];
 const short = (item: Garment) => ['Etek', 'Şort'].includes(item.subtype ?? '');
@@ -12,6 +13,8 @@ const shape = (item: Garment): [number, number] => item.category === 'Altlar' ? 
 // A cut-out photo has no hanger and fills its frame, unlike our product pictures: drawn at the same size it would look much larger.
 const bare = (item: Garment) => !!item.image && !item.studio;
 const BARE = .8;
+// Boots fill the height of their picture, so they are set higher or the floor would cut their soles.
+const TALL = ['Bot', 'Postal', 'Trekking botu', 'Çizme'];
 
 export const partsOf = (outfit: Outfit, items: Garment[]) => outfit.itemIds.flatMap(id => items.find(item => item.id === id) ?? []);
 
@@ -26,7 +29,7 @@ export function OutfitRack({ parts, height, onSelect, label, plain }: { parts: G
   const places = hung.map((item, index) => { const tall = shape(item)[0] * height * scale, wide = natural[index] * scale, left = x + gap; x = left + wide; const own = bare(item) ? tall * BARE : tall; return { item, size: own / 1.2, left: left + wide / 2 - own / 2.4, top: height * .045 + (tall - own) * .55 }; });
   // Shoes stand below the tops, and beside a dress or trousers that reach the floor.
   const long = hung.length === 1, size = Math.min(height * .42, width * (long ? .32 : .33));
-  const standing = floor.map((item, index) => { const own = index ? size * .62 : size; return { item, size: own, left: long ? width * .97 - size - index * own * .3 : width * .05 + (index ? size * .9 + (index - 1) * own * .8 : 0), top: height * .965 - own * (item.category === 'Ayakkabılar' ? .92 : 1.16) }; });
+  const standing = floor.map((item, index) => { const own = index ? size * .62 : size; return { item, size: own, left: long ? width * .97 - size - index * own * .3 : width * .05 + (index ? size * .9 + (index - 1) * own * .8 : 0), top: height * .965 - own * (item.category !== 'Ayakkabılar' ? 1.16 : TALL.includes(typeOf(item) ?? '') ? 1.07 : .92) }; });
   return <View accessible={!onSelect} accessibilityLabel={onSelect ? undefined : label ?? parts.map(item => item.name).join(', ')} onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height, borderRadius: T.r(Math.min(24, height / 7)), overflow: 'hidden', backgroundColor: plain ? 'transparent' : STAGE.wall }}>
     {!plain && <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '27%', backgroundColor: STAGE.floor }} />}
     {hung.length > 0 && <View style={{ position: 'absolute', left: 0, right: 0, top: height * .045 + 3, height: 2, backgroundColor: STAGE.ink, opacity: .28 }} />}
