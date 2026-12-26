@@ -5,7 +5,7 @@ import { AppData, Garment, Outfit, recommend, tastes } from './domain';
 import { GOOD, heard, shadeOf, suitOf } from './colouring';
 import { prettyDate } from './day-date';
 import { GarmentArt } from './garment-art';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, Line, RoundButton, Section, s } from './page-ui';
 import { SafePage } from './safe-page';
 import { partOf } from './cutout-domain';
@@ -37,7 +37,7 @@ export function GarmentPage({ item: shown, items, data, stage, studio, canPress,
     {!shelf && canPress && <Line icon="camera-outline" title={studio || 'Mağaza görünümü yok'} detail={studio ? undefined : isRaw(item) ? 'Hazırlanınca askıda yerini alır ve kombinlere girer' : 'Hazırlanınca askıda yerini alır'} action={studio ? undefined : 'Hazırla'} onAction={() => onStudio(item)} />}
     {shelf && canPress && !!item.image && partOf(item.category) !== 'object' && <Line icon="sparkles-outline" title="Kırışık mı duruyor?" detail="Ütülerim, ürün aynı kalır. Beğenmezsen geri alırsın" action="Ütüle" onAction={() => onEdit(item, true)} />}
     <View style={{ marginTop: 16 }}><Big label="Bununla kombin yap" icon="sparkles-outline" disabled={item.laundry} onPress={() => onCombine(item)} /></View>
-    {outfits.length > 0 && <Section title="Olduğu kombinler"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>{outfits.map(outfit => <Pressable key={outfit.id} accessibilityRole="button" accessibilityLabel={`${outfit.title}, kombini aç`} onPress={() => onOpen(outfit)} style={{ width: 172 }}><View pointerEvents="none"><OutfitRack parts={partsOf(outfit, data.items)} height={142} /></View></Pressable>)}</ScrollView></Section>}
+    {outfits.length > 0 && <Section title="Olduğu kombinler"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>{outfits.map(outfit => <Pressable key={outfit.id} accessibilityRole="button" accessibilityLabel={`${outfit.title}, kombini aç`} onPress={() => onOpen(outfit)} style={{ width: 172 }}><View pointerEvents="none"><OutfitView parts={partsOf(outfit, data.items)} height={142} /></View></Pressable>)}</ScrollView></Section>}
     <View style={{ marginTop: 18 }}>
       {suited && <Line icon="color-palette-outline" title="Sana yakışan renklerden" detail={`${shadeOf(item)!.name}, yüzüne yakın giymek için iyi bir seçim`} />}
       <Line icon="bag-outline" title="Almak istiyorum" detail={item.wanted ? 'Aldığında kapat, günlük kombinlere girsin' : 'Henüz senin değilse aç; haftanda ve seyahatinde denersin'}><Switch accessibilityLabel="Almak istiyorum" value={!!item.wanted} onValueChange={wanted => onWanted(item, wanted)} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></Line>

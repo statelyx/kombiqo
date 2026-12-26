@@ -5,7 +5,7 @@ import { AppData, CATEGORIES, Category, Garment, Outfit } from './domain';
 import { Chip } from './feature-ui';
 import { GarmentArt } from './garment-art';
 import { basketOf, cleanLeft, loads, setLaundry, washable, washDue, wearsSinceWash } from './laundry';
-import { partsOf } from './outfit-rack';
+import { partsOf } from './outfit-view';
 import { Big, BottomSheet, FullPage, Line, Section, s } from './page-ui';
 import { C, T } from './theme';
 

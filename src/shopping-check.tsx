@@ -12,7 +12,7 @@ import { GarmentArt } from './garment-art';
 import { LinkPage } from './link-page';
 import { linkAvailable } from './link-view';
 import { localEvidence } from './local-analysis';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, FullPage, Section, s } from './page-ui';
 import { Pasted, PasteButton, UNREAD } from './paste-button';
 import { readImage } from './photo-input';
@@ -119,7 +119,7 @@ export function ShoppingCheck({ data, onClose, onWant }: { data: AppData; onClos
         {ready && !answer && !notice && <Waiting text="Dolabındakilerle deniyorum…" />}
         {answer && <View accessibilityLiveRegion="polite" style={[s.panel, { marginTop: 20, gap: 6 }]}><Text accessibilityRole="header" style={[T.title(25), { color: C.ink }]}>{answer.title}</Text>{!!answer.text && <Text style={s.text}>{answer.text}</Text>}</View>}
         {!!advice?.alike.length && <Section title={advice.sample ? 'Örnek dolaptaki benzerleri' : 'Dolabındaki benzerleri'} note="Tür, renk ve kumaşa göre buldum. Ne kadar benzediğine sen bak.">{advice.alike.slice(0, 5).map(({ item, note }) => <View key={item.id} style={[s.line, { gap: 14, paddingVertical: 11 }]}><View style={{ width: 62, height: 72, borderRadius: T.r(13), overflow: 'hidden', backgroundColor: C.tile, alignItems: 'center', justifyContent: 'center' }}><GarmentArt item={item} size={56} /></View><View style={{ flex: 1 }}><Text style={s.lineTitle}>{item.name}</Text><Text style={s.muted}>{note}</Text>{!advice.sample && !!item.wearCount && <Text style={s.muted}>{item.wearCount} kez giydin</Text>}</View></View>)}</Section>}
-        {shown.length > 0 && <Section title="Onunla ne giyersin" note={hanging ? undefined : 'Ürünün yanına dolabından gelecek parçalar.'}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>{shown.map(idea => <View key={idea.outfit.id} style={{ width: 250 }}><OutfitRack parts={idea.parts} height={210} /><Text numberOfLines={2} style={[s.lineTitle, { marginTop: 8 }]}>{idea.outfit.title}</Text><Text style={s.muted}>{idea.season} · {idea.outfit.occasion}</Text></View>)}</ScrollView></Section>}
+        {shown.length > 0 && <Section title="Onunla ne giyersin" note={hanging ? undefined : 'Ürünün yanına dolabından gelecek parçalar.'}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>{shown.map(idea => <View key={idea.outfit.id} style={{ width: 250 }}><OutfitView parts={idea.parts} height={210} /><Text numberOfLines={2} style={[s.lineTitle, { marginTop: 8 }]}>{idea.outfit.title}</Text><Text style={s.muted}>{idea.season} · {idea.outfit.occasion}</Text></View>)}</ScrollView></Section>}
         {!!advice?.partners.length && <Text style={[s.muted, { marginTop: 14 }]}>En çok şunlarla giyilir: {advice.partners.map(item => item.name).join(', ')}.</Text>}
 
         <Section title={isComplete(thought) ? 'Doğru anlamış mıyım?' : 'Bu ne?'} note={isComplete(thought) ? 'Yanlışsa düzelt, yeniden bakarım.' : undefined}>

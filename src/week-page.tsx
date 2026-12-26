@@ -8,7 +8,7 @@ import { AppData, Garment, Outfit } from './domain';
 import { Forecast, placeOutfit, plansOn, settledOutfit, turkeyDate } from './day-planner';
 import { ageNote } from './hours';
 import { basketOf, washNote } from './laundry';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, Line, RoundButton, s } from './page-ui';
 import { dayLabel, dayName } from './place-sheet';
 import { C, T } from './theme';
@@ -24,7 +24,7 @@ export function WeekPage({ data, forecast, onChange, onNotice, onOpen, onGarment
   const washing = basketOf(data.items).length, built = useGrowing(days.length);
   // The other outfits of each day are prepared while the person looks, so that the next one is there at the first tap.
   useEffect(() => { let here = true; void (async () => { for (const day of days) if (!await ahead(() => choicesFor(data, turkeyDate(day.date), day.outfit, day.chosenFor), () => !here)) return; })().catch(() => {}); return () => { here = false; }; }, [week, data]);
-  if (!week) return <View style={{ gap: 30 }}>{[0, 1, 2].map(row => <OutfitRack key={row} parts={[]} height={210} />)}</View>;
+  if (!week) return <View style={{ gap: 30 }}>{[0, 1, 2].map(row => <OutfitView key={row} parts={[]} height={210} />)}</View>;
   if (!days.length) return <View style={[s.panel, { padding: 20, gap: 12 }]}><Text style={[T.title(23), { color: C.ink }]}>Haftan için birkaç parça daha</Text><Text style={s.muted}>Yedi günü kurmak için temiz bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor.</Text>{washing > 0 && <Big label={`Kirli sepetine bak · ${washing}`} icon="basket-outline" onPress={onBasket} />}<Big secondary={washing > 0} label="Parça ekle" icon="add" onPress={onAdd} /></View>;
   const rows = days.map(day => {
     const date = turkeyDate(day.date), settled = !!settledOutfit(data, date);
@@ -52,7 +52,7 @@ function DayRow({ day, date, settled, outfit, plans, data, onGarment, onEdit, on
       <View style={{ flex: 1 }}><Text numberOfLines={2} style={[T.title(20), { color: C.ink }]}>{outfit.title}</Text><Text numberOfLines={1} style={s.muted}>{settled && !(today && data.worn?.date === date) && washNote(outfit, data.items) || (plans.length ? plans.join(', ') : settled ? 'Güne kondu' : 'Öneri')}</Text></View>
       {weather && <View accessible accessibilityLabel={weather.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}><Ionicons name={weather.rain ? 'rainy' : weather.night ? 'moon' : 'partly-sunny'} size={17} color={weather.rain ? '#6F93BE' : weather.night ? '#8A8FBC' : '#DFA548'} /><Text style={[s.text, { fontWeight: '600' }]}>{weather.temperature}</Text></View>}
     </View>
-    <OutfitRack parts={partsOf(outfit, data.items)} height={210} onSelect={onGarment} />
+    <OutfitView parts={partsOf(outfit, data.items)} height={210} right={settled ? 50 : 104} onSelect={onGarment} />
     <View style={{ position: 'absolute', right: 10, bottom: 10, flexDirection: 'row', gap: 8 }}>{settled ? <Pill icon="create-outline" label={`${dayLabel(date)}, kombini düzenle`} onPress={onEdit} /> : <><Pill icon="shuffle" label={`${dayLabel(date)} için başka kombin`} onPress={onTurn} /><Pill icon="checkmark" label={`${dayLabel(date)} için bunu seç`} onPress={onSettle} /></>}</View>
   </View>;
 }

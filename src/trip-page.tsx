@@ -6,7 +6,7 @@ import { AppData, OCCASIONS, Occasion, toggleValue } from './domain';
 import { addDays, prettyDate } from './day-date';
 import { CITIES, turkeyDate } from './day-planner';
 import { Chip } from './feature-ui';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, FullPage, Line, Section, s } from './page-ui';
 import { SelectList } from './profile';
 import { LONGEST_TRIP, PLACES, tripOutfits, TripWeather } from './trip';
@@ -38,7 +38,7 @@ export function TripMaker({ data, onClose, onMade }: { data: AppData; onClose: (
     {data.items.some(item => item.wanted) && <View style={{ marginTop: 14 }}><Line icon="bag-outline" title="Almak istediklerimi de kullan" detail="Gitmeden almaya değer mi, burada gör" last><Switch accessibilityLabel="Almak istediklerimi de kullan" value={wanted} onValueChange={setWanted} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></Line></View>}
     {plan && <Section title={plan.days.length ? `${place} kombinlerin` : 'Henüz olmadı'} note={plan.days.length ? `${plan.days.length} gün, valizde ${plan.pack.length} parça.${usual ? ' Yanında “mevsim ortalaması” yazan günlerin havası tahmin değil, bu ayın uzun yıllar ortalaması.' : ''}` : undefined}>
       {!!plan.missing && <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', borderRadius: T.r(16), backgroundColor: C.navActive, padding: 14, marginBottom: 14 }}><Ionicons name="alert-circle-outline" size={20} color={C.coral} /><Text style={[s.text, { flex: 1 }]}>{plan.missing}</Text></View>}
-      <View style={{ gap: 20 }}>{plan.days.map(day => <View key={day.date}><DayHead date={day.date} weather={day.weather} title={day.outfit.title} /><OutfitRack parts={partsOf(day.outfit, data.items)} height={210} /></View>)}</View>
+      <View style={{ gap: 20 }}>{plan.days.map(day => <View key={day.date}><DayHead date={day.date} weather={day.weather} title={day.outfit.title} /><OutfitView parts={partsOf(day.outfit, data.items)} height={210} /></View>)}</View>
       {plan.days.length > 0 && <View style={{ marginTop: 20 }}><Big label="Seyahatimi kaydet" icon="briefcase-outline" onPress={() => onMade({ id: `trip-${Date.now()}`, name: place, outfits: plan.days.map(day => day.outfit), days: plan.days.map(({ date, weather, outfit }) => ({ date, weather, outfitId: outfit.id })) })} /></View>}
     </Section>}
   </FullPage>;
@@ -51,7 +51,7 @@ export function TripPage({ trip, data, onClose, onPack, onPlace, onDelete }: { t
   const [sure, setSure] = useState(false), pieces = piecesOf(trip).flatMap(id => data.items.find(item => item.id === id) ?? []), ready = pieces.filter(item => trip.packed?.includes(item.id)).length;
   const days = trip.days?.flatMap(day => { const outfit = trip.outfits.find(entry => entry.id === day.outfitId); return outfit ? [{ ...day, outfit }] : []; });
   return <FullPage title={trip.name} onClose={onClose}>
-    <View style={{ gap: 20 }}>{days ? days.map(day => <View key={day.date}><DayHead date={day.date} weather={day.weather} title={day.outfit.title} /><OutfitRack parts={partsOf(day.outfit, data.items)} height={210} /></View>) : trip.outfits.map((outfit, index) => <View key={index}><Text style={[s.text, { fontWeight: '600', marginBottom: 8 }]}>{index + 1}. gün</Text><OutfitRack parts={partsOf(outfit, data.items)} height={210} /></View>)}</View>
+    <View style={{ gap: 20 }}>{days ? days.map(day => <View key={day.date}><DayHead date={day.date} weather={day.weather} title={day.outfit.title} /><OutfitView parts={partsOf(day.outfit, data.items)} height={210} /></View>) : trip.outfits.map((outfit, index) => <View key={index}><Text style={[s.text, { fontWeight: '600', marginBottom: 8 }]}>{index + 1}. gün</Text><OutfitView parts={partsOf(outfit, data.items)} height={210} /></View>)}</View>
     {!!days?.length && days[days.length - 1].date >= turkeyDate() && <View style={{ marginTop: 18 }}><Big label="Kombinleri günlerine koy" icon="calendar-outline" onPress={onPlace} /></View>}
     <Section title="Valize koy" note={`${ready} / ${pieces.length} parça hazır`}>{pieces.map(item => { const on = !!trip.packed?.includes(item.id), note = item.wanted ? 'Almak istiyorsun' : item.laundry ? 'Kirli sepetinde' : ''; return <Pressable key={item.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={item.name} onPress={() => onPack(item.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 52, borderBottomWidth: 1, borderColor: C.line }}><Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={on ? C.green : C.rail} /><Text style={[s.text, { flex: 1 }]}>{item.name}</Text>{!!note && <Text style={{ color: C.warningText, fontSize: 13 }}>{note}</Text>}</Pressable>; })}</Section>
     <View style={{ marginTop: 24 }}><Big secondary label={sure ? 'Evet, seyahati sil' : 'Seyahati sil'} onPress={() => sure ? onDelete() : setSure(true)} /></View>

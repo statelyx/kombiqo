@@ -5,11 +5,11 @@ import { AppData, Garment, Outfit } from './domain';
 import { DailyOutfit, DayWeather } from './daily';
 import { DayPlan, heldUp, settledOutfit, turkeyDate, upcoming } from './day-planner';
 import { HourlyWeather } from './hourly-weather';
-import { ageNote, Hour, outlook } from './hours';
+import { ageNote, Hour, outlook, skyOf } from './hours';
 import { advice } from './look';
 import { Big, Line, PageHead, Section, s } from './page-ui';
 import { basketOf, washable, washNote } from './laundry';
-import { OutfitRack } from './outfit-rack';
+import { OutfitView } from './outfit-view';
 import { dayLog, editDay, guided, nextMeal, targets, toggleMeal, total, WATER_GLASSES, Wellness, weekday, workoutOn } from './wellness';
 import { detailText, dosesOn } from './health';
 import { MORNING_TIME } from './morning';
@@ -43,12 +43,12 @@ export function TodayPage({ data, daily, weather, updated, problem, hours, start
   return <>
     <PageHead kicker={now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' })} title={worn ? 'Bugün tamam.' : outfit ? 'Bugün hazır.' : 'Güne başlayalım.'}>
       <Pressable accessibilityRole="button" accessibilityLabel={weather ? `${weather.label}${age ? `, ${age}` : ''}. Şehrini değiştir` : 'Hava için şehrini seç'} onPress={on.onCity} style={{ alignItems: 'flex-end', minHeight: 68, justifyContent: 'flex-start' }}>
-        {weather ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name={weather.rain ? 'rainy-outline' : hours[0]?.night ? 'moon-outline' : 'partly-sunny-outline'} size={22} color={C.ink} /><Text style={[T.title(22), { color: C.ink }]}>{weather.temperature}</Text></View><Text style={s.muted}>{data.weatherCity}</Text>{!!age && <Text style={[s.muted, { fontSize: 12 }]}>{age}</Text>}</>
+        {weather ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name={`${skyOf(hours, weather.rain)}-outline`} size={22} color={C.ink} /><Text style={[T.title(22), { color: C.ink }]}>{weather.temperature}</Text></View><Text style={s.muted}>{data.weatherCity}</Text>{!!age && <Text style={[s.muted, { fontSize: 12 }]}>{age}</Text>}</>
           : data.weatherCity === undefined ? <><Ionicons name="partly-sunny-outline" size={22} color={C.coral} /><Text style={s.link}>Şehrini seç</Text></> : data.weatherCity ? <Text style={s.muted}>{data.weatherCity}</Text> : null}
       </Pressable>
     </PageHead>
     {start ? <View style={{ marginTop: 16 }}>{start}</View> : (outfit ? <View style={{ marginTop: 16 }}>
-      <OutfitRack parts={daily.items} height={300} onSelect={on.onGarment} />
+      <OutfitView parts={daily.items} height={340} onSelect={on.onGarment} />
       {!worn && <Text style={[s.muted, { marginTop: 10 }]}>{advice(daily.items, weather, daily.chosenFor) || 'Bir parçaya dokun, sayfası açılsın.'}</Text>}
       {held && <Line icon="basket-outline" title={washNote(held, data.items)} detail="Bugün için seçtiğin kombinin yerine temiz bir öneri geldi" action="Yıkandı" actionLabel="Parça yıkandı, seçtiğim kombini geri getir" onAction={() => on.onWashed(held)} onPress={on.onBasket} last />}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>

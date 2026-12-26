@@ -5,7 +5,7 @@ import { exportBoard } from './board-export';
 import type { AppData, Garment, Outfit } from './domain';
 import { turkeyDate } from './day-planner';
 import { addDays } from './day-date';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, FullPage, Line, RoundButton, Section, s } from './page-ui';
 import { dayLabel } from './place-sheet';
 import { remindersAvailable } from './reminders';
@@ -34,9 +34,9 @@ export function ReportPage({ data, onClose, onWorn, onGarment, onRemind, ...on }
       {start > addDays(current, -7 * WEEKS_BACK) && <RoundButton icon="chevron-back" label="Önceki hafta" onPress={() => move(-1)} />}{start < current && <RoundButton icon="chevron-forward" label="Sonraki hafta" onPress={() => move(1)} />}</View>
     <Text accessibilityRole="header" style={[T.title(31), { color: C.ink, marginTop: 6 }]}>{headline(report)}</Text>
     <View style={{ backgroundColor: STAGE.wall, borderRadius: T.r(24), overflow: 'hidden', marginTop: 16, paddingBottom: 10 }}><WeekRail key={start} days={days} height={204} value={shown?.date} onSelect={setPicked} /></View>
-    {shown && (shown.outfit ? <View style={{ marginTop: 16, gap: 10 }}><Text style={[T.title(20), { color: C.ink }]}>{dayLabel(shown.date)}</Text><OutfitRack parts={shown.items} height={200} onSelect={onGarment} /></View>
+    {shown && (shown.outfit ? <View style={{ marginTop: 16, gap: 10 }}><Text style={[T.title(20), { color: C.ink }]}>{dayLabel(shown.date)}</Text><OutfitView parts={shown.items} height={200} onSelect={onGarment} /></View>
       : <View style={[s.panel, { marginTop: 14, gap: 12 }]}><View><Text style={[T.title(20), { color: C.ink }]}>{dayLabel(shown.date)}</Text><Text style={s.muted}>{shown.planned ? 'Bu güne bir kombin koymuştun. Onu mu giydin?' : 'Bu gün için not yok. Bugün sayfasında “Bugün giydim” dedikçe karnen dolar.'}</Text></View>
-        {shown.planned && <><OutfitRack parts={partsOf(shown.planned, data.items)} height={150} /><Big secondary label="Evet, bunu giydim" icon="checkmark" onPress={() => onWorn(shown.planned!, shown.date)} /></>}</View>)}
+        {shown.planned && <><OutfitView parts={partsOf(shown.planned, data.items)} height={150} /><Big secondary label="Evet, bunu giydim" icon="checkmark" onPress={() => onWorn(shown.planned!, shown.date)} /></>}</View>)}
     {report.dressed > 0 && <Section title="Dolabın">
       <View style={{ flexDirection: 'row', gap: 12, marginBottom: 14 }}><Figure value={String(report.dressed)} label="kombinli gün" /><Figure value={String(report.pieces)} label="farklı parça" />{newToo(report) && <Figure value={String(report.firsts.length)} label="ilk kez giyilen" />}</View>
       <ToneBar colors={report.colors} /><Text style={[s.muted, { marginTop: 8 }]}>En çok {report.colors.slice(0, 3).map(color => color.name.toLocaleLowerCase('tr')).join(', ')} giydin.</Text>

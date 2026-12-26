@@ -102,6 +102,21 @@ public class KombiqoCutoutModule: Module {
       return "data:image/png;base64," + png.base64EncodedString()
     }
 
+    // The garment as it is worn in an outfit: without its hanger, a jacket with an open front and its lining apart. Empty when
+    // that cannot be told from the picture.
+    AsyncFunction("wornPicture") { (picture: String, part: String) -> [String: [String: Any]] in
+      let product = try pixels(of: loadImage(picture, longestSide: 900))
+      guard let worn = part == "legs" ? product.wornLegs() : product.wornTop(jacket: part == "jacket") else { return [:] }
+      func told(_ garment: GarmentPixels, axis: Int) -> [String: Any]? {
+        guard let made = garment.framed(axis: axis, body: worn.body), let image = cgImage(from: made.picture), let png = UIImage(cgImage: image).pngData() else { return nil }
+        return ["image": "data:image/png;base64," + png.base64EncodedString(), "wide": made.wide, "tall": made.tall, "axis": made.axis, "edge": made.edge]
+      }
+      guard part == "jacket" else { return told(worn.picture, axis: worn.axis).map { ["front": $0] } ?? [:] }
+      let open = worn.picture.opened(axis: worn.axis)
+      guard let front = told(open.picture, axis: open.axis), let back = told(worn.picture.lining(), axis: worn.axis) else { return [:] }
+      return ["front": front, "back": back]
+    }
+
     // The cutout without its lettering, for a garment whose logo the studio refuses. Empty when there is none to cover.
     AsyncFunction("coverLogos") { (cutout: String) -> String in
       let photo = try loadImage(cutout, longestSide: 1024), request = VNRecognizeTextRequest()

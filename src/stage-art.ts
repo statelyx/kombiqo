@@ -3,33 +3,19 @@ import type { ExpoWebGLRenderingContext } from 'expo-gl';
 import { Image, Platform } from 'react-native';
 import type { Shape } from './cloth';
 import type { Garment } from './domain';
+import { Art, artFor } from './drawing-for';
 import { photoUri } from './photos';
 import { SMALL } from './small-pictures';
 import { smallPhoto } from './small-photo';
 import { starterFor } from './starters';
 
-const ART = {
+const ART: Record<Art, number> = {
   tisort: require('../assets/garments/tisort.png'), cizgili: require('../assets/garments/cizgili.png'), gomlek: require('../assets/garments/gomlek.png'), triko: require('../assets/garments/triko.png'),
   blazer: require('../assets/garments/blazer.png'), mont: require('../assets/garments/mont.png'),
   pantolon: require('../assets/garments/pantolon.png'), jean: require('../assets/garments/jean.png'), sort: require('../assets/garments/sort.png'), etek: require('../assets/garments/etek.png'),
   elbise: require('../assets/garments/elbise.png'), sneaker: require('../assets/garments/sneaker.png'), loafer: require('../assets/garments/loafer.png'), bot: require('../assets/garments/bot.png'),
   canta: require('../assets/garments/canta.png'), sal: require('../assets/garments/sal.png'),
 };
-type Art = keyof typeof ART;
-// Pieces without a photo get the drawing closest to their type, or to what their name says.
-export function artFor(item: Pick<Garment, 'category' | 'subtype' | 'name'>): Art {
-  const text = `${item.subtype ?? ''} ${item.name}`.toLocaleLowerCase('tr'), says = (...words: string[]) => words.some(word => text.includes(word));
-  switch (item.category) {
-    case 'Üstler': return says('çizgili') ? 'cizgili' : says('gömlek') ? 'gomlek' : says('triko', 'hırka', 'kazak', 'sweat', 'tunik') ? 'triko' : 'tisort';
-    case 'Altlar': return says('etek') ? 'etek' : says('şort') ? 'sort' : says('jean', 'denim', 'kot') ? 'jean' : 'pantolon';
-    case 'Dış giyim': return says('mont', 'kaban', 'palto', 'parka') ? 'mont' : 'blazer';
-    case 'Elbiseler': return 'elbise';
-    case 'Ayakkabılar': return says('bot', 'çizme') ? 'bot' : says('loafer', 'babet', 'topuklu', 'klasik') ? 'loafer' : 'sneaker';
-    case 'Çantalar': return 'canta';
-    default: return 'sal';
-  }
-}
-
 export type Picture = { texture: WebGLTexture; aspect: number; drawn: boolean };
 type GL = ExpoWebGLRenderingContext;
 const drawings = new WeakMap<GL, Map<Art, Promise<Picture>>>();
