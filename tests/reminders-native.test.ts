@@ -6,7 +6,9 @@ vi.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 3, HIGH: 4 }, SchedulableTriggerInputTypes: { DAILY: 'daily', WEEKLY: 'weekly', DATE: 'date' },
 }));
 import { emptyHealth, saveMedicine, stamp } from '../src/health';
-import { syncDoses, syncReminder } from '../src/reminders.native';
+import { morningCalls } from '../src/morning';
+import { REMINDER_LIMIT } from '../src/health';
+import { syncDoses, syncMorning, syncReminder, syncReport } from '../src/reminders.native';
 beforeEach(() => { vi.clearAllMocks(); n.granted = true; });
 it('schedules one daily reminder under a fixed identifier', async () => {
   await syncReminder(21);
@@ -39,4 +41,23 @@ it('ships the sound it asks for, short enough for Apple', async () => {
   expect(readFileSync('app.config.ts', 'utf8')).toContain(`./${file}`);
   // Apple plays its own sound instead of one of 30 seconds or longer. 16 bits, one channel, 44,100 a second.
   expect((readFileSync(file).length - 44) / 88200).toBeLessThan(30);
+});
+it('calls every morning with other words, and stops when switched off', async () => {
+  await syncMorning('07:45', 'Deniz');
+  const calls = n.scheduleNotificationAsync.mock.calls.map(([request]) => request);
+  expect(calls.map(call => call.trigger.weekday).sort()).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  expect(calls.every(call => call.trigger.hour === 7 && call.trigger.minute === 45)).toBe(true);
+  expect(new Set(calls.map(call => call.content.title)).size).toBe(7);
+  expect(calls[0].content.title).toBe('Günaydın Deniz, giyindin mi?');
+  vi.clearAllMocks();
+  n.getAllScheduledNotificationsAsync.mockResolvedValue([{ identifier: 'kombiqo-tomorrow' }, { identifier: 'kombiqo-sabah-3' }, { identifier: 'kombiqo-doz-g-0800' }]);
+  await syncMorning('');
+  expect(n.cancelScheduledNotificationAsync.mock.calls).toEqual([['kombiqo-sabah-3']]);
+});
+it('fits them all, the evening and the weekly report too, into the 64 an iPhone keeps', () => { expect(REMINDER_LIMIT + morningCalls().length + 2).toBeLessThanOrEqual(64); });
+it('tells of the weekly report on Sunday evening without a sound, and stops when switched off', async () => {
+  await syncReport(true);
+  expect(n.scheduleNotificationAsync.mock.calls[0][0]).toMatchObject({ identifier: 'kombiqo-karne', content: { sound: false }, trigger: { type: 'weekly', weekday: 1, hour: 20, minute: 0 } });
+  await syncReport(false);
+  expect(n.cancelScheduledNotificationAsync).toHaveBeenCalledWith('kombiqo-karne');
 });

@@ -1,15 +1,18 @@
 import * as Notifications from 'expo-notifications';
+import { morningCalls } from './morning';
 import { DoseReminder, Health, reminderPlan, stamp } from './health';
 
 // Local notifications only: nothing is sent to a push service and no device token is requested.
 export const REMINDER_HOURS = [19, 20, 21, 22];
 export const remindersAvailable = true;
-const ID = 'kombiqo-tomorrow', DOSE = 'kombiqo-doz-', DOSE_CHANNEL = 'kombiqo-doz-sesli';
+const ID = 'kombiqo-tomorrow', DOSE = 'kombiqo-doz-', DOSE_CHANNEL = 'kombiqo-doz-sesli', REPORT = 'kombiqo-karne';
 // Our own short ding (scripts/generate-reminder-sound.py), put into the app by app.config.ts. Android ties a sound to its channel for good: a new sound needs a new channel id.
 const DOSE_SOUND = 'kombiqo_ding.wav';
+const MORNING = 'kombiqo-sabah';
+const isMorning = (id: string) => id.startsWith(MORNING);
 const isDose = (id: string) => id.startsWith(DOSE);
 
-Notifications.setNotificationHandler({ handleNotification: async notification => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: isDose(notification.request.identifier), shouldSetBadge: false }) });
+Notifications.setNotificationHandler({ handleNotification: async notification => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: ![ID, REPORT].includes(notification.request.identifier), shouldSetBadge: false }) });
 
 const channel = () => Notifications.setNotificationChannelAsync(ID, { name: 'Akşam hatırlatması', importance: Notifications.AndroidImportance.DEFAULT });
 
@@ -25,9 +28,26 @@ export async function syncReminder(hour?: number): Promise<void> {
   await channel();
   await Notifications.scheduleNotificationAsync({
     identifier: ID,
-    content: { title: 'Yarın ne giysem?', body: 'Dolabından yarına uyan bir kombin seçelim.', sound: false },
+    content: { title: 'Yarına hazır mısın?', body: 'Yarının havasına ve kombinine birlikte bakalım, sabah acele etme.', sound: false },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute: 0, channelId: ID },
   });
+}
+
+// Sunday evening, once a week and without a sound.
+async function scheduleReport(on: boolean): Promise<void> {
+  if (!on || !await remindersAllowed()) { await Notifications.cancelScheduledNotificationAsync(REPORT); return; }
+  await Notifications.setNotificationChannelAsync(REPORT, { name: 'Haftalık karne', importance: Notifications.AndroidImportance.DEFAULT, sound: null });
+  await Notifications.scheduleNotificationAsync({ identifier: REPORT, content: { title: 'Haftalık karnen hazır', body: 'Bu hafta neler giydin? Gel, birlikte bakalım.', sound: false }, trigger: { ...trigger({ day: 6, time: '20:00' }), channelId: REPORT } as Notifications.SchedulableNotificationTriggerInput });
+}
+
+// One weekly reminder for each day, so they go on without the app being opened and the words change from day to day.
+async function scheduleMornings(time?: string, name?: string): Promise<void> {
+  if (!time || !await remindersAllowed()) {
+    for (const { identifier } of await Notifications.getAllScheduledNotificationsAsync()) if (isMorning(identifier)) await Notifications.cancelScheduledNotificationAsync(identifier);
+    return;
+  }
+  await Notifications.setNotificationChannelAsync(MORNING, { name: 'Sabah kombini', importance: Notifications.AndroidImportance.DEFAULT });
+  for (const { day, title, body } of morningCalls(name)) await Notifications.scheduleNotificationAsync({ identifier: `${MORNING}-${day}`, content: { title, body, sound: true }, trigger: { ...trigger({ day, time }), channelId: MORNING } as Notifications.SchedulableNotificationTriggerInput });
 }
 
 export const remindersAllowed = async () => (await Notifications.getPermissionsAsync()).granted;
@@ -49,15 +69,17 @@ async function schedule(health?: Health): Promise<string | undefined> {
   return until;
 }
 let queue: Promise<unknown> = Promise.resolve();
-/** Makes the phone's schedule match the plan. Changes made quickly after each other are applied in order. Returns the last covered dose when not all of them fit. */
-export function syncDoses(health?: Health): Promise<string | undefined> {
-  const run = queue.then(() => schedule(health));
-  queue = run.catch(() => {});
-  return run;
-}
+// Changes made quickly after each other are applied in order.
+function inOrder<V>(work: () => Promise<V>): Promise<V> { const run = queue.then(work); queue = run.catch(() => {}); return run; }
+/** Switches the morning call on at a time, or off without one. */
+export const syncMorning = (time?: string, name?: string) => inOrder(() => scheduleMornings(time, name));
+/** Switches the weekly look back on or off. */
+export const syncReport = (on: boolean) => inOrder(() => scheduleReport(on));
+/** Makes the phone's schedule match the plan. Returns the last covered dose when not all of them fit. */
+export function syncDoses(health?: Health): Promise<string | undefined> { return inOrder(() => schedule(health)); }
 
-export function onReminderOpened(open: (what: 'outfit' | 'dose') => void): () => void {
-  const handle = (id?: string) => { if (id !== ID && !(id && isDose(id))) return; Notifications.clearLastNotificationResponse(); open(id === ID ? 'outfit' : 'dose'); };
+export function onReminderOpened(open: (what: 'outfit' | 'morning' | 'dose' | 'report') => void): () => void {
+  const handle = (id?: string) => { const what = !id ? undefined : id === ID ? 'outfit' : id === REPORT ? 'report' : isDose(id) ? 'dose' : isMorning(id) ? 'morning' : undefined; if (!what) return; Notifications.clearLastNotificationResponse(); open(what); };
   handle(Notifications.getLastNotificationResponse()?.notification.request.identifier);
   const listener = Notifications.addNotificationResponseReceivedListener(response => handle(response.notification.request.identifier));
   return () => listener.remove();

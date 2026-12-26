@@ -91,6 +91,12 @@ export async function loadTexture(gl: GL, item: Garment, known?: Picture, now?: 
   return drawing(gl, artFor(item));
 }
 
+/** The shop tag that hangs from a new piece. */
+export async function loadTag(gl: GL): Promise<Picture> {
+  const asset = await Asset.fromModule(require('../assets/tag-new.png')).downloadAsync();
+  return upload(gl, asset.localUri ?? asset.uri, false, { width: 300, height: 480 });
+}
+
 type Line = { points: [number, number][]; width: number };
 // Hanger hook: most of a circle over the line, then the neck.
 const HOOK: [number, number][] = [...Array.from({ length: 15 }, (_, i): [number, number] => { const a = Math.PI * (1.08 - i / 14 * 1.42); return [Math.cos(a) * .04, -.006 + Math.sin(a) * .04]; }), [.022, -.052], [.006, -.07], [0, -.095], [0, -.2]];

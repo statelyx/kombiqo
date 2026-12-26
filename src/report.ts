@@ -50,11 +50,14 @@ export function weekText(start: string, end: string): string {
   const [from, to] = [start, end].map(date => ({ day: Number(date.slice(8)), month: MONTHS[Number(date.slice(5, 7)) - 1] }));
   return from.month === to.month ? `${from.day}–${to.day} ${to.month}` : `${from.day} ${from.month} – ${to.day} ${to.month}`;
 }
+/** First wears say something once other pieces have been worn before; in the first weeks everything is new. */
+export const newToo = ({ firsts, pieces }: Report) => firsts.length > 0 && firsts.length * 2 <= pieces;
 /** One warm sentence that says only what the records show. */
-export function headline({ dressed, pieces, over, firsts, favourite }: Report): string {
-  if (!dressed) return over ? 'Bu hafta not düşmemişsin. Olur öyle.' : 'Haftan yeni başlıyor.';
+export function headline(report: Report): string {
+  const { dressed, pieces, over, firsts, favourite } = report;
+  if (!dressed) return over ? 'Bu hafta not düşmemişsin. Olur öyle.' : 'Haftan burada birikecek.';
   if (dressed === 7) return 'Haftanın her günü tamam.';
-  if (firsts.length > 1) return `${firsts.length} parça ilk kez sokağa çıktı.`;
+  if (firsts.length > 1 && newToo(report)) return `${firsts.length} parça ilk kez sokağa çıktı.`;
   if (favourite && favourite.times > 2) return `Bu haftanın gözdesi: ${favourite.item.name}.`;
   return `${dressed} günde ${pieces} farklı parça giydin.`;
 }

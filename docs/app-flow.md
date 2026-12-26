@@ -18,6 +18,10 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 
 `greeting.tsx` günde bir kez, başka sayfa açık değilken ve o gün henüz bir şey giyilmemişken çıkar. Gün `greeted.ts` içinde, yedeğin dışında tutulur. Uygulamaya yeni gelen kişi ilk gün karşılanmaz. Tahmin için en çok 2,5 saniye beklenir.
 
+## Sabah kombin bildirimi
+
+`morning.ts` haftanın her günü için ayrı bir metin verir; yedi haftalık yerel bildirim olarak kurulur (`syncMorning`), böylece uygulama açılmasa da sürer. Metin önceden yazıldığı için hava, parça adı veya kişinin giyinip giyinmediği hakkında bir şey söylemez. Dolap kombin veremiyorsa kurulmaz. `AppData.morning`: saat, boşsa istenmiyor, yoksa henüz sorulmadı (Bugün sayfasındaki kart sorar). Saat Profil › Bildirimler ve widget’ta değişir. Dokununca Bugün açılır. iPhone’un 64 bildirim sınırı üç hatırlatma arasında paylaşılır (`docs/health.md`).
+
 ## Tarih ve saat
 
 `when.tsx` gün şeridini, ay görünümünü ve `clock.tsx` içindeki saati birleştirir. Akrep saati, yelkovan beşer dakikayı değiştirir; yelkovan 12'yi geçince saat de ilerler (`clock-math.ts`). Başlangıç değişince bitiş aynı süreyle kayar. Bitiş başlangıçtan önceyse ertesi gündür.
@@ -25,6 +29,15 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 ## Almak istediklerim ve seyahat
 
 `Garment.wanted` olan parça günün kombinine girmez; Haftam ve seyahatte istenirse kullanılır, giyilince kendiliğinden dolabın parçası olur. `trip-page.tsx` yer ve tarih alır, kombinleri `trip.ts` kurar. Tahmini olmayan günlerde “mevsim ortalaması” yazar.
+
+## Yarına hazırım ve haftalık karne
+
+- İkisi de Bugün sayfasından açılır. Akşam 18.00–04.00 arasında “Yarına hazırım”, pazar ve pazartesi “Haftalık karnem” kombinin hemen altına gelir; diğer zamanlarda sayfanın sonundadır.
+- `tomorrow.ts` + `tomorrow-page.tsx`: yarının havası, kombini, öğünleri, dozları ve planları. Hiçbir şeyi ayrıca saklamaz; kombin “hazırım” deyince `placeOutfit` ile güne konur. Gece yarısından sonra 04.00'e kadar hedef, başlayan gündür.
+- `report.ts` + `report-page.tsx`: pazartesi–pazar. Pazartesi günü biten hafta açılır, en çok üç hafta geriye gidilir (doz işaretleri 30 gün saklanır). Kayıt olmayan gün doldurulmaz. Kalori ortalamasına yalnızca kayıt olan ve bitmiş günler girer. Dozlar bugünkü programa göre sayılır: program değiştiyse öncesinden yalnızca işaretlenenler görünür.
+- Giyim geçmişi `AppData.wears`: günde bir kayıt, son 60 gün, yalnızca `markWorn` yazar, `wearLog` okur.
+- Paylaşılan kart kıyafetlerle başlar. Beslenme ve ilaç düzeni kişi açarsa, yalnızca sayı ve yüzde olarak eklenir; ilaç adı, kalori ve kilo karta hiç girmez.
+- Bildirimler: akşam hatırlatması “Yarına hazırım”ı, `kombiqo-karne` (pazar 20.00, sessiz, kapalı gelir) karneyi açar. Başka sayfa açıksa onun kapanması beklenir (`asked`).
 
 ## Kod
 
@@ -44,4 +57,6 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 - Bütün hareket tek bir kaydırma değerinden türetilir ve iPhone'da ekran kartında yürür. “Hareketi Azalt” açıksa salınım ve giriş hareketleri yapılmaz.
 - Tabaktaki kalori aralığı Dengem'in kendi hesabıdır (`mealText`), elle yazılmış sayı değildir. Tanıtımda reklam, üyelik, abonelik veya verinin nerede durduğu hakkında söz verilmez (kullanıcı, 26 Aralık 2026: ileride reklam alınabilir).
 - İkinci sayfada kıyafetlere veya “Başka göster”e dokununca kombin değişir (`LOOKS`). Son sayfadaki askıda önceki sayfalar üç etiket olarak geri gelir; kombin etiketi kişinin bıraktığı kombini gösterir.
+- Cinsiyet sorusundaki kadın ve erkek çizimleri `people.tsx` içindedir; boyları ekranda kalan yere göre büyür. Tarz sayfasında renkler tek sıradır ve yana kayar. Sayfanın düğmenin altında devamı varsa alt kenar solar ve bir ok görünür.
+- Koşan ışık (`Glow`) düz renkli halkalardan yapılır: dışa doğru saydamlaşan degrade iPhone'da parlak ortasını kaybediyordu (1.9.0).
 - Cevapları `welcome-data.ts` uygular. Boy ve kilonun tek yeri vardır: plan varsa Dengem, yoksa `profile.body`; okumak için `bodyOf`. Boy değişince sağlıksız kalan hedef `fitTarget` ile en yakın sağlıklı değere çekilir.
