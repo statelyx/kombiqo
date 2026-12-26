@@ -8,7 +8,7 @@ Her özelliğin tek yeri vardır; diğer sayfalar oraya bağlanır.
 | Gardırop | Parçalarım (tam ekran da açılır), Kapsüller, İçgörü (dolabını açacak parçalar ve “Almadan önce sor” dahil). Her parçanın kendi sayfası vardır. “+” kıyafet, internetten alınanlar, almak istediğin parça veya kapsül ekler |
 | Kombin | Keşfet (ilham fotoğrafı dahil), Haftam (yedi günün kombini), Planım (gün planları ve seyahatler), Kayıtlı |
 | Dengem | Bugün, Menüm, Hedefim, Sağlık (ilaç ve vitamin programı, `docs/health.md`) |
-| Profil | Tarz, kombin çizgileri, tercihler ve ayarlar |
+| Profil | Tarz, kombin çizgileri, sana yakışan renkler (`docs/colouring.md`), tercihler ve ayarlar |
 
 ## Günün kombini
 

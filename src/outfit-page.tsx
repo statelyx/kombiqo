@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { DailyOutfit, dailyOccasion } from './daily';
 import { AppData, Garment, OCCASIONS, Occasion, Outfit, rateOutfit, recommend, tastes } from './domain';
+import { readingOf, heard, suitOf, shadeOf, GOOD } from './colouring';
 import { Chip } from './feature-ui';
 import { Inspiration } from './inspiration';
 import { OutfitRack, partsOf } from './outfit-rack';
@@ -15,10 +16,10 @@ const REASONS = ['Tarz', 'Renk', 'Kesim', 'Fazla açık', 'Fazla kapalı', 'Fazl
 type Change = React.Dispatch<React.SetStateAction<AppData>>;
 // Where someone is going comes before the seasons.
 const PLACES_FIRST = ['hafta-sonu', 'kahve', 'aksam', 'konser', 'okul', 'gorusme', 'dugun', 'yagmur', 'havaalani'], SITUATIONS = [...PLACES_FIRST.flatMap(id => MOMENTS.find(entry => entry.id === id) ?? []), ...MOMENTS.filter(entry => !PLACES_FIRST.includes(entry.id))];
-type DiscoverProps = { data: AppData; daily?: DailyOutfit; occasion: Occasion; pinned?: string; onOccasion: (occasion: Occasion) => void; onPin: (id?: string) => void; onChange: Change; onPlace: (outfit: Outfit) => void; onOpen: (outfit: Outfit) => void; onGarment: (item: Garment) => void; onWardrobe: () => void };
+type DiscoverProps = { data: AppData; daily?: DailyOutfit; occasion: Occasion; pinned?: string; onOccasion: (occasion: Occasion) => void; onPin: (id?: string) => void; onChange: Change; onPlace: (outfit: Outfit) => void; onOpen: (outfit: Outfit) => void; onGarment: (item: Garment) => void; onWardrobe: () => void; onColours: () => void };
 
 /** One suggestion at a time: pass, keep it, or put it on a day. */
-export function Discover({ data, daily, occasion, pinned, onOccasion, onPin, onChange, onPlace, onOpen, onGarment, onWardrobe }: DiscoverProps) {
+export function Discover({ data, daily, occasion, pinned, onOccasion, onPin, onChange, onPlace, onOpen, onGarment, onWardrobe, onColours }: DiscoverProps) {
   const [offset, setOffset] = useState(0), [lead, setLead] = useState<Outfit>(), [undo, setUndo] = useState<{ outfit: Outfit; answers: Pick<AppData, 'saved' | 'rejected' | 'feedback'> }>(), [inspiration, setInspiration] = useState(false), [moment, setMoment] = useState<string>();
   const matches = useMemo(() => recommend(data.items, tastes(data), occasion, data.saved, [...data.rejected, ...data.saved.map(entry => entry.id)], data.feedback, data.profile?.brands, { pinned, profile: data.profile, moment }), [data, occasion, pinned, moment]);
   // The outfit of the day comes first, so the widget and this page agree.
@@ -27,7 +28,7 @@ export function Discover({ data, daily, occasion, pinned, onOccasion, onPin, onC
   const kept = lead && !data.rejected.includes(lead.id) && !data.saved.some(entry => entry.id === lead.id) && partsOf(lead, data.items.filter(item => available(item, data.profile))).length === lead.itemIds.length ? lead : undefined;
   const ideas = kept && !ranked.some(entry => entry.id === kept.id) ? [kept, ...ranked] : ranked;
   const at = Math.max(0, ideas.findIndex(entry => entry.id === kept?.id)), outfit = ideas.length ? ideas[(at + offset) % ideas.length] : undefined, after = ideas.length > 1 ? ideas[(at + offset + 1) % ideas.length] : undefined, pin = data.items.find(item => item.id === pinned), last = data.feedback?.[data.feedback.length - 1];
-  const raw = data.items.filter(isRaw).length;
+  const raw = data.items.filter(isRaw).length, reading = heard(data.profile), flatters = reading && outfit ? partsOf(outfit, data.items).filter(item => suitOf(item, reading) >= GOOD).sort((a, b) => suitOf(b, reading) - suitOf(a, reading))[0] : undefined;
   function rate(liked: boolean) {
     if (!outfit) return;
     setUndo({ outfit, answers: { saved: data.saved, rejected: data.rejected, feedback: data.feedback } });
@@ -42,9 +43,10 @@ export function Discover({ data, daily, occasion, pinned, onOccasion, onPin, onC
       <Big label={data.rejected.length ? 'Geçtiklerimi geri getir' : 'Gardıroba git'} onPress={() => data.rejected.length ? onChange(previous => ({ ...previous, rejected: [] })) : onWardrobe()} /></View>
       : <View style={{ marginTop: 14 }}><SwipeDeck top={card(outfit)} under={after && card(after)} onRate={rate} actions={answer => <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><RoundButton icon="close" label="Bana göre değil" onPress={() => answer(false)} /><Big flex={1} label="Güne koy" icon="calendar-outline" onPress={() => onPlace(outfit)} /><RoundButton icon="bookmark-outline" label="Kombini kaydet" onPress={() => answer(true)} /></View>} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}><TextButton label="Parça değiştir" onPress={() => onOpen(outfit)} />{undo && <TextButton label="Geri al" onPress={() => { onChange(previous => ({ ...previous, ...undo.answers })); setUndo(undefined); setLead(undo.outfit); setOffset(0); }} />}<TextButton label="Başka göster" onPress={() => setOffset(value => value + 1)} /></View></View>}
+    {flatters && <Line icon="color-palette-outline" title={`${shadeOf(flatters)!.name}, sana yakışan renklerden`} detail={`${flatters.name} yüzüne yakın duruyor`} onPress={onColours} last />}
     {undo && last?.liked === false && <View style={{ marginTop: 6, gap: 8 }}><Text style={s.muted}>Son öneriyi neden geçtin? İsteğe bağlı.</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{REASONS.map(reason => <Chip key={reason} label={reason} selected={last.reason === reason} onPress={() => onChange(previous => ({ ...previous, feedback: previous.feedback?.map((vote, index, all) => index === all.length - 1 ? { ...vote, reason } : vote) }))} />)}</ScrollView></View>}
     {raw > 0 && <View style={{ marginTop: 14 }}><Line icon="camera-outline" title={`${raw} parça fotoğrafını bekliyor`} detail="Arka planı temizlenmemiş fotoğraflar kombinde gösterilmez" action="Gör" onAction={onWardrobe} last /></View>}
-    <View style={{ marginTop: 14 }}><Line icon="image-outline" title="İlham fotoğrafından kur" detail="Beğendiğin görünümü kendi parçalarınla yap" onPress={() => setInspiration(true)} last /></View>
+    <View style={{ marginTop: 14 }}><Line icon="image-outline" title="İlham fotoğrafından kur" detail="Beğendiğin görünümü kendi parçalarınla yap" onPress={() => setInspiration(true)} last={!!readingOf(data.profile?.coloring)} />{!readingOf(data.profile?.coloring) && <Line icon="color-palette-outline" title="Sana yakışan renkleri bul" detail="Kombinlerin tenine, saçına ve gözlerine de baksın" onPress={onColours} last />}</View>
     {inspiration && <FullPage title="İlham fotoğrafı" onClose={() => setInspiration(false)}><Inspiration data={data} onSelect={item => { setInspiration(false); setOffset(0); onPin(item.id); }} /></FullPage>}
   </>;
 }

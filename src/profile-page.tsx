@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppData, Fit, OCCASIONS, Occasion, Profile, STYLES, Style, styleAffinity } from './domain';
 import { BRANDS } from './brands';
 import { SelectList } from './profile';
+import { ColourCard } from './colour-page';
 import { DirectionsLine } from './directions';
 import { ColorPicker, forWomen, StylePicker } from './style-picker';
 import { C, T, Theme, themed } from './theme';
@@ -12,10 +13,10 @@ import type { SettingsSection } from './settings';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const COLLECTIONS = ['Kadın', 'Erkek', 'Unisex'];
-type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onAgain: () => void; onSettings: (section: SettingsSection) => void; onCity: () => void; onNumber: (what: 'pieces' | 'saved' | 'worn') => void; onResetLearned: () => void };
+type Props = { data: AppData; stage: Theme['stage']; onChange: React.Dispatch<React.SetStateAction<AppData>>; onEdit: () => void; onColours: () => void; onAgain: () => void; onSettings: (section: SettingsSection) => void; onCity: () => void; onNumber: (what: 'pieces' | 'saved' | 'worn') => void; onResetLearned: () => void };
 
 // Who the person is, how the app should look, what suggestions listen to, then settings. The tools live where they are used.
-export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings, onCity, onNumber, onResetLearned }: Props) {
+export function ProfilePage({ data, stage, onChange, onEdit, onColours, onAgain, onSettings, onCity, onNumber, onResetLearned }: Props) {
   const { profile, preferences } = data, name = profile?.name, worn = data.items.reduce((sum, item) => sum + (item.wearCount ?? 0), 0);
   const learned = Object.entries(styleAffinity(data.feedback)).filter(([, weight]) => weight > 0).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([style]) => style).join(', ');
   const change = (values: Partial<Profile>) => onChange(previous => ({ ...previous, profile: { name: '', gender: 'Belirtmek istemiyorum', brands: [], ...previous.profile, ...values } }));
@@ -29,6 +30,8 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings
     <View style={s.numbers}>{([[data.items.length, 'parça', 'pieces'], [data.saved.length, 'kayıtlı kombin', 'saved'], [worn, 'kez giyildi', 'worn']] as const).map(([value, label, what], i) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={`${value} ${label}`} onPress={() => onNumber(what)} style={[s.number, i > 0 && { borderLeftWidth: 1, borderColor: C.line }]}><Text style={[T.title(26), { color: C.ink }]}>{value}</Text><Text style={s.muted}>{label}</Text></Pressable>)}</View>
 
     <Section title="Genelde nasıl giyinirsin?" note="Seçtiğin tarz yazıları, köşeleri ve askını değiştirir."><StylePicker value={data.design} color={data.color} onChange={design => onChange(previous => ({ ...previous, design }))} /><View style={{ marginTop: 14 }}><DirectionsLine value={preferences.directions ?? []} collections={profile?.collections} onChange={directions => prefer({ directions })} /></View></Section>
+
+    <Section title="Sana yakışan renkler"><ColourCard coloring={profile?.coloring} onOpen={onColours} /></Section>
 
     <Section title="Uygulamanın rengi" note="Her tarz her renkle olur."><ColorPicker value={data.color} design={data.design} women={forWomen(profile?.gender, profile?.collections)} onChange={color => onChange(previous => ({ ...previous, color }))} /></Section>
 

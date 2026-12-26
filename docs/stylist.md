@@ -9,7 +9,7 @@
 4. `src/style-library.ts` holds the knowledge: `DIRECTIONS` (named looks), `MOMENTS` (rain, airport, date night, seasons: situations any look can meet), `STRONG` (pieces with a loud voice, such as check shirts or cowboy boots, and the looks they belong to) and `SUBJECTS` (the fifty subjects the owner asked for, each tied to a look or a moment) and `EVERYDAY` (styles and occasions of ordinary life beyond them). Each look has formulas (kinds, shoes, coat, cut, volume, fabrics, sometimes palette: colour is only one of the conditions and many looks have none) and `core`/`prize`: the pieces people know the look by, which come first among outfits that fit. An outfit that fits a formula takes its name and sentence. A look the person chose but cannot make is never named; `missingFor()` says which piece would open it.
    A shirt under a vest or knit, or a tee under a cardigan or open check shirt, is `Slots.under`; such an outfit has two pieces from Üstler, the visible one first.
    A moment's sentence is shown only when the outfit keeps its promise (`sign`, `under`).
-5. Colour, shape, comfort and the person's own taste add to the score.
+5. Colour, shape, comfort and the person's own taste add to the score. So do colours that suit the person's face, a little (`flatter`, see `docs/colouring.md`).
 6. `everyday()` pushes down the outfit nobody needs an app for (plain tee, blue jeans, short jacket, white sneakers). If the wardrobe has nothing else it is shown as "Güvenli seçim" with advice on what would lift it.
 
 `Outfit.reason` is shown as it is: one sentence why it works, one on how to wear it.
