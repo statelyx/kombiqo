@@ -16,6 +16,9 @@ describe('past purchases', () => {
     const found = readPurchases([entry([], { alt: 'KARGO PANTOLON - Siyah', image: 'https://a.test/1.jpg' }), entry(['1.299,00 TL'], { link: 'https://www.zara.com/tr/tr/yunlu-kaban-p08073341.html', image: 'https://a.test/2.jpg' })], 'Zara');
     expect(found.map(item => [item.name, item.category, item.brand, item.colorName])).toEqual([['KARGO PANTOLON - Siyah', 'Altlar', 'Zara', 'Siyah'], ['Yunlu kaban', 'Dış giyim', 'Zara', undefined]]);
   });
+  it('reads only the first garment of a picture’s description', () => {
+    expect(readPurchases([entry([], { alt: 'Kırmızı kısa kollu tişört ve bol siyah pantolon giyen erkek' })], 'Zara')[0]).toMatchObject({ name: 'Kırmızı kısa kollu tişört', category: 'Üstler', colorName: 'Kırmızı' });
+  });
   it('marks returns and pieces already in the wardrobe, and shows a product once', () => {
     const shirt = entry(['Beyaz Tişört', 'İade edildi'], { image: 'https://a.test/1.jpg' });
     const found = readPurchases([shirt, { ...shirt, image: 'https://a.test/1b.jpg' }, entry(['Mavi Jean', 'İade et'], { image: 'https://a.test/2.jpg' })], 'Koton', [{ name: 'Mavi jean' }]);

@@ -8,5 +8,8 @@ export function kindsIn(items: Garment[]): string[] {
   const known = items.length ? typesIn(items, items[0].category) : [];
   return [...known, ...new Set(items.map(kindOf).filter(kind => !known.includes(kind)))];
 }
-/** Pieces of one category with the same types side by side. */
-export const byKind = (items: Garment[]) => { const order = kindsIn(items); return order.flatMap(kind => items.filter(item => kindOf(item) === kind)); };
+/**
+ * The order of one category's pieces: a new one goes to the end. Coats and jackets keep the same types side by side, so there
+ * it is the end of its own type.
+ */
+export const byKind = (items: Garment[]) => { if (items[0]?.category !== 'Dış giyim') return items; const order = kindsIn(items); return order.flatMap(kind => items.filter(item => kindOf(item) === kind)); };

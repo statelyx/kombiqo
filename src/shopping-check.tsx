@@ -17,6 +17,7 @@ import { Big, FullPage, Section, s } from './page-ui';
 import { Pasted, PasteButton } from './paste-button';
 import { readImage } from './photo-input';
 import { persistPhoto } from './photos';
+import type { Found } from './product-finder';
 import { findLink, Product } from './product-link';
 import { SelectList } from './profile';
 import { C, T } from './theme';
@@ -31,23 +32,23 @@ export function ShoppingCheck({ data, onClose, onWant }: { data: AppData; onClos
   const change = (next: Partial<Thought>) => { (Object.keys(next) as (keyof Thought)[]).forEach(key => own.current.add(key)); setThought(previous => ({ ...previous, ...next })); };
 
   /** Reads what the shop did not say from the picture, then takes the product out of its background so it can hang among the clothes. All of it on the phone. */
-  async function start(image: string, product?: Product) {
+  async function start(image: string, product?: Product, found?: Found) {
     const mine = ++turn.current, late = () => mine !== turn.current;
     own.current.clear(); setAdvice(undefined); setNotice(''); setStage('Ürüne bakıyorum…');
     const type = product?.category && product.subtype && SUBTYPES[product.category].includes(product.subtype) ? product.subtype : undefined;
-    let known: Thought = { name: product?.name, brand: product?.brand, category: product?.category, subtype: type, colorName: product?.colorName, fit: cutIn(product?.name), image, originalImage: image };
+    let known: Thought = { name: product?.name, brand: product?.brand, category: product?.category, subtype: type, colorName: product?.colorName, fit: cutIn(product?.name), image, originalImage: found?.image ?? image, ...(found?.finished ? { cutout: true, studio: true } : {}) };
     setThought(known);
     const add = (next: Partial<Thought>) => { known = { ...known, ...next }; setThought(previous => ({ ...previous, ...Object.fromEntries(Object.entries(next).filter(([key]) => !own.current.has(key as keyof Thought))) })); };
     try {
-      const evidence = await localEvidence(image, known.category ? partOf(known.category) : undefined).catch(() => ({} as Awaited<ReturnType<typeof localEvidence>>));
+      const evidence = found?.finished ? found.evidence : await localEvidence(image, known.category ? partOf(known.category) : undefined).catch(() => ({} as Awaited<ReturnType<typeof localEvidence>>));
       if (late()) return;
       const seen = fromEvidence(evidence);
       // The shop knows its product better than the photo does; the photo only fills the gaps.
       if (!known.category && seen.category) add({ category: seen.category, subtype: seen.subtype });
       else if (known.category && !known.subtype && seen.category === known.category) add({ subtype: seen.subtype });
       if (!known.colorName && seen.colorName) add({ colorName: seen.colorName });
-      if (cutoutAvailable && known.category) {
-        const shop = evidence.person ? undefined : await productPicture(image, known.category).catch(() => undefined);
+      if (cutoutAvailable && known.category && !known.studio) {
+        const shop = evidence.person ? undefined : await productPicture(image, known.category, !!product).catch(() => undefined);
         if (late()) return;
         if (shop) add({ image: shop, cutout: true, studio: true });
         else { const cut = await removeBackground(image, known.category === 'Ayakkabılar', partOf(known.category)).catch(() => undefined); if (late()) return; if (cut) add({ image: cut, cutout: true }); }
@@ -134,7 +135,7 @@ export function ShoppingCheck({ data, onClose, onWant }: { data: AppData; onClos
         </View>
       </>}
     </>}
-    {link && <LinkPage start={link === true ? undefined : link} onClose={() => setLink(undefined)} onPick={(image, product) => { setLink(undefined); void start(image, product); }} />}
+    {link && <LinkPage start={link === true ? undefined : link} onClose={() => setLink(undefined)} action="Bunu dolabıma sor" onPick={(image, product, found) => { setLink(undefined); void start(image, product, found); }} />}
   </FullPage>;
 }
 const Waiting = ({ text }: { text: string }) => <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, minHeight: 64 }}><ActivityIndicator color={C.coral} /><Text style={s.muted}>{text}</Text></View>;

@@ -46,7 +46,11 @@ Sonuç tek ekranda görünür; diğer alanlar kapalı “Ayrıntılar” bölüm
 
 ## Ürün linki
 
-`src/link-page.tsx` mağazanın sayfasını uygulama içinde, kişinin gözü önünde açar (`react-native-webview`). `src/product-link.ts` sayfanın arama motorları için yayımladığı ürün bilgisini (JSON-LD, `og:` etiketleri) okur; kişi görseli seçer, telefon indirir. Sunucumuz karışmaz. Mağaza engellerse veya sayfada bilgi yoksa basılı tutup kopyalama yolu gösterilir; engeli aşmaya çalışılmaz.
+`src/link-page.tsx` mağazanın sayfasını uygulama içinde, kişinin gözü önünde açar (`react-native-webview`, çerçevesi `src/shop-frame.tsx`). `src/product-link.ts` sayfanın yayımladığı ürün bilgisini (JSON-LD, `og:` etiketleri), başlığını, renk ve kumaş yazısını okur. Kişi düğmeye dokununca sayfa bir kez aşağı kaydırılıp geri getirilir, çünkü mağazalar alttaki fotoğrafları geç yükler.
+
+`src/product-finder.ts` ilk 12 fotoğrafı telefona indirip telefonda inceler ve kişinin olmadığı, düz zeminde tek başına duran çekimi arar. Bulursa `productPicture(..., true)` onu keser ve askısı yoksa bizim askımıza (`assets/hangers/`) asar; sunucu kullanılmaz. Bulamazsa ürünün en net göründüğü fotoğraf alınır, kıyafet kesilir ve stüdyo servisine gider. Birden çok ürün gösteren "look" sayfalarında kişi kendi ürününü seçer. Mağaza engellerse basılı tutup kopyalama yolu gösterilir; engeli aşmaya çalışılmaz.
+
+Eklenen parça, mağaza görünümü hazırlanırken de askıda kendi grubunun sonunda durur (`inRow`); adının üstünde "görseli sırada" yazar. Fotoğrafından ayrılamayan parça yalnızca listededir.
 
 Durum (25 Aralık 2026): buluttaki tarayıcıda Boyner’in bir ürün sayfası bir kez okundu, sonraki denemeler reddedildi; Zara reddetti; Mavi yurt dışı sitesine yönlendirdi. Üçü de gerçek iPhone’da henüz denenmedi.
 

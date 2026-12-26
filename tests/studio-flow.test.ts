@@ -3,7 +3,7 @@ const pressGarment = vi.fn(), removeBackground = vi.fn(), productPicture = vi.fn
 vi.mock('../src/cutout', () => ({ productPicture: (...a: unknown[]) => productPicture(...a), pressGarment: (...a: unknown[]) => pressGarment(...a), removeBackground: (...a: unknown[]) => removeBackground(...a) }));
 vi.mock('../src/local-analysis', () => ({ localEvidence: (...a: unknown[]) => localEvidence(...a) }));
 import { DEMO_ITEMS } from '../src/domain';
-import { onShelf, pressPiece, studioDay, studioPicture, stuck, waiting } from '../src/studio';
+import { inRow, onShelf, pressPiece, rowNote, studioDay, studioPicture, stuck, waiting } from '../src/studio';
 import { PressError } from '../src/press-domain';
 
 const piece = { category: 'Altlar' as const, subtype: 'Jean', colorName: 'Mavi', worn: true };
@@ -36,6 +36,11 @@ it('spends nothing more when the quota is gone, and never returns a weak picture
 });
 it('shows only drawings and studio pictures on the line', () => {
   expect([onShelf({}), onShelf({ image: 'x' }), onShelf({ image: 'x', studio: true })]).toEqual([true, false, true]);
+});
+it('gives a cut-out piece its place in the row at once, and says what it waits for', () => {
+  const cut = { ...DEMO_ITEMS[0], image: 'x', cutout: true };
+  expect([inRow(cut), inRow({ image: 'x' }), inRow({})]).toEqual([true, false, true]);
+  expect([rowNote(cut), rowNote({ ...cut, studioTries: 2 }), rowNote({ ...cut, studio: true })]).toEqual(['görseli sırada', 'net görsel ister', undefined]);
 });
 it('uses the picture of the shop as it is, and draws only when there is none', async () => {
   const shoe = { ...DEMO_ITEMS[0], art: undefined, image: 'cut', originalImage: 'photo', cutout: true };

@@ -1,6 +1,6 @@
 import { BRANDS } from './brands';
 import { Category, Garment } from './domain';
-import { shopColour, shopKind } from './product-link';
+import { describedPart, productName, shopColour, shopKind } from './product-link';
 
 /** A picture on the order page with the words next to it, as the page shows them. */
 export type OrderEntry = { image: string; alt: string; lines: string[]; link: string; ratio: number };
@@ -46,7 +46,7 @@ const RETURNED = /(iade|iptal) (edildi|edilmiştir|tamamlandı|onaylandı)|\b(ca
 // Buttons, prices, sizes and people's names also stand next to a product.
 const NOISE = /(\btl\b|₺|€|\$|sipariş|teslim|kargo(da|ya| takip)|adet|beden|iade|iptal|değerlendir|tekrar al|sepete|fatura|adres|satıcı|indir|toplam|ödeme|@|\d{5,})/;
 const slug = (link: string) => { try { return decodeURIComponent(new URL(link).pathname).split('/').filter(Boolean).pop()?.replace(/\.html?$/, '').replace(/[-_]+/g, ' ').replace(/\b[a-z]{0,2}\d{3,}\b.*$/i, '').trim() ?? ''; } catch { return ''; } };
-const tidy = (value: string) => { const text = value.replace(/\s+/g, ' ').replace(/\s*[-–|,]\s*$/, '').trim(), calm = text === text.toLocaleUpperCase('tr') ? low(text) : text; return (calm.charAt(0).toLocaleUpperCase('tr') + calm.slice(1)).slice(0, 60); };
+const tidy = (value: string) => productName(value.replace(/\s*[-–|,]\s*$/, ''));
 
 /** What was bought, as far as the page says so. Pictures that are clearly no garment are left out. */
 export function readPurchases(entries: OrderEntry[], shop: string, items: Pick<Garment, 'name' | 'brand'>[] = []): Purchase[] {
@@ -55,7 +55,7 @@ export function readPurchases(entries: OrderEntry[], shop: string, items: Pick<G
     if (/\.svg($|\?)|logo|sprite|banner|icon|avatar|placeholder/i.test(entry.image)) continue;
     const words = entry.lines.filter(line => !NOISE.test(low(line)));
     // The page's own line first, then the picture's description, then the address of the product.
-    const title = [...words, entry.alt, slug(entry.link)].find(text => text && shopKind(text)), kind = title ? shopKind(title) : undefined;
+    const title = [...words, describedPart(entry.alt) ?? '', slug(entry.link)].find(text => text && shopKind(text)), kind = title ? shopKind(title) : undefined;
     // An upright picture in a box of its own may be a garment whose name the page keeps to itself.
     if (!kind && !(entry.ratio >= 1.15 && entry.ratio <= 1.9)) continue;
     const said = entry.lines.map(line => line.match(/^\s*(?:renk|color|colour)\s*[:：]\s*(.+)$/i)?.[1]).find(Boolean);

@@ -2,7 +2,7 @@ import { OutfitPiece, WORN } from './cutout-domain';
 import { habits } from './habits';
 import { CATEGORIES, COLORS, STYLES, OCCASIONS, Category, Garment, Style, Occasion, Fit } from './domain';
 
-export type Analysis = { category?: Category; colorName?: string; brand?: string; styles?: Style[]; occasions?: Occasion[]; fit?: Fit; name?: string; subtype?: string };
+export type Analysis = { category?: Category; colorName?: string; brand?: string; styles?: Style[]; occasions?: Occasion[]; fit?: Fit; name?: string; subtype?: string; fabric?: string };
 export type Evidence = { labels?: { label: string; confidence: number }[]; text?: string[]; pixels?: number[]; kinds?: { kind: string; confidence: number }[]; person?: boolean };
 const brands = ['Adidas', 'Bershka', 'Beymen', 'Columbia', 'DeFacto', 'Diesel', 'H&M', 'Koton', 'Lacoste', 'LC Waikiki', 'Mango', 'Massimo Dutti', 'New Balance', 'Nike', 'Puma', 'Reebok', 'Skechers', 'Stradivarius', 'The North Face', 'Tommy Hilfiger', 'Under Armour', 'Vakko', 'Zara'];
 const norm = (s: string) => s.normalize('NFKC').toLocaleLowerCase('en').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

@@ -3,12 +3,13 @@ import { Platform } from 'react-native';
 import { Category } from './domain';
 import type { OutfitPiece, Part } from './cutout-domain';
 import { photoUri } from './photos';
+import { Asset } from 'expo-asset';
 import { requestPress, showing, Similar } from './press-domain';
 type CutoutModule = {
   isSupported(): boolean;
   removeBackground(image: string, pair: boolean, part: string | null): Promise<string>;
   readOutfit?(image: string): Promise<OutfitPiece[]>;
-  productPicture?(image: string, kind: string): Promise<string>;
+  productPicture?(image: string, kind: string, hanger: string | null, clips: boolean): Promise<string>;
   prepareForPress?(cutout: string, kind: string): Promise<{ image: string; backdrop: string }>;
   finishPress?(pressed: string, cutout: string, kind: string): Promise<string>;
 };
@@ -26,9 +27,16 @@ export async function removeBackground(image: string, pair = false, part?: Part)
 export async function readOutfit(image: string): Promise<OutfitPiece[]> {
   return cutoutAvailable && native?.readOutfit ? native.readOutfit(photoUri(image)) : [];
 }
-/** A shop's studio picture, cut out and ready for the wardrobe as it is. Undefined when it has to be drawn. */
-export async function productPicture(image: string, category: Category): Promise<string | undefined> {
-  return (pressAvailable && await native?.productPicture?.(photoUri(image), showing(category))) || undefined;
+const HANGERS = { wood: require('../assets/hangers/wood.png'), clips: require('../assets/hangers/clips.png') };
+/**
+ * A shop's studio picture, cut out and ready for the wardrobe as it is. Undefined when it has to be drawn. Clothes photographed
+ * without a hanger are put on ours on the phone, but only when the picture comes from a shop: `fromShop`.
+ */
+export async function productPicture(image: string, category: Category, fromShop = false): Promise<string | undefined> {
+  if (!pressAvailable || !native?.productPicture) return undefined;
+  const clips = category === 'Altlar', view = showing(category);
+  const hanger = fromShop && view === 'hung' ? (await Asset.fromModule(clips ? HANGERS.clips : HANGERS.wood).downloadAsync()).localUri : null;
+  return await native.productPicture(photoUri(image), view, hanger, clips) || undefined;
 }
 /** Only the already cleaned garment is sent; the original photo never leaves the phone. */
 export async function pressGarment(cutout: string, category: Category, worn = false, similar?: Similar): Promise<string> {
