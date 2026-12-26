@@ -131,7 +131,7 @@ function shape(slots: Slots): { score: number; say: () => string } {
   return outer && outer.volume >= 1.5 ? { score: 1, say: NOTHING } : { score: 0, say: NOTHING };
 }
 /** Pieces nobody would put on in this weather, however well they match. */
-function unwearable(item: Garment, { temperature, rain }: Conditions): boolean {
+export function unwearable(item: Garment, { temperature, rain }: Conditions): boolean {
   const { kind, warm, text } = traits(item);
   return temperature < 16 && /keten/.test(text) || temperature >= 24 && /süet|nubuk|kadife|fitilli|tüvit|yün/.test(text) && item.category !== 'Ayakkabılar'
     || temperature >= 26 && (item.category === 'Dış giyim' || ['triko', 'balikci', 'kapsonlu', 'sweat', 'hirka', 'yelek', 'bot', 'cizme', 'postal', 'ugg', 'tayt'].includes(kind) || /\bbot\b/.test(lower(item.name)))
