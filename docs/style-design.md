@@ -24,3 +24,11 @@
 - Her parçanın küçük bir kopyası vardır ve hareket hâlinde de yüklenir; keskin resim yalnızca satır dururken açılır. `src/starters.ts` içine resim ekleyince `python3 scripts/small-pictures.py` çalıştırılır (test bunu denetler). Kullanıcı fotoğraflarının küçük kopyasını telefon yapar (`src/small-photo.native.ts`).
 - Açılış resmi, kayıtlar ve yazı tipleri hazır olana kadar kalır; arada "hazırlanıyor" sayfası yoktur.
 - Yeni parçanın askısında "NEW" etiketi sallanır (`label`, `assets/tag-new.png`); listede ve küçük resimlerde `src/new-tag.tsx`. Kimin yeni olduğuna `src/newcomers.ts` karar verir: bu girişte eklenen ya da askıya ilk kez çıkan parça. Uygulama yeniden açılınca, ya da üç saatten uzun arka planda kalıp dönülünce etiket kalkar. Örnek parçalar ve yedekten gelenler etiketsizdir.
+
+## Smoothness: 120 Hz, and no work in the way of a finger
+
+- **The screen's own pace.** `CADisableMinimumFrameDurationOnPhone` allows more than 60 Hz. React Native's timers and expo-gl still do not ask for it, so `SmoothDisplay.swift` in `modules/kombiqo-cutout` asks for 80 to 120 Hz for every display link that names no rate of its own. It starts before the app does.
+- **Choosing outfits never holds up a tap.** `recommend` can take a phone longer than ten frames. It keeps its results (`src/ahead.ts`); the key holds everything the answer depends on, so a new picture or a day worn does not count as a new question. A new field on `Garment` that says nothing about style belongs in `markOf` in `src/stylist.ts`.
+- `useAhead` gives a page the known result at once, else works it out in portions of 5 ms while the earlier result stays on screen. Never call `recommend`, `dailyOutfits`, `choicesFor` or `buyingIdeas` in a render or `useMemo` without it. What the pages will need is prepared in `app.tsx` while nobody touches the wardrobe.
+- **Tabs and segments** light up at once (`useSwitch`) and build what they open between frames. Long pages of racks grow row by row (`useGrowing`).
+- **The stage** asks the graphics chip nothing while it moves: every `get…` of expo-gl makes JavaScript wait until the chip has caught up. The still parts of the rail lie on the chip (`fixed`), and one wait per frame keeps old frames from queueing behind the finger.
