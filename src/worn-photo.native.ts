@@ -6,12 +6,12 @@ import { PHOTO_PREFIX, photoUri } from './photos';
 import type { Prepared } from './worn';
 import type { Cloth } from './worn-pictures';
 
-type Part = { image: string; wide: number; tall: number; axis: number; edge: number };
+type Part = { image: string; wide: number; tall: number; axis: number; edge: number; line: number[]; hem: number };
 type Native = { wornPicture?: (picture: string, part: 'top' | 'jacket' | 'legs') => Promise<{ front?: Part; back?: Part }> };
 const native = requireOptionalNativeModule<Native>('KombiqoCutout');
 const PARTS: Partial<Record<Category, 'top' | 'jacket' | 'legs'>> = { 'Üstler': 'top', Elbiseler: 'top', 'Dış giyim': 'jacket', Altlar: 'legs' };
 // A new way of preparing them gets a new folder.
-const folder = () => new Directory(Paths.cache, 'kombiqo-worn-1');
+const folder = () => new Directory(Paths.cache, 'kombiqo-worn-2');
 const kept = (cloth: Omit<Cloth, 'source'>, file: File): Cloth => ({ ...cloth, source: { uri: file.uri } });
 let line: Promise<unknown> = Promise.resolve();
 

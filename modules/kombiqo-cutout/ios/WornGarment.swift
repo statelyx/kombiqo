@@ -31,9 +31,29 @@ extension GarmentPixels {
       guard let cut = picture.trimmed(margin: 0) else { return nil }
       picture = cut
     }
+    picture = picture.withoutWaistLabel()
     let row = max(1, picture.height / 40), across = (0..<picture.width).filter { picture.shown($0, row) }
     guard let first = across.first, let last = across.last, last - first > picture.width / 3 else { return nil }
     return Worn(picture: picture, axis: (first + last) / 2, body: last - first)
+  }
+
+  /// The size label at the back of the waistband looks out above the front. The back ends below it then.
+  private func withoutWaistLabel() -> GarmentPixels {
+    let middle = width / 2, deep = height / 18
+    var cloth = [SIMD3<Float>]()
+    for y in stride(from: deep * 2, to: deep * 4, by: 4) { for x in stride(from: width / 4, to: width * 3 / 4, by: 6) where shown(x, y) { cloth.append(tone(x, y)) } }
+    guard !cloth.isEmpty else { return self }
+    let usual = SIMD3(cloth.map(\.x).sorted()[cloth.count / 2], cloth.map(\.y).sorted()[cloth.count / 2], cloth.map(\.z).sorted()[cloth.count / 2])
+    // Rows in which a stretch near the middle has quite another colour than the cloth.
+    let rows = (0..<deep).filter { y in (middle - width / 8..<middle + width / 8).filter { x in
+      guard shown(x, y) else { return false }
+      let d = tone(x, y) - usual
+      return (d * d).sum() > 0.04
+    }.count > width / 25 }
+    guard let last = rows.last, last > 1 else { return self }
+    var out = self
+    for x in width / 8..<width * 7 / 8 { let t = Double(x - middle) / Double(width * 3 / 8), end = Double(last + 3) * min(1, 1.25 * (1 - t * t)); for y in 0..<max(0, Int(end)) { out.rgba[(y * width + x) * 4 + 3] = 0 } }
+    return out
   }
 
   /// Tops, dresses and jackets.
@@ -71,6 +91,9 @@ extension GarmentPixels {
     // In the shade of the collar wood is dark, but still of its own hue. Of no use when the cloth has that hue too.
     let hueTells = strength(usual) < 0.02 || turn(usual) > 0.5
     func wooden(_ c: SIMD3<Float>) -> Bool { !alike && (away(c) < reachOfWood || hueTells && strength(c) > 0.035 && turn(c) < 0.25) }
+    if !alike, let bare = withoutCap(from: start, centre: centre, wooden: wooden) { return bare }
+    // A pattern may hold the colour of wood too. Then only the inside of the neck is searched for the hanger.
+    let patterned = cloth.filter(wooden).count * 40 > cloth.count
     let heads: [Int] = (0..<width).map { x in (0..<height / 2).first { shown(x, $0) } ?? height / 2 }
 
     /// Where the cloth begins beside the hanger: outwards from the middle, the arm falls until the collar rises next to it.
@@ -114,6 +137,34 @@ extension GarmentPixels {
       guard below >= 0 || px <= left || px >= right else { continue }
       if !shown(px, py) { mask[y * w + x] = px > left && px < right && below < span * 0.45 } else { mask[y * w + x] = wooden(tone(px, py)) }
     } }
+    if patterned {
+      var hanger = [Bool](repeating: false, count: w * h)
+      // The bar across the neck is hidden from the arms by the collar, but lies inside the neck like them.
+      for y in 0..<h { for x in 0..<w where mask[y * w + x] {
+        let px = x + x0, below = Double(y + y0) - rim(px), t = (Double(px - left) / span) * 2 - 1
+        if !shown(px, y + y0) || px > left && px < right && below < span * 0.45 * (1 - t * t) { hanger[y * w + x] = true }
+      } }
+      mask = hanger
+    }
+    // A label sewn into the neck: a small upright box of another colour, near the middle and with cloth all around it.
+    let foreign = (0..<w * h).map { i -> Bool in
+      let px = i % w + x0, py = i / w + y0, below = Double(py) - rim(px)
+      guard px > left, px < right, below > 1, below < span * 0.7, !mask[i], shown(px, py) else { return false }
+      let d = tone(px, py) - usual
+      return (d * d).sum() > 0.0144
+    }
+    var seen = foreign.map { !$0 }
+    for first in 0..<w * h where !seen[first] {
+      var patch = [first], next = 0, x2 = first % w, x3 = x2, y2 = first / w, y3 = y2
+      seen[first] = true
+      while next < patch.count {
+        let i = patch[next], x = i % w, y = i / w
+        next += 1; x2 = min(x2, x); x3 = max(x3, x); y2 = min(y2, y); y3 = max(y3, y)
+        for (qx, qy) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] where qx >= 0 && qy >= 0 && qx < w && qy < h && !seen[qy * w + qx] { seen[qy * w + qx] = true; patch.append(qy * w + qx) }
+      }
+      let across = Double(x3 - x2 + 1), down = Double(y3 - y2 + 1), off = abs(Double(x2 + x3) / 2 + Double(x0) - Double(left + right) / 2)
+      if across > span * 0.07, across < span * 0.42, down > span * 0.03, down < span * 0.35, off < span * 0.2, Double(patch.count) > across * down * 0.7 { for i in patch { mask[i] = true } }
+    }
     let grow = max(2, width / 150)
     var wide = mask
     for y in 0..<h { for x in 0..<w where mask[y * w + x] {
@@ -149,11 +200,49 @@ extension GarmentPixels {
     return out
   }
 
+  /// A high collar hides the hanger: only its top looks out above the back of the collar, and perhaps its tips at the sides.
+  /// They can simply go, everything below is the garment itself.
+  private func withoutCap(from start: Int, centre: Int, wooden: (SIMD3<Float>) -> Bool) -> GarmentPixels? {
+    func wood(_ x: Int, _ y: Int) -> Bool { shown(x, y) && wooden(tone(x, y)) }
+    var ends = [Int: Int](), deepest = 0, highest = height
+    for side in [-1, 1] {
+      var x = centre + (side < 0 ? 0 : 1), missed = 0
+      while abs(x - centre) < width / 4, x > 0, x < width - 1, missed < 4 {
+        // From its first pixel down to the last one of wood.
+        if let first = (start..<start + height / 8).first(where: { shown(x, $0) }), let from = (first..<first + 4).first(where: { wood(x, $0) }) {
+          var y = from, gap = 0
+          while y + gap < height / 2, gap < 4 { if wood(x, y + gap) { y += gap + 1; gap = 0 } else { gap += 1 } }
+          ends[x] = y; deepest = max(deepest, y); highest = min(highest, y); missed = 0
+        } else { missed += 1 }
+        x += side
+      }
+    }
+    let columns = ends.keys.sorted()
+    guard columns.count > width / 14, deepest - highest < height / 50, deepest < start + height / 10 else { return nil }
+    // Straight below it cloth begins, without a hole and without more wood.
+    let under = height / 25, places = columns.flatMap { x in stride(from: ends[x]! + 3, to: ends[x]! + under, by: 3).map { (x, $0) } }
+    guard places.filter({ !shown($0.0, $0.1) || wood($0.0, $0.1) }).count * 25 < places.count else { return nil }
+    var out = self
+    for x in 0..<width { for y in 0..<highest where ends[x] == nil && abs(x - centre) < width / 10 && !(columns.first!...columns.last!).contains(x) && y < start { out.rgba[(y * width + x) * 4 + 3] = 0 } }
+    for x in max(0, columns.first! - 3)...min(width - 1, columns.last! + 3) { let near = ends[x] ?? ends[columns.min { abs($0 - x) < abs($1 - x) }!]!; for y in 0..<min(height, near + 2) { out.rgba[(y * width + x) * 4 + 3] = 0 } }
+    // The tips: wood at the outline, no longer than a finger.
+    for y in start..<height / 4 { for (first, side) in [(0, 1), (width - 1, -1)] {
+      guard var x = stride(from: first, to: centre, by: side).first(where: { out.shown($0, y) }) else { continue }
+      let from = x
+      while abs(x - from) < width / 12, wood(x, y) || wood(x + side, y) { x += side }
+      if x != from, abs(x - from) < width / 12 { for at in stride(from: from - 2 * side, through: x + side, by: side) where at >= 0 && at < width { out.rgba[(y * width + at) * 4 + 3] = 0 } }
+    } }
+    return out
+  }
+
+  /// The highest point of the collar on both sides of the middle, and the first row of cloth in every column.
+  private func collar(axis: Int) -> (left: Int, right: Int, tops: [Int]) {
+    let tops = (0..<width).map { x in (0..<height / 3).first { shown(x, $0) } ?? height / 3 }, near = max(1, width / 5)
+    return ((max(0, axis - near)..<axis).min { tops[$0] < tops[$1] } ?? axis, (axis + 1..<min(width, axis + near)).min { tops[$0] < tops[$1] } ?? axis, tops)
+  }
   /// A jacket worn open: its two fronts fall away from the neck. Expects a picture without its hanger.
   func opened(axis: Int) -> (picture: GarmentPixels, axis: Int) {
-    let tops = (0..<width).map { x in (0..<height / 3).first { shown(x, $0) } ?? height / 3 }
-    let near = max(1, width / 5), left = (max(0, axis - near)..<axis).min { tops[$0] < tops[$1] } ?? axis, right = (axis + 1..<min(width, axis + near)).min { tops[$0] < tops[$1] } ?? axis
-    let ends = frontEdges(axis: axis, left: left, right: right, top: min(tops[left], tops[right]))
+    let (left, right, tops) = collar(axis: axis), ends = frontEdges(axis: axis, left: left, right: right, top: min(tops[left], tops[right]))
     let angle = 4.4 * Double.pi / 180, room = Int(Double(height) * tan(angle)) + 24, neck = Double(tops[left])
     let outWidth = width + 2 * room, outHeight = height + 24
     var out = [UInt8](repeating: 0, count: outWidth * outHeight * 4)
@@ -213,19 +302,31 @@ extension GarmentPixels {
     return (reach.map { axis - $0 }, reach.map { axis + $0 })
   }
 
-  /// Ready to be shown: cropped, with an empty border for its shadow. Sizes are told in widths of the body.
-  func framed(axis: Int, body: Int) -> (picture: GarmentPixels, wide: Double, tall: Double, axis: Double, edge: Double)? {
+  /// Ready to be shown: cropped, with an empty border for its shadow. Sizes are told in widths of the body. `line` is the
+  /// shoulder line: how far below the top the cloth begins, at the places LINE in src/dress.ts, first left, then right;
+  /// `hem`: how far down the body reaches, sleeves may be longer.
+  func framed(axis: Int, body: Int) -> (picture: GarmentPixels, wide: Double, tall: Double, axis: Double, edge: Double, line: [Double], hem: Double)? {
     guard body > 0, let left = (0..<width).first(where: { x in (0..<height).contains { rgba[($0 * width + x) * 4 + 3] > 20 } }), let cut = trimmed(margin: 0) else { return nil }
     let border = max(cut.width, cut.height) * 6 / 100, w = cut.width + 2 * border, h = cut.height + 2 * border, unit = Double(body)
     var out = [UInt8](repeating: 0, count: w * h * 4)
     for y in 0..<cut.height { let from = y * cut.width * 4, to = ((y + border) * w + border) * 4; out.replaceSubrange(to..<to + cut.width * 4, with: cut.rgba[from..<from + cut.width * 4]) }
-    return (GarmentPixels(rgba: out, width: w, height: h), Double(cut.width) / unit, Double(cut.height) / unit, Double(axis - left) / Double(cut.width), Double(border) / unit)
+    let line = [-1.0, 1.0].flatMap { side in [0.2, 0.25, 0.3, 0.35, 0.4, 0.45].map { at -> Double in
+      let x = axis - left + Int((side * at * unit).rounded())
+      return Double((0..<cut.height).first { cut.shown(x, $0) } ?? cut.height) / unit
+    } }
+    let beside = axis - left - body * 12 / 100, hem = Double((0..<cut.height).last { cut.shown(beside, $0) } ?? cut.height) / unit
+    return (GarmentPixels(rgba: out, width: w, height: h), Double(cut.width) / unit, Double(cut.height) / unit, Double(axis - left) / Double(cut.width), Double(border) / unit, line, hem)
   }
 
-  /// The far side of the jacket, in the shade behind the person.
-  func lining() -> GarmentPixels {
+  /// The far side of the jacket, in the shade behind the person. Only the part between the ends of the collar: its
+  /// shoulders and cuffs would show beside the fronts that fell away.
+  func lining(axis: Int) -> GarmentPixels {
     var out = self
-    for i in stride(from: 0, to: out.rgba.count, by: 4) { for k in 0..<3 { out.rgba[i + k] = UInt8(Int(out.rgba[i + k]) * 72 / 100) } }
+    let (left, right, _) = collar(axis: axis), room = width / 100
+    for y in 0..<height { for x in 0..<width {
+      let i = (y * width + x) * 4
+      if x < left - room || x > right + room || y > height * 3 / 4 { out.rgba[i + 3] = 0 } else { for k in 0..<3 { out.rgba[i + k] = UInt8(Int(out.rgba[i + k]) * 72 / 100) } }
+    } }
     return out
   }
 }

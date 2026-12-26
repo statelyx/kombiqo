@@ -5,7 +5,7 @@ vi.mock('../src/worn-photo', () => ({ wornPhoto: async () => undefined }));
 import { dress } from '../src/dress';
 import { DEMO_ITEMS, Garment } from '../src/domain';
 import { STARTERS } from '../src/starters';
-import { wornAs } from '../src/worn';
+import { prepareWorn, wornAs } from '../src/worn';
 import { WORN } from '../src/worn-pictures';
 
 const one = (category: Garment['category'], art: string, subtype: string) => ({ ...DEMO_ITEMS[0], id: `${category}-${art || subtype}`, name: subtype, category, art: art || undefined, subtype }) as Garment;
@@ -16,7 +16,8 @@ it('has a picture without a hanger for every sample piece', () => { for (const n
 it('dresses in the order people do: lining, tucked tee, trousers, open jacket, shoes', () => {
   expect(keys([jacket, tee, jean, sneaker])).toEqual(['ceket-deri-back', 'tisort-beyaz', 'jean-mavi', 'ceket-deri', 'sneaker-beyaz']);
   expect(keys([knit, jean, sneaker])).toEqual(['jean-mavi', 'triko-ekru', 'sneaker-beyaz']);
-  expect(keys([knit, jean, boot])[0]).toBe('chelsea-siyah');
+  expect(keys([knit, jean, boot])).toEqual(['jean-mavi', 'triko-ekru', 'chelsea-siyah']);
+  expect(keys([jacket, knit, jean])).toEqual(['ceket-deri-back', 'triko-ekru', 'jean-mavi', 'ceket-deri']);
 });
 it('lays a shirt collar over the knit and opens a shirt over a tee', () => {
   expect(keys([knit, shirt, jean])).toEqual(['jean-mavi', 'triko-ekru', 'gomlek-mavi-collar']);
@@ -30,7 +31,20 @@ it('keeps every piece in reach and inside the frame', () => {
     expect(Number.isFinite(bounds.wide) && bounds.wide > 0 && bounds.tall > 0).toBe(true);
   }
 });
-it('hides the hook of a picture that still has its hanger', () => {
-  const own = { ...knit, art: undefined, image: 'data:image/png;base64,AA', studio: true, cutout: true } as Garment, [layer] = dress([wornAs(own)]).layers;
-  expect(layer.window!.top).toBeGreaterThan(layer.top); expect(layer.window!.top).toBeLessThan(0);
+it('keeps the shoulders and sleeves of a top under every jacket', () => {
+  const jackets = Object.entries(WORN).filter(([, cloth]) => cloth.back), tops = Object.entries(WORN).filter(([name]) => /^(tisort|triko|gomlek)/.test(name));
+  expect(jackets.length).toBeGreaterThan(10);
+  // The first cloth of a layer at `x`, from the neck, as its shoulder line tells.
+  const start = (cloth: (typeof WORN)[string], layer: { top: number; tall: number; left: number }, x: number) => { const scale = layer.tall / (cloth.tall + 2 * cloth.edge!), at = Math.min(5, Math.max(0, (Math.abs(x) / scale - .2) / .05)), low = Math.min(4, Math.floor(at)), line = cloth.line!.slice(x < 0 ? 0 : 6); return layer.top + scale * (cloth.edge! + line[low] + (line[low + 1] - line[low]) * (at - low)); };
+  for (const [outer, over] of jackets) for (const [name, cloth] of tops) {
+    const { layers } = dress([one('Dış giyim', outer, 'Ceket'), one('Üstler', name, 'Triko'), jean].map((item, index) => ({ item, cloth: [over, cloth, WORN['jean-mavi']][index] }))), top = layers.find(layer => layer.key === `Üstler-${name}`)!, front = layers.at(-1)!;
+    expect(top.window!.wide).toBeLessThanOrEqual(.9);
+    for (const x of [-.45, -.35, -.25, .25, .35, .45]) expect(start(cloth, top, x), `${name} under ${outer} at ${x}`).toBeGreaterThan(start(over, front, x));
+  }
+});
+it('never dresses a picture that could not be made ready: the drawing of its kind stands in', async () => {
+  const own = { ...knit, art: undefined, image: 'data:image/png;base64,AA', studio: true, cutout: true } as Garment;
+  expect(wornAs(own).rough).toBe(own.image);
+  await prepareWorn(own);
+  expect(wornAs(own)).toEqual({ item: own, cloth: WORN.triko, tint: own.color });
 });
