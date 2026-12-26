@@ -1,47 +1,65 @@
 import { localEvidence } from './local-analysis';
 import { looksLike } from './analysis-domain';
 import { partOf } from './cutout-domain';
-import { pressGarment, productPicture, removeBackground } from './cutout';
+import { coverLogos, pressAvailable, Pressed, pressGarment, productPicture, removeBackground } from './cutout';
 import { Garment } from './domain';
 import { PressError } from './press-domain';
 
 /** A finished product picture: our own, or one made by the studio. */
 export const onShelf = (item: Pick<Garment, 'image' | 'studio'>) => !item.image || !!item.studio;
-
-/** What has a place in the row: also a piece cut out of its photo, from the moment it is added until its picture is made. */
-export const inRow = (item: Pick<Garment, 'image' | 'studio' | 'cutout'>) => onShelf(item) || !!item.cutout;
-/** What to say above the name of a piece that hangs there with its own photo. */
-export const rowNote = (item: Garment) => onShelf(item) ? undefined : (item.studioTries ?? 0) >= TRIES ? 'net görsel ister' : 'görseli sırada';
+/** A piece as the wardrobe shows it. `waits` says why its picture is not there yet. */
+export type Shown = Garment & { waits?: string };
+/**
+ * Every piece has its place from the moment it is added, but a photo that is not finished never hangs among the product
+ * pictures. Until its picture is ready, a plain drawing of its kind in its own colour keeps the place.
+ */
+export const shownAs = (item: Garment, allowed = true): Shown => onShelf(item) ? item : { ...item, image: undefined, secondImage: undefined, art: undefined, brush: undefined, waits: (item.studioTries ?? 0) >= TRIES ? 'net görsel ister' : allowed ? 'görseli sırada' : 'iznini bekliyor' };
+/** How a piece appears anywhere in the app. A phone that cannot make product pictures goes on showing the person's photo. */
+export const displayed = (item: Garment, allowed?: boolean): Shown => pressAvailable ? shownAs(item, allowed) : item;
 
 export type StudioPicture = { image: string; similar: boolean };
-type Piece = Pick<Garment, 'category' | 'subtype' | 'colorName' | 'worn'>;
+type Piece = Pick<Garment, 'category' | 'subtype' | 'colorName' | 'worn'> & { /** The shop's photo of the product alone, where there is one. */ photo?: string };
 
+// How far a drawn picture may be from the garment before another try is worth a free picture, and before it is not the same garment.
+const CLOSE = .08, OTHER = .3;
 /**
- * Turns a cutout into a product picture of that very item. The studio draws a little differently every time, so a picture
- * that is not good enough gets a second chance. After that, or when the service refuses the item, tries one that shares its
- * kind, colour and fabric. Throws when none is good enough to show.
+ * Draws a product picture of that very item. The studio draws a little differently every time: it may turn a jacket round or
+ * add a panel. So each picture is compared with the garment, a poor one gets a second try, and the closest is kept. When the
+ * service refuses the item for its logo, the same garment is drawn without the lettering. When all of that fails, a shop's
+ * photo is used however the product lies in it. A lookalike of its kind, colour and fabric is the very last way. Throws when
+ * nothing is good enough to show.
  */
 export async function pressPiece(cut: string, piece: Piece): Promise<StudioPicture> {
+  let best: (Pressed & { similar: boolean }) | undefined, source = cut, covered = false;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const image = await pressGarment(cut, piece.category, piece.worn);
-      await checkPicture(image, piece);
-      return { image, similar: false };
+      const made = await pressGarment(source, piece.category, piece.worn);
+      await checkPicture(made.image, piece);
+      if (!best || made.strays < best.strays) best = { ...made, similar: covered };
+      if (best.strays <= CLOSE) break;
     } catch (error) {
       // Without a connection or free pictures left, another attempt would fail the same way.
-      if (error instanceof PressError) { if (!error.refused) throw error; break; }
+      if (error instanceof PressError && !error.refused) { if (best && best.strays < OTHER) break; throw error; }
+      if (error instanceof PressError) {
+        const plain = covered ? undefined : await coverLogos(cut).catch(() => undefined);
+        if (!plain) break;
+        source = plain; covered = true; attempt = -1;
+      }
     }
   }
-  const image = await pressGarment(cut, piece.category, piece.worn, { subtype: piece.subtype, colorName: piece.colorName });
+  if (best && best.strays < OTHER) return { image: best.image, similar: best.similar };
+  const real = piece.photo && await productPicture(piece.photo, piece.category, 2).catch(() => undefined);
+  if (real) return { image: real, similar: false };
+  const { image } = await pressGarment(cut, piece.category, piece.worn, { subtype: piece.subtype, colorName: piece.colorName });
   await checkPicture(image, piece);
   return { image, similar: true };
 }
 export async function studioPicture(item: Garment): Promise<StudioPicture> {
   const source = item.originalImage ?? item.image!;
-  const shop = item.worn ? undefined : await productPicture(source, item.category).catch(() => undefined);
+  const shop = item.worn ? undefined : await productPicture(source, item.category, item.shop ? 1 : undefined).catch(() => undefined);
   if (shop) return { image: shop, similar: false };
   const cut = item.cutout && item.image && !item.studio ? item.image : await removeBackground(source, item.category === 'Ayakkabılar', partOf(item.category));
-  return pressPiece(cut, item);
+  return pressPiece(cut, { ...item, photo: item.shop && !item.worn ? source : undefined });
 }
 /** Free pictures are renewed at midnight UTC, so days are counted there. */
 export const studioDay = (now = new Date()) => now.toISOString().slice(0, 10);

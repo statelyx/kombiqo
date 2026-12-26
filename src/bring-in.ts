@@ -23,6 +23,6 @@ export async function bringIn(product: Omit<Product, 'images'>, found: Found): P
   const cut = found.finished ? undefined : await removeBackground(found.image, category === 'Ayakkabılar', partOf(category)).catch(() => undefined);
   return {
     id: newId(), name: product.name || nameFor(colorName, subtype?.toLocaleLowerCase('tr') ?? PLAIN[category]), brand: product.brand ?? seen.brand, category, subtype, color: color.hex, colorName: color.name, fit: 'Düz', ...habits(subtype), ...usualWeather(subtype), fabric: product.fabric ?? usualFabric(subtype), backdrop: 'Krem',
-    image: persistPhoto(found.finished ?? cut ?? found.image), ...(found.finished || cut ? { cutout: true, originalImage: persistPhoto(found.image) } : {}), ...(found.finished ? { studio: true } : {}), worn: found.worn || undefined,
+    image: persistPhoto(found.finished ?? cut ?? found.image), ...(found.finished || cut ? { cutout: true, originalImage: persistPhoto(found.image) } : {}), ...(found.finished ? { studio: true } : {}), worn: found.worn || undefined, shop: true,
   };
 }

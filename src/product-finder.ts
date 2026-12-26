@@ -23,11 +23,12 @@ function clearness(category: Category | undefined, evidence: Evidence): number {
 }
 /**
  * Shops open with a picture of somebody wearing the product and show it alone further down. Looks through the pictures on
- * the phone and takes the first one that shows the product alone on a plain ground. When there is none, the clearest of
- * the others comes back, for the studio to make a picture of.
+ * the phone and takes the first one that shows the product alone upright on a plain ground, then one on another ground
+ * or at an angle: both are the product itself, only cut out. When it is always worn, the clearest photo comes back, for the studio to
+ * draw it from.
  */
 export async function findPicture(product: Pick<Product, 'images' | 'category'>, alive: () => boolean = () => true): Promise<Found> {
-  const images = product.images.slice(0, LOOKED_AT);
+  const images = product.images.slice(0, LOOKED_AT), alone: (Found & { category: Category })[] = [];
   let best: (Found & { score: number }) | undefined, problem: unknown;
   for (let from = 0; from < images.length && alive(); from += AT_ONCE) {
     const loaded = await Promise.all(images.slice(from, from + AT_ONCE).map(address => bringPicture(address).catch(error => { problem = error; return undefined; })));
@@ -35,12 +36,18 @@ export async function findPicture(product: Pick<Product, 'images' | 'category'>,
       if (!image || !alive()) continue;
       const evidence = await localEvidence(image).catch(() => ({} as Evidence)), category = product.category ?? fromEvidence(evidence).category, worn = !!evidence.person;
       if (!worn && category && looksLike(category, evidence)) {
-        const finished = await productPicture(image, category, true).catch(() => undefined);
-        if (finished) return { image, finished, evidence, category, worn };
+        const finished = await productPicture(image, category, 0).catch(() => undefined), found = { image, finished, evidence, category, worn };
+        if (finished) return found;
+        alone.push(found);
       }
       const score = clearness(product.category, evidence);
       if (!best || score > best.score) best = { image, evidence, category, worn, score };
     }
+  }
+  for (const found of alone) {
+    if (!alive()) break;
+    const finished = await productPicture(found.image, found.category, 1).catch(() => undefined);
+    if (finished) return { ...found, finished };
   }
   if (!best) throw problem ?? new Error('Görsel alınamadı.');
   const { score: _, ...found } = best;

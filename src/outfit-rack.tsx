@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Garment, Outfit } from './domain';
 import { GarmentArt } from './garment-art';
 import { below, Rail } from './rail';
+import { displayed } from './studio';
 import { STAGE, T } from './theme';
 import { typeOf } from './wardrobe-tools';
 
@@ -12,7 +13,7 @@ const short = (item: Garment) => ['Etek', 'Şort'].includes(item.subtype ?? '');
 const shape = (item: Garment): [number, number] => item.category === 'Altlar' ? (short(item) ? [.52, .8] : [.84, .42]) : item.category === 'Elbiseler' ? [.84, .62] : item.category === 'Dış giyim' ? [.66, .78] : [.62, .76];
 
 // A cut-out photo has no hanger and fills its frame, unlike our product pictures: drawn at the same size it would look much larger.
-const bare = (item: Garment) => !!item.image && !item.studio;
+const bare = (item: Garment) => !!displayed(item).image && !item.studio;
 const BARE = .8;
 // Boots fill the height of their picture, so they are set higher or the floor would cut their soles.
 const TALL = ['Bot', 'Postal', 'Trekking botu', 'Çizme'];

@@ -5,6 +5,7 @@ import { Garment } from './domain';
 import { ProductImage } from './product-image';
 import { SMALL } from './small-pictures';
 import { starterFor } from './starters';
+import { displayed } from './studio';
 import { STAGE } from './theme';
 function ProductHanger({ category }: { category: Garment['category'] }) {
   if (['Ayakkabılar', 'Çantalar', 'Aksesuarlar'].includes(category)) return null;
@@ -21,8 +22,8 @@ function Starter({ source, size, middle, lifted }: { source: number; size: numbe
   const wide = Math.min(size, height * ratio), box = { width: wide, height: wide / ratio };
   return <View style={{ width: size, height, alignItems: 'center', justifyContent: middle ? 'center' : 'flex-start' }}><View>{lifted && <Cast source={source} box={box} />}<Image source={source} style={box} /></View></View>;
 }
-function GarmentArtBase({ item, size = 130, hanger = false, tile, lifted }: { item: Garment; size?: number; hanger?: boolean; tile?: string; /** Hangs in front of a wall: it casts a soft shadow. */ lifted?: boolean }) {
-  const gradientId = `fabric-${useId().replace(/:/g, '')}`;
+function GarmentArtBase({ item: piece, raw = false, size = 130, hanger = false, tile, lifted }: { item: Garment; /** Shows a photo that is not a finished product picture, where the person is just working on it. */ raw?: boolean; size?: number; hanger?: boolean; tile?: string; /** Hangs in front of a wall: it casts a soft shadow. */ lifted?: boolean }) {
+  const item = raw ? piece : displayed(piece), gradientId = `fabric-${useId().replace(/:/g, '')}`;
   if (item.image) return <View accessible accessibilityLabel={item.name} style={{ width: size, height: size * 1.2, backgroundColor: item.backdrop === 'Taş' ? '#E0DFDB' : item.backdrop === 'Krem' ? '#F2EDE3' : tile, borderRadius: 16 }}>
     <View style={{ alignItems: 'center' }}><ProductImage image={item.category === 'Ayakkabılar' && !item.studio && item.preferredAngle === 'second' && item.secondImage ? item.secondImage : item.image} strokes={item.preferredAngle === 'second' ? [] : item.brush} width={size} height={size * 1.2} /></View>
   </View>;

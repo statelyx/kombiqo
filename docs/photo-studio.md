@@ -48,9 +48,9 @@ Sonuç tek ekranda görünür; diğer alanlar kapalı “Ayrıntılar” bölüm
 
 `src/link-page.tsx` mağazanın sayfasını uygulama içinde, kişinin gözü önünde açar (`react-native-webview`, çerçevesi `src/shop-frame.tsx`). `src/product-link.ts` sayfanın yayımladığı ürün bilgisini (JSON-LD, `og:` etiketleri), başlığını, renk ve kumaş yazısını okur. Kişi düğmeye dokununca sayfa bir kez aşağı kaydırılıp geri getirilir, çünkü mağazalar alttaki fotoğrafları geç yükler.
 
-`src/product-finder.ts` ilk 12 fotoğrafı telefona indirip telefonda inceler ve kişinin olmadığı, düz zeminde tek başına duran çekimi arar. Bulursa `productPicture(..., true)` onu keser ve askısı yoksa bizim askımıza (`assets/hangers/`) asar; sunucu kullanılmaz. Bulamazsa ürünün en net göründüğü fotoğraf alınır, kıyafet kesilir ve stüdyo servisine gider. Birden çok ürün gösteren "look" sayfalarında kişi kendi ürününü seçer. Mağaza engellerse basılı tutup kopyalama yolu gösterilir; engeli aşmaya çalışılmaz.
+`src/product-finder.ts` ilk 12 fotoğrafı telefona indirip telefonda inceler ve kişinin olmadığı, düz zeminde tek başına duran çekimi arar. Bulursa `productPicture` onu keser ve askısı yoksa bizim askımıza (`assets/hangers/`) asar; hiçbir şey çizilmez, sunucu kullanılmaz. Önce bütün fotoğraflarda düz zemin ve dik duruş aranır (`pose` 0), sonra renkli zemin ya da eğik duruş da kabul edilir ve eğik kıyafet doğrultulur (`pose` 1). Hiçbiri yoksa ürünün en net göründüğü fotoğraf alınır, kıyafet kesilir ve stüdyo servisine gider. Birden çok ürün gösteren "look" sayfalarında kişi kendi ürününü seçer. Mağaza engellerse basılı tutup kopyalama yolu gösterilir; engeli aşmaya çalışılmaz.
 
-Eklenen parça, mağaza görünümü hazırlanırken de askıda kendi grubunun sonunda durur (`inRow`); adının üstünde "görseli sırada" yazar. Fotoğrafından ayrılamayan parça yalnızca listededir.
+Eklenen parça hemen askıda kendi grubunun sonunda yerini alır, ama ham kesim hiçbir ekranda gösterilmez (`displayed`): görseli hazır olana kadar yerinde türünün ve renginin sade çizimi durur, üstünde "görseli sırada", "iznini bekliyor" ya da "net görsel ister" yazar. Yalnızca düzenleme ekranı kişinin üzerinde çalıştığı fotoğrafı gösterir (`raw`).
 
 Durum (25 Aralık 2026): buluttaki tarayıcıda Boyner’in bir ürün sayfası bir kez okundu, sonraki denemeler reddedildi; Zara reddetti; Mavi yurt dışı sitesine yönlendirdi. Üçü de gerçek iPhone’da henüz denenmedi.
 
@@ -72,11 +72,15 @@ Hedef, mağaza sitesindeki tek ürün fotoğrafıdır:
 - **Kıyafet** gerçek bir askıda, önden, düz ve simetrik durur. Askı görselin parçasıdır; çengelin ucu üst kenarda ve yatayda ortadadır (gerekirse kenara boşluk eklenir). Fiyat ve karton etiketleri silinir.
 - **Ayakkabı** yandan görünür. Parlak deride renkli fon yansıdığı için fon gridir; gri fon renkle silinemez, telefonda Vision ile kesilir.
 - **Kişi üzerindeki parça** (`worn`) boş gösterilir; el, kol veya başka kıyafetin kapattığı yerleri model tamamlar. Bu yerler tahmindir.
-- **Benzeri** (`similar`): servis parçayı reddederse ya da parçanın kendisi iki denemede de denetimden geçmezse aynı tür, renk ve kumaşta bir parça istenir ve ekranda “Benzer görsel” diye işaretlenir. Tür ve renk sabit listelerden seçilir, serbest metin kabul edilmez.
+- **Aynı ürün**: servis aynı fotoğrafı her seferinde biraz farklı çizer (montun arkasını çizdiği, atlete panel eklediği görüldü). `finishPress` sonucu fotoğrafla renk ve desen payı bakımından karşılaştırır (`strays`, 0 aynı). 0,08’e kadar kabul edilir; üstündeyse bir kez daha çizilir ve yakın olan seçilir; 0,3 ve üstü kullanılmaz. Eşikler 5 gerçek parçanın 8 çiziminden çıkarıldı.
+- **Logo**: servis parçayı logosu yüzünden reddederse yazılar komşu kumaşla kapatılır (`coverLogos`) ve aynı kıyafet logosuz çizilir; “Benzer görsel” diye işaretlenir.
+- **Benzeri** (`similar`): bunların hiçbiri olmazsa ve mağazanın kendi fotoğrafı da kullanılamıyorsa (`pose` 2) aynı tür, renk ve kumaşta bir parça istenir ve “Benzer görsel” diye işaretlenir. Tür ve renk sabit listelerden seçilir, serbest metin kabul edilmez.
+
+Kişinin kendi çektiği kıyafet fotoğrafı düz zeminde bile olsa ütülenir, çünkü bütün parçalar aynı görünmelidir. Ayakkabı ve çanta düzgün çekilmişse olduğu gibi kesilir.
 
 `productPicture` zayıf sonucu geri çevirir: kıyafette ince bir çengel ve en az 0,85 simetri, ayakkabıda tek parça hâlinde yatay bir görünüm aranır. Renk tonu fotoğraftan 0,09’dan fazla saparsa sonuç kullanılmaz. Ayrıntı değişimini (kaybolan bir fermuar gibi) denetim göremez.
 
-- Ücretsiz plan günde 10.000 nöron verir; bu, bütün kullanıcılar için toplam yaklaşık 80–85 görseldir ve 00:00 UTC’de yenilenir. Bir parça en çok üç görsel harcar: iki deneme ve benzeri. Kişi başı günlük sınır 20’dir. Sınır dolunca ücret oluşmaz, temizlenmiş fotoğraf kalır.
+- Ücretsiz plan günde 10.000 nöron verir; bu, bütün kullanıcılar için toplam yaklaşık 80–85 görseldir ve 00:00 UTC’de yenilenir. Bir parça çoğunlukla bir ya da iki, logo reddinde ve benzerinde en çok beş görsel harcar. Kişi başı günlük sınır 20’dir. Sınır dolunca ücret oluşmaz, temizlenmiş fotoğraf kalır.
 - Model büyük marka logolu parçaları reddedebilir.
 - Sonuç yapay zekâ çizimidir: küçük yazı, etiket, ince şerit, cep, kol ve yaka ayrıntısı değişebilir. Orijinal her zaman saklanır ve seçilebilir.
 - Kesimde yarı saydam kalan yerlere fon rengi sızabilir. Vision kesimi gerçek iPhone’da sınanmalıdır.

@@ -71,21 +71,36 @@ public class KombiqoCutoutModule: Module {
       return "data:image/png;base64," + png.base64EncodedString()
     }
 
-    // A shop's own studio picture needs no drawing: it is only cut out. Empty when the photo is not such a picture,
-    // or when it would not fit the wardrobe as it is, such as a shirt without a hanger.
-    AsyncFunction("productPicture") { (source: String, kind: String, hanger: String?, clips: Bool?) -> String in
+    // A shop's own studio picture needs no drawing: it is only cut out, and put on our hanger when it has none. Empty when
+    // the photo is not such a picture. `pose` 0 asks for a plain ground and an upright garment, 1 also takes a coloured
+    // ground and sets a slanted garment upright, 2 takes the product however it lies.
+    AsyncFunction("productPicture") { (source: String, kind: String, hanger: String?, clips: Bool?, pose: Int?) -> String in
       guard #available(iOS 17.0, *), let view = GarmentPixels.Kind(rawValue: kind) else { return "" }
-      let photo = try loadImage(source, longestSide: 1024), whole = try pixels(of: photo)
-      guard whole.plainBackdrop(), !hasPerson(VNImageRequestHandler(cgImage: photo, options: [:])) else { return "" }
+      let photo = try loadImage(source, longestSide: 1024), whole = try pixels(of: photo), pose = pose ?? 0
+      guard pose > 0 || whole.plainBackdrop(), !hasPerson(VNImageRequestHandler(cgImage: photo, options: [:])) else { return "" }
       var garment = try cutGarment(photo, person: false, pair: view == .shoes, part: .all)
-      garment.fillInside(from: whole)
-      // Shops mostly show clothes without a hanger. Ours goes in, unless this is a close-up or not one whole garment.
-      if let hanger, view == .hung, garment.trimmed()?.hook() == nil {
-        guard !garment.touchesEdge(), let onHanger = garment.hung(on: try pixels(of: loadImage(hanger, longestSide: 512)), clips: clips ?? false) else { return "" }
-        garment = onHanger
+      if whole.plainBackdrop() { garment.fillInside(from: whole) }
+      if pose > 0 || view == .hung, garment.trimmed()?.hook() == nil, garment.touchesEdge() { return "" }
+      guard let product = try finished(garment, view: view, hanger: hanger, clips: clips ?? false, pose: pose), product.width >= 200,
+            let image = cgImage(from: product), let png = UIImage(cgImage: image).pngData() else { return "" }
+      return "data:image/png;base64," + png.base64EncodedString()
+    }
+
+    // The cutout without its lettering, for a garment whose logo the studio refuses. Empty when there is none to cover.
+    AsyncFunction("coverLogos") { (cutout: String) -> String in
+      let photo = try loadImage(cutout, longestSide: 1024), request = VNRecognizeTextRequest()
+      request.recognitionLevel = .accurate
+      try VNImageRequestHandler(cgImage: photo, options: [:]).perform([request])
+      let boxes = (request.results ?? []).map(\.boundingBox)
+      guard !boxes.isEmpty else { return "" }
+      var garment = try pixels(of: photo)
+      let w = CGFloat(garment.width), h = CGFloat(garment.height)
+      for box in boxes {
+        // A logo's picture usually stands next to its lettering.
+        let room = box.height * h * 0.5
+        garment.cover(x0: Int(box.minX * w - room), y0: Int((1 - box.maxY) * h - room), x1: Int(box.maxX * w + room), y1: Int((1 - box.minY) * h + room))
       }
-      guard let product = garment.productPicture(view), product.width >= 200, let image = cgImage(from: product),
-            let png = UIImage(cgImage: image).pngData() else { return "" }
+      guard let image = cgImage(from: garment), let png = UIImage(cgImage: image).pngData() else { return "" }
       return "data:image/png;base64," + png.base64EncodedString()
     }
 
@@ -115,23 +130,40 @@ public class KombiqoCutoutModule: Module {
     }
 
     // Cuts the pressed picture out of its backdrop, returns it to the garment's own colour and refuses it
-    // when it would not pass for a product photo.
-    AsyncFunction("finishPress") { (pressed: String, cutout: String, kind: String) -> String in
+    // when it would not pass for a product photo. `strays` says how far it is from the photographed garment: 0 is the same.
+    AsyncFunction("finishPress") { (pressed: String, cutout: String, kind: String, hanger: String?, clips: Bool?) -> [String: Any] in
       guard #available(iOS 17.0, *), let view = GarmentPixels.Kind(rawValue: kind) else { throw CutoutError("Ütüleme iOS 17 veya üzerini gerektirir.") }
       var photo = try pixels(of: loadImage(cutout, longestSide: 768))
       photo.solidify()
-      let picture = try loadImage(pressed, longestSide: 1024)
-      var result = try view == .shoes ? cutGarment(picture, person: false, pair: true, part: .all) : pixels(of: picture)
-      if view == .shoes { result.fillInside(from: try pixels(of: picture)) }
-      guard view == .shoes || result.removeBackdrop(),
-            result.lockColour(to: photo, hung: view == .hung) < GarmentPixels.maximumDrift,
-            let product = result.productPicture(view), let image = cgImage(from: product),
+      let picture = try loadImage(pressed, longestSide: 1024), whole = try pixels(of: picture)
+      var result = whole
+      // Sometimes the studio leaves out the backdrop or the hanger it was asked for. The garment itself is still right then.
+      if view == .shoes || !result.removeBackdrop() {
+        result = try cutGarment(picture, person: false, pair: view == .shoes, part: .all)
+        result.fillInside(from: whole)
+        if result.touchesEdge() { throw CutoutError("Stüdyo görseli yeterince iyi çıkmadı, bu yüzden kullanılmadı.") }
+      }
+      let drift = result.lockColour(to: photo, hung: view == .hung)
+      guard drift < GarmentPixels.maximumDrift,
+            let product = try finished(result, view: view, hanger: hanger, clips: clips ?? false, pose: 0), let image = cgImage(from: product),
             let png = UIImage(cgImage: image).pngData() else {
         throw CutoutError("Stüdyo görseli yeterince iyi çıkmadı, bu yüzden kullanılmadı.")
       }
-      return "data:image/png;base64," + png.base64EncodedString()
+      let strays = abs(photo.contrast() - product.contrast(hung: view == .hung)) + drift
+      return ["image": "data:image/png;base64," + png.base64EncodedString(), "strays": Double(strays)]
     }
   }
+}
+
+/// The finished picture of a cut out garment. Clothes without a hanger are put on ours.
+private func finished(_ garment: GarmentPixels, view: GarmentPixels.Kind, hanger: String?, clips: Bool, pose: Int) throws -> GarmentPixels? {
+  var garment = garment
+  if let hanger, view == .hung, garment.trimmed()?.hook() == nil {
+    if pose > 0 { garment = garment.straightened() }
+    guard let onHanger = garment.hung(on: try pixels(of: loadImage(hanger, longestSide: 512)), clips: clips, loose: pose > 1) else { return nil }
+    garment = onHanger
+  }
+  return garment.productPicture(view, loose: pose > 1)
 }
 
 /// Reads a data URL or a local file, applies its rotation and limits its size.
