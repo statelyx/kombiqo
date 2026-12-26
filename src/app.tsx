@@ -37,10 +37,10 @@ import { atRest } from './at-rest';
 import { AppData, CATEGORIES, Category, DEMO_ITEMS, Garment, Occasion, Outfit, createBackup, emptyData, parseBackup, recommend, removeItem, saveItem, tastes } from './domain';
 import { GarmentArt } from './garment-art';
 import { ErrorBoundary } from './error-boundary';
-import { clearLeftovers, loadData, saveData, takeLoadNotice } from './storage';
+import { loadData, saveData, takeLoadNotice } from './storage';
 import { keepPhoto, persistPhoto } from './photos';
 import { replacePhotos } from './backup-format';
-import { backupFilesAvailable, clearBackupFiles, pickBackup, shareBackupFile } from './backup';
+import { backupFilesAvailable, pickBackup, shareBackupFile } from './backup';
 import { plainMessage } from './cutout-domain';
 import { pressAvailable } from './cutout';
 import { displayed, onShelf, Shown, studioDay, studioPicture, stuck, waiting } from './studio';
@@ -62,7 +62,7 @@ import { greetedOn, setGreeted, setWelcomed, welcomed } from './greeted';
 import { Hold, HoldScroll } from './hold-scroll';
 import { hoursFrom } from './hours';
 import { CityPage } from './city-page';
-import { forgetPlaces } from './location';
+import { forgetEverything } from './sign-out';
 import { useWeather } from './use-weather';
 import { WeekPage } from './week-page';
 import { C, T, applyTheme, themed } from './theme';
@@ -99,8 +99,13 @@ const GarmentCard = React.memo(function GarmentCard({ item, fresh, onSelect }: {
 // The start picture stays until the wardrobe can be shown whole: no half-ready page and no waiting text in between.
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
-export default function App() { return <SafeAreaProvider><ErrorBoundary><Main /></ErrorBoundary></SafeAreaProvider>; }
-function Main() {
+export default function App() { return <SafeAreaProvider><ErrorBoundary><Visits /></ErrorBoundary></SafeAreaProvider>; }
+/** Leaving starts the whole app anew, so that nothing the last person did stays in memory either. */
+function Visits() {
+  const [visit, setVisit] = useState({ number: 0, notice: '' });
+  return <Main key={visit.number} opening={visit.notice} onLeft={notice => setVisit(previous => ({ number: previous.number + 1, notice }))} />;
+}
+function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) => void }) {
   const [data, setData] = useState<AppData>(emptyData);
   const [ready, setReady] = useState(false);
   const [fontsLoaded, fontError] = useFonts(FONTS);
@@ -135,13 +140,13 @@ function Main() {
   const [stageFailed, setStageFailed] = useState(false);
   const [held, setHeld] = useState<Garment | null>(null);
   const [editor, setEditor] = useState<Garment | 'new' | null>(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(opening);
   const [saveError, setSaveError] = useState(false);
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [loadWarning, setLoadWarning] = useState('');
   const [working, setWorking] = useState('');
   const [studio, setStudio] = useState(''), [silent, setSilent] = useState(false), pressed = useRef(new Set<string>()), early = useRef<Set<string>>(undefined);
-  const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; action: () => void } | null>(null);
+  const [confirm, setConfirm] = useState<{ title: string; body: string; label: string; action: () => void; first?: { label: string; action: () => void } } | null>(null);
   const [editProfile, setEditProfile] = useState(false);
   const [restoreError, setRestoreError] = useState('');
   // The welcome: its pages and questions on the first opening, once after the update that brought them, and whenever asked for.
@@ -256,6 +261,7 @@ function Main() {
         await atRest();
         const picture = await studioPicture(item);
         await atRest();
+        if (!mounted.current) return;
         const image = persistPhoto(picture.image);
         if (picture.similar) alike++;
         change({ image, originalImage: item.originalImage ?? item.image, cutout: true, studio: true, similar: picture.similar, brush: [], studioTries: undefined, studioTried: undefined });
@@ -347,25 +353,35 @@ function Main() {
       return true;
     } catch (error) { setRestoreError(error instanceof Error ? error.message : 'Yedek dosyası açılamadı.'); return false; }
   }
-  function deleteEverything() {
-    setPinned(undefined);
-    // Let the confirmation close first: the welcome screen opens as another modal.
-    setTimeout(() => {
-      setData(emptyData()); setWelcome({ seen: false, known: false }); changeTab('today');
-      try { clearBackupFiles(); } catch { /* The system also clears temporary files. */ }
-      void forgetPlaces(); clearLeftovers().catch(() => {});
-    }, 500);
+  /** There is no account: leaving means that this phone forgets the person. The backup is offered first, and the question comes back after it. */
+  function askToLeave(kept = false) {
+    setConfirm({
+      title: kept ? 'Yedeğin sende mi?' : 'Çıkış yapılsın mı?', label: 'Her şeyi sil ve çıkış yap',
+      body: kept ? `${backupFilesAvailable ? 'Yedek dosyasını kaydettiysen' : 'Kopyalanan yedeği güvenli bir yere yapıştırdıysan'} çıkış yapabilirsin. Kaydetmediysen vazgeç: silinenler geri getirilemez.`
+        : 'Kombiqo’da hesap yok; çıkış yapınca kıyafetlerin, fotoğrafların, kombinlerin, planların, profilin, beslenme, ilaç ve vitamin kayıtların bu telefondan silinir, hatırlatmaların kapanır. Uygulama karşılama ekranından yeniden başlar. Bu işlem geri alınamaz.',
+      action: () => { void signOut(); },
+      // The question must be gone before the share sheet opens.
+      first: kept ? undefined : { label: 'Önce yedek al', action: () => next(() => { void (backupFilesAvailable ? exportBackup() : copyBackup()).then(done => { if (done) next(() => askToLeave(true)); }); }) },
+    });
   }
-  async function copyBackup() {
-    try { await Clipboard.setStringAsync(createBackup(data)); setNotice(backupFilesAvailable ? 'Bilgilerin fotoğrafsız olarak panoya kopyalandı.' : 'Yedek panoya kopyalandı. Güvenli bir yere kaydet.'); }
-    catch { setNotice('Yedek kopyalanamadı. Tekrar dene.'); }
+  async function signOut() {
+    // The question closes first, then the app stops saving and showing, so that nothing is written behind the cleaning.
+    await new Promise(resolve => setTimeout(resolve, 500));
+    mounted.current = false; setReady(false);
+    try { onLeft(await forgetEverything() ? '' : 'Bazı geçici dosyalar silinemedi. Tamamen temizlemek için uygulamayı silip yeniden yükleyebilirsin.'); }
+    catch { mounted.current = true; setReady(true); setNotice('Çıkış yapılamadı, hiçbir şey silinmedi. Telefonunda yer açıp yeniden dene.'); }
   }
-  async function exportBackup() {
+  async function copyBackup(): Promise<boolean> {
+    try { await Clipboard.setStringAsync(createBackup(data)); setNotice(backupFilesAvailable ? 'Bilgilerin fotoğrafsız olarak panoya kopyalandı.' : 'Yedek panoya kopyalandı. Güvenli bir yere kaydet.'); return true; }
+    catch { setNotice('Yedek kopyalanamadı. Tekrar dene.'); return false; }
+  }
+  async function exportBackup(): Promise<boolean> {
     setWorking('Yedeğin hazırlanıyor…');
     try {
       const { missing } = await shareBackupFile(data, new Date().toISOString().slice(0, 10));
       setNotice(`Yedek hazırlandı. Paylaşım ekranında bir yere kaydettiğinden emin ol.${missing ? ` ${missing} fotoğraf cihazda bulunamadığı için eklenemedi.` : ''}`);
-    } catch (error) { setNotice(error instanceof Error ? error.message : 'Yedek oluşturulamadı.'); }
+      return true;
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'Yedek oluşturulamadı.'); return false; }
     finally { setWorking(''); }
   }
   function confirmRestore(found: AppData, restore: () => Promise<{ data: AppData; missing: number }>) {
@@ -437,12 +453,12 @@ function Main() {
       </>}
       {tab === 'wellness' && <WellnessPage view={balance} onView={setBalance} value={data.wellness} age={data.profile?.age} body={bodyOf(data)} sex={sexOf(data.profile?.gender)} sport={sport && <OutfitRack parts={partsOf(sport, data.items)} height={112} />} onChange={change => setData(previous => withWellness(previous, change(previous.wellness)))} onConfirm={setConfirm} onNotice={setNotice} onSportOutfit={() => discover({ occasion: 'Spor' })}
         health={<HealthPage value={data.health} until={dosesUntil} onChange={change => setData(previous => ({ ...previous, health: change(previous.health ?? emptyHealth()) }))} onSync={() => setWoken(value => value + 1)} onConfirm={setConfirm} onNotice={setNotice} />} />}
-      {tab === 'profile' && !settings && <ProfilePage data={data} stage={theme.stage} onChange={setData} onEdit={() => setEditProfile(true)} onCity={() => setCities(true)} onColours={() => setColours(true)} onAgain={() => setWelcome({ seen: false, known: true })} onSettings={setSettings} onNumber={what => what === 'saved' ? openOutfits('Kayıtlı') : openWardrobe(what === 'worn' ? 'İçgörü' : 'Parçalarım')} onResetLearned={() => { setData(previous => ({ ...previous, feedback: [] })); setNotice('Öğrenilen beğeniler sıfırlandı.'); }} />}
+      {tab === 'profile' && !settings && <ProfilePage data={data} stage={theme.stage} onChange={setData} onEdit={() => setEditProfile(true)} onCity={() => setCities(true)} onColours={() => setColours(true)} onAgain={() => setWelcome({ seen: false, known: true })} onLeave={() => askToLeave()} onSettings={setSettings} onNumber={what => what === 'saved' ? openOutfits('Kayıtlı') : openWardrobe(what === 'worn' ? 'İçgörü' : 'Parçalarım')} onResetLearned={() => { setData(previous => ({ ...previous, feedback: [] })); setNotice('Öğrenilen beğeniler sıfırlandı.'); }} />}
       {tab === 'profile' && settings && <Settings section={settings} press={!!data.onlinePress} onPress={onlinePress => setData(previous => ({ ...previous, onlinePress }))} online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} report={!!data.weeklyReport} onReport={on => { void changeReport(on).then(done => { if (!done) setNotice('Bildirim izni verilmedi. Telefonunun Ayarlar bölümünden izin verebilirsin.'); }); }} morning={data.morning} onMorning={changeMorning} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => setSettings(undefined)} onNotice={setNotice}
         onExport={exportBackup} onRestoreFile={restoreFromFile} onCopy={copyBackup} onRestoreClipboard={restoreFromClipboard}
         onRestoreHidden={() => { setData(previous => ({ ...previous, rejected: [] })); setNotice('Gizlenen öneriler geri getirildi.'); }}
         onRemoveDemo={() => setConfirm({ title: 'Örnek gardırop kaldırılsın mı?', label: 'Kaldır', body: 'Kendi eklediğin parçalar kalacak. Örnek parçaları içeren kayıtlı kombinler de kaldırılacak.', action: () => setData(previous => previous.items.filter(item => item.demo).reduce((next, item) => removeItem(next, item.id), previous)) })}
-        onDeleteAll={() => setConfirm({ title: 'Tüm verilerin silinsin mi?', label: 'Kalıcı olarak sil', body: 'Kıyafetlerin, fotoğrafların, kombinlerin, planların, profilin, beslenme, ilaç ve vitamin kayıtların bu cihazdan silinecek. Paylaştığın yedek dosyaları etkilenmez. Bu işlem geri alınamaz.', action: deleteEverything })} />}
+        onDeleteAll={() => askToLeave()} />}
     </HoldScroll>
     {notice ? <Pressable onPress={() => setNotice('')} accessibilityRole="button" accessibilityLabel="Bildirimi kapat" style={s.toast}><Text accessibilityLiveRegion="polite" style={s.toastText}>{notice}</Text><Icon name="close" color={C.white} size={18} /></Pressable> : null}
     <View style={s.nav}>{NAV.map(entry => <Pressable key={entry.id} onPress={() => changeTab(entry.id)} accessibilityRole="tab" accessibilityState={{ selected: tab === entry.id }} style={s.navItem}><View style={[s.navIcon, tab === entry.id && s.navIconActive]}><Icon name={entry.icon} color={tab === entry.id ? C.coral : C.muted} size={22} /></View><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[s.navText, tab === entry.id && { color: C.coral }]}>{entry.label}</Text></Pressable>)}</View>
@@ -473,7 +489,7 @@ function Main() {
   {shopping && <ShoppingCheck data={data} onClose={() => setShopping(false)} onWant={item => { setData(previous => saveItem(previous, item)); setShopping(false); showAdded([item], 'Almak istediklerine eklendi. Haftanda ve seyahatinde deneyebilirsin.'); }} />}
   {cities && <CityPage city={data.weatherCity} here={!!data.weatherHere} onClose={() => setCities(false)} onChoose={(weatherCity, here) => { setData(previous => ({ ...previous, weatherCity, weatherHere: here || undefined })); setCities(false); }} />}
   {editor && <GarmentEditor online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} pressAllowed={!!data.onlinePress} onPressAllowed={onlinePress => setData(previous => ({ ...previous, onlinePress }))} item={editor === 'new' ? undefined : editor} onClose={() => setEditor(null)} onSave={saved => { const known = data.items.find(entry => entry.id === saved.id), item = { ...saved, wanted: known ? known.wanted : wish.current || undefined }; setData(previous => saveItem(previous, item)); setEditor(null); if (!known) showAdded([item], `${item.name} gardırobuna eklendi.`); else setNotice(known.category !== item.category ? 'Parçan güncellendi. Kategorisi değiştiği için eski kombinlerinden çıkarıldı.' : 'Parçan güncellendi.'); }} onSaveAll={saved => { const items = saved.map(item => ({ ...item, wanted: wish.current || undefined })); setData(previous => items.reduce(saveItem, previous)); setEditor(null); showAdded(items, items.length > 1 ? `${items.length} parça gardırobuna eklendi.` : `${items[0].name} gardırobuna eklendi.`); if (!data.onlinePress) setTimeout(() => askStudio(items), 500); }} onDelete={editor === 'new' ? undefined : () => { setData(previous => removeItem(previous, editor.id)); setEditor(null); setNotice('Parçan kaldırıldı.'); }} />}
-  <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => setConfirm(null)}><View style={s.backdrop}><View style={s.confirm}><Text style={s.sectionTitle}>{confirm?.title}</Text><Text style={s.body}>{confirm?.body}</Text><Button label={confirm?.label ?? ''} onPress={() => { confirm?.action(); setConfirm(null); }} /><Button secondary label="Vazgeç" onPress={() => setConfirm(null)} /></View></View></Modal>
+  <Modal visible={!!confirm} transparent animationType="fade" onRequestClose={() => setConfirm(null)}><View style={s.backdrop}><View style={s.confirm}><Text style={s.sectionTitle}>{confirm?.title}</Text><Text style={s.body}>{confirm?.body}</Text>{confirm?.first && <Button label={confirm.first.label} icon="archive-outline" onPress={() => { confirm.first?.action(); setConfirm(null); }} />}<Button secondary={!!confirm?.first} label={confirm?.label ?? ''} onPress={() => { confirm?.action(); setConfirm(null); }} /><Button secondary label="Vazgeç" onPress={() => setConfirm(null)} /></View></View></Modal>
   {working ? <View style={[StyleSheet.absoluteFill, s.backdrop]}><View accessibilityViewIsModal accessibilityLiveRegion="polite" style={s.confirm}><ActivityIndicator color={C.coral} /><Text style={[s.body, { textAlign: 'center' }]}>{working} Uygulamayı kapatma.</Text></View></View> : null}
   </SafeAreaView>}
     {welcome && <Welcome {...welcome} data={data} restoreError={restoreError} onSeen={() => { void setWelcomed(); }} onDesign={design => setData(previous => ({ ...previous, design }))} onColor={color => setData(previous => ({ ...previous, color }))} onFinish={finishWelcome} onGone={() => setWelcome(undefined)} onRestore={backupFilesAvailable ? restoreFirst : undefined} />}

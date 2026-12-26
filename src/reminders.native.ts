@@ -78,6 +78,12 @@ export const syncReport = (on: boolean) => inOrder(() => scheduleReport(on));
 /** Makes the phone's schedule match the plan. Returns the last covered dose when not all of them fit. */
 export function syncDoses(health?: Health): Promise<string | undefined> { return inOrder(() => schedule(health)); }
 
+/** Nothing rings any more, and what has already been shown (it may name a medicine) leaves the lock screen. */
+export async function forgetReminders(): Promise<void> {
+  await Promise.all([syncReminder(), syncReport(false), syncMorning(), syncDoses()]);
+  await Notifications.dismissAllNotificationsAsync();
+}
+
 export function onReminderOpened(open: (what: 'outfit' | 'morning' | 'dose' | 'report') => void): () => void {
   const handle = (id?: string) => { const what = !id ? undefined : id === ID ? 'outfit' : id === REPORT ? 'report' : isDose(id) ? 'dose' : isMorning(id) ? 'morning' : undefined; if (!what) return; Notifications.clearLastNotificationResponse(); open(what); };
   handle(Notifications.getLastNotificationResponse()?.notification.request.identifier);

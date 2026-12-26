@@ -9,3 +9,4 @@ export async function syncReport(_on: boolean): Promise<void> {}
 export async function syncDoses(_health?: Health): Promise<string | undefined> { return undefined; }
 export async function remindersAllowed(): Promise<boolean> { return false; }
 export function onReminderOpened(_open: (what: 'outfit' | 'morning' | 'dose' | 'report') => void): () => void { return () => {}; }
+export async function forgetReminders(): Promise<void> {}

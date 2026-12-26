@@ -50,7 +50,7 @@ export function Settings(props: Props) {
     {section === 'data' && <View style={f.panel}><Text style={f.title}>Verilerim</Text>
       {props.hiddenCount > 0 && <Action label={`${props.hiddenCount} gizlenen öneriyi geri getir`} onPress={props.onRestoreHidden} />}
       {props.hasDemo && <Action label="Örnek parçaları kaldır" onPress={props.onRemoveDemo} />}
-      <Action label="Tüm verilerimi sil" onPress={props.onDeleteAll} /><Text style={f.muted}>Kıyafetlerin, fotoğrafların, kombinlerin, planların, profilin, beslenme, ilaç ve vitamin kayıtların bu cihazdan silinir.</Text></View>}
+      <Action label="Tüm verilerimi sil" onPress={props.onDeleteAll} /><Text style={f.muted}>Kıyafetlerin, fotoğrafların, kombinlerin, planların, profilin, beslenme, ilaç ve vitamin kayıtların bu cihazdan silinir. Profil’deki “Çıkış yap” ile aynı işi yapar.</Text></View>}
     <Text style={[f.muted, { textAlign: 'center' }]}>Kombiqo {version}</Text>
   </>;
 }

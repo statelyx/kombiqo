@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { beforeEach, expect, it, vi } from 'vitest';
-const n = vi.hoisted(() => ({ granted: true, scheduleNotificationAsync: vi.fn(), cancelScheduledNotificationAsync: vi.fn(), getAllScheduledNotificationsAsync: vi.fn(async () => [] as { identifier: string }[]) }));
+const n = vi.hoisted(() => ({ granted: true, scheduleNotificationAsync: vi.fn(), cancelScheduledNotificationAsync: vi.fn(), dismissAllNotificationsAsync: vi.fn(), getAllScheduledNotificationsAsync: vi.fn(async () => [] as { identifier: string }[]) }));
 vi.mock('expo-notifications', () => ({
   ...n, setNotificationHandler: () => {}, setNotificationChannelAsync: async () => {}, getPermissionsAsync: async () => ({ granted: n.granted }),
   AndroidImportance: { DEFAULT: 3, HIGH: 4 }, SchedulableTriggerInputTypes: { DAILY: 'daily', WEEKLY: 'weekly', DATE: 'date' },
@@ -8,7 +8,7 @@ vi.mock('expo-notifications', () => ({
 import { emptyHealth, saveMedicine, stamp } from '../src/health';
 import { morningCalls } from '../src/morning';
 import { REMINDER_LIMIT } from '../src/health';
-import { syncDoses, syncMorning, syncReminder, syncReport } from '../src/reminders.native';
+import { forgetReminders, syncDoses, syncMorning, syncReminder, syncReport } from '../src/reminders.native';
 beforeEach(() => { vi.clearAllMocks(); n.granted = true; });
 it('schedules one daily reminder under a fixed identifier', async () => {
   await syncReminder(21);
@@ -60,4 +60,13 @@ it('tells of the weekly report on Sunday evening without a sound, and stops when
   expect(n.scheduleNotificationAsync.mock.calls[0][0]).toMatchObject({ identifier: 'kombiqo-karne', content: { sound: false }, trigger: { type: 'weekly', weekday: 1, hour: 20, minute: 0 } });
   await syncReport(false);
   expect(n.cancelScheduledNotificationAsync).toHaveBeenCalledWith('kombiqo-karne');
+});
+it('forgets every kind of reminder and what was already shown', async () => {
+  const ids = ['kombiqo-doz-d-0-0900', 'kombiqo-sabah-3'];
+  n.getAllScheduledNotificationsAsync.mockResolvedValue(ids.map(identifier => ({ identifier })));
+  await forgetReminders();
+  const gone = n.cancelScheduledNotificationAsync.mock.calls.map(([id]) => id);
+  for (const id of ['kombiqo-tomorrow', 'kombiqo-karne', ...ids]) expect(gone).toContain(id);
+  expect(n.dismissAllNotificationsAsync).toHaveBeenCalled();
+  expect(n.scheduleNotificationAsync).not.toHaveBeenCalled();
 });
