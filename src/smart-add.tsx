@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Switch } from './controls';
 import { SafePage } from './safe-page';
 import { Analysis, hasAnalysis } from './analysis-domain';
 import { analyzePhoto, AnalysisResult, onlineAnalysisAvailable, onlineDisclosure } from './analysis';
@@ -44,7 +45,7 @@ export function SmartAdd({ photo, disabled, online, onOnline, onApply }: { photo
   return <View style={s.panel}>
     <Text style={s.title}>Daha ayrıntılı incele</Text>
     <Text style={s.body}>Tarz, kesim ve kullanım önerisi de al. İzin verirsen yeni parçalarda kendiliğinden yapılır.</Text>
-      {onlineAnalysisAvailable ? <View><View style={s.row}><Text style={s.body}>Çevrimiçi incelemeye izin ver</Text><Switch accessibilityLabel="Çevrimiçi fotoğraf incelemesine izin ver" value={online} onValueChange={onOnline} trackColor={{ true: C.track }} /></View><Text style={s.small}>{onlineDisclosure} Seçimini Ayarlar’dan değiştirebilirsin.</Text></View> : null}
+      {onlineAnalysisAvailable ? <View><View style={s.row}><Text style={s.body}>Çevrimiçi incelemeye izin ver</Text><Switch accessibilityLabel="Çevrimiçi fotoğraf incelemesine izin ver" value={online} onValueChange={onOnline} /></View><Text style={s.small}>{onlineDisclosure} Seçimini Ayarlar’dan değiştirebilirsin.</Text></View> : null}
       <Pressable accessibilityRole="button" disabled={!photo || disabled || !online} onPress={() => { void scan(); }} style={[s.button, (!photo || disabled || !online) && { opacity: .4 }]}><Text style={s.white}>Fotoğrafı incele</Text></Pressable>
     <Modal visible={phase !== 'idle'} animationType="fade" onRequestClose={close}>
       <SafePage><ScrollView contentContainerStyle={s.content}>

@@ -18,7 +18,7 @@ export function compactForecast(body, now, expiresAt) {
   const hours = (body?.properties?.timeseries ?? []).map(entry => {
     const details = entry.data?.instant?.details;
     const next = entry.data?.next_1_hours ?? entry.data?.next_6_hours;
-    return { time: entry.time, temperature: details?.air_temperature, wind: details?.wind_speed, rain: (next?.details?.precipitation_amount ?? 0) > 0.1 };
+    return { time: entry.time, temperature: details?.air_temperature, wind: details?.wind_speed, rain: (next?.details?.precipitation_amount ?? 0) > (entry.data?.next_1_hours ? 0.1 : 0.5) };
   }).filter(entry => Number.isFinite(entry.temperature) && Number.isFinite(entry.wind) && Number.isFinite(Date.parse(entry.time)));
   if (!hours.length) throw new Error('invalid forecast');
   return { hours, fetchedAt: new Date(now).toISOString(), expiresAt };

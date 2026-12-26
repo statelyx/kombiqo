@@ -1,5 +1,5 @@
 import { AppData, Occasion, Outfit, recommend, tastes } from './domain';
-import { DayPlan, Forecast, seasonBonus, weatherForPlan } from './day-planner';
+import { DayPlan, Forecast, hoursOver, seasonBonus, weatherForPlan } from './day-planner';
 import { climateOf, Place, PLACES } from './places';
 import { traits } from './stylist';
 
@@ -17,7 +17,7 @@ function weatherOn(trip: Trip, date: string, forecast?: Forecast, now = Date.now
   if (forecast) {
     const plan = { date, time: '08:00', endTime: '21:00' } as DayPlan, found = weatherForPlan(forecast, plan, now);
     if (found) {
-      const from = Date.parse(`${date}T08:00:00+03:00`), degrees = forecast.hours.filter(hour => Date.parse(hour.time) >= from && Date.parse(hour.time) <= from + 13 * 3600000).map(hour => hour.temperature);
+      const degrees = hoursOver(forecast, plan).map(hour => hour.temperature);
       return { low: Math.round(Math.min(...degrees)), high: Math.round(Math.max(...degrees)), rain: found.rain, source: 'forecast' };
     }
   }

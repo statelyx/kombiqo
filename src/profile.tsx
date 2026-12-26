@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { TextInput } from './controls';
 import { SafePage } from './safe-page';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Profile, toggleValue, validateAge } from './domain';

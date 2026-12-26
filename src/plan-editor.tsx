@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Switch, TextInput } from './controls';
 import { calendarChoices, CalendarChoice } from './calendar-access';
 import { AppData, OCCASIONS, Occasion, Outfit } from './domain';
 import { CITIES, DayPlan, dayOutfits, Forecast, planRange, turkeyDate, Weather, weatherForPlan } from './day-planner';

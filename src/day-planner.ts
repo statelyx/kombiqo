@@ -31,12 +31,23 @@ export function dayOutfits(data: AppData, plan: DayPlan): Outfit[] {
 }
 /** `lat` and `lon` say where it is for, so that day and night follow the sun of that place. */
 export type Forecast = { fetchedAt: string; expiresAt: string; lat?: number; lon?: number; hours: { time: string; temperature: number; wind: number; rain: boolean }[] };
+const STEP = 6 * 3600000;
+/**
+ * The part of the forecast that covers a plan from start to end; empty when it does not reach that far or has holes.
+ * After about two days the forecast goes on in steps of six hours, so the entries around the plan count too.
+ */
+export function hoursOver(forecast: Forecast, plan: Pick<DayPlan, 'date' | 'time' | 'endTime'>): Forecast['hours'] {
+  const { start, end } = planRange(plan), at = (hour: Forecast['hours'][number]) => Date.parse(hour.time);
+  const within = forecast.hours.filter(hour => at(hour) >= +start - 3600000 && at(hour) <= +end);
+  if (!within.length || at(within[0]) > +start) within.unshift(...forecast.hours.filter(hour => at(hour) <= +start).slice(-1));
+  if (!within.length || at(within[within.length - 1]) < +end - 3600000) within.push(...forecast.hours.filter(hour => at(hour) > +end).slice(0, 1));
+  const whole = within.length > 0 && at(within[0]) <= +start && at(within[within.length - 1]) >= +end - 3600000;
+  return whole && within.every((hour, i) => !i || at(hour) - at(within[i - 1]) <= STEP) ? within : [];
+}
 export function weatherForPlan(forecast: Forecast, plan: DayPlan, now = Date.now()): Weather | undefined {
   if (!Number.isFinite(Date.parse(forecast.expiresAt)) || Date.parse(forecast.expiresAt) <= now) return;
-  const { start, end } = planRange(plan);
-  const hours = forecast.hours.filter(hour => Date.parse(hour.time) >= +start - 3600000 && Date.parse(hour.time) <= +end);
-  if (!hours.length || Date.parse(hours[0].time) > +start || Date.parse(hours[hours.length - 1].time) < +end - 3600000) return;
-  if (hours.some((hour, i) => i > 0 && Date.parse(hour.time) - Date.parse(hours[i - 1].time) > 3600000)) return;
+  const hours = hoursOver(forecast, plan);
+  if (!hours.length) return;
   return { temperature: Math.round(Math.min(...hours.map(hour => hour.temperature))), wind: Math.max(...hours.map(hour => hour.wind)), rain: hours.some(hour => hour.rain), source: 'forecast', fetchedAt: forecast.fetchedAt, expiresAt: forecast.expiresAt };
 }
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Switch, TextInput } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { analyzePhoto, onlineAnalysisAvailable } from './analysis';
@@ -256,7 +257,7 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
               <SelectList row label="Örtücülük" options={['Belirtilmedi', 'Örtücü', 'Açık']} values={[coverage]} onChange={([value]) => setCoverage(value ?? 'Belirtilmedi')} />
               <SelectList row label="Fon" options={['Krem', 'Taş', 'Şeffaf']} values={[backdrop]} onChange={([value]) => setBackdrop(value ?? 'Krem')} />
             </View>
-            <View style={[s.row, { minHeight: 56 }]}><Text style={[p.text, { flex: 1 }]}>Kirli sepetinde, önerilerde kullanma</Text><Switch accessibilityLabel="Kirli sepetinde" value={laundry} onValueChange={setLaundry} trackColor={{ true: C.track }} /></View>
+            <View style={[s.row, { minHeight: 56 }]}><Text style={[p.text, { flex: 1 }]}>Kirli sepetinde, önerilerde kullanma</Text><Switch accessibilityLabel="Kirli sepetinde" value={laundry} onValueChange={setLaundry} /></View>
             {!problem && <><Text style={p.label}>{photo ? 'Başka bir görselle değiştir' : 'Görsel ekle'}</Text>{sources}</>}
             {!!original && cutoutAvailable && <View style={{ marginTop: 10 }}><Big secondary label="Görseli yeniden hazırla" icon="refresh-outline" onPress={() => { void prepare(original, part); }} /></View>}
             {!!photo && <View style={{ marginTop: 10 }}><Big secondary label="Kenarları fırçayla düzelt" icon="brush-outline" onPress={() => setBrushOpen(true)} /></View>}

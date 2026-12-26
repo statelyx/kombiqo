@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Switch, TextInput } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { TimeField } from './clock';
 import { Action, Chip } from './feature-ui';
@@ -116,7 +117,7 @@ function MedicineForm({ item, others, onClose, onSave, onRemove }: { item?: Medi
     {limited && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><TextInput accessibilityLabel={left ? 'Kaç gün daha' : 'Kaç gün'} value={length} onChangeText={text => { setLength(text); setError(''); }} keyboardType="number-pad" maxLength={3} style={[f.input, { width: 84, textAlign: 'center' }]} /><Text style={f.text}>{left ? 'gün daha' : 'gün'}</Text></View>}</>}
     <Text style={label()}>Bir seferde ne kadar? · isteğe bağlı</Text><TextInput accessibilityLabel="Bir seferde ne kadar" value={amount} onChangeText={setAmount} placeholder="Reçetende yazan, örneğin 1 tablet" placeholderTextColor={C.muted} returnKeyType="done" maxLength={40} style={f.input} />
     <View style={{ flexDirection: 'row', gap: 5 }}>{FOODS.map(entry => <Small key={entry} name={entry} on={food === entry} onPress={() => setFood(entry)} />)}</View>
-    {remindersAvailable && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, marginTop: 6 }}><View style={{ flex: 1 }}><Text style={[f.text, { fontWeight: '600' }]}>Saati gelince hatırlat</Text><Text style={f.muted}>Bildirimde adı görünür.</Text></View><Switch accessibilityLabel="Saati gelince hatırlat" value={remind} onValueChange={setRemind} trackColor={{ true: C.track }} /></View>}
+    {remindersAvailable && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, marginTop: 6 }}><View style={{ flex: 1 }}><Text style={[f.text, { fontWeight: '600' }]}>Saati gelince hatırlat</Text><Text style={f.muted}>Bildirimde adı görünür.</Text></View><Switch accessibilityLabel="Saati gelince hatırlat" value={remind} onValueChange={setRemind} /></View>}
     {first && <View style={[f.panel, { flexDirection: 'row', alignItems: 'center' }]}><Tile icon={ICON[kind]} large /><View style={{ flex: 1 }}><Text style={[f.text, { fontWeight: '600' }]}>{scheduleText({ days: [...days].sort(), times: [...times].sort(), dates: draft.dates && [...dates].sort() })}</Text><Text style={f.muted}>Sıradaki doz: {moment(first, today)}</Text>{!!last && <Text style={f.muted}>Son doz: {moment(last, today)}</Text>}</View></View>}
     {item && <Action label="Programdan çıkar" onPress={() => onRemove(item)} />}
   </Sheet>;

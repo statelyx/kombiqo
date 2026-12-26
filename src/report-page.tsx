@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Switch } from './controls';
 import { exportBoard } from './board-export';
 import type { AppData, Garment, Outfit } from './domain';
 import { turkeyDate } from './day-planner';

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Switch } from './controls';
 import { AppData, Garment, Outfit, recommend, tastes } from './domain';
 import { GOOD, heard, shadeOf, suitOf } from './colouring';
 import { prettyDate } from './day-date';

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Keyboard, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { TextInput } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinkHandle, LinkView } from './link-view';
 import { Big, RoundButton, s as p } from './page-ui';

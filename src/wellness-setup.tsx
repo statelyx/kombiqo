@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { TextInput } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AVOID, AvoidId } from './avoid';
 import { TimeField } from './clock';

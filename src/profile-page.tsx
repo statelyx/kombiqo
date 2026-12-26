@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Switch } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppData, Fit, OCCASIONS, Occasion, Profile, STYLES, Style, styleAffinity } from './domain';
 import { BRANDS } from './brands';

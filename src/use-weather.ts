@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import type { Forecast } from './day-planner';
 import { justLocated, lastHere, loadPlaces, locate, PlaceError, placeNamed } from './location';
 import type { Place } from './cities';
-import { fetchWeather } from './weather-client';
+import { fetchWeather, lastWeather } from './weather-client';
 
 /** Why there is no weather: no connection or service, no permission, or the phone does not know where it is. */
 export type WeatherProblem = 'net' | 'denied' | 'unknown';
@@ -23,7 +23,8 @@ export function useWeather(ready: boolean, city: string | undefined, here: boole
     let active = true, busy = false, failures = 0, due = 0;
     setState({});
     if (!ready || (!here && !wanted)) { run.current = async () => {}; return; }
-    const show = async (place: Place) => { const forecast = await fetchWeather(place); if (active) setState({ forecast }); return forecast; };
+    // The last forecast is there at once, so the outfit of the day does not change under the person's eyes a moment later.
+    const show = async (place: Place) => { const last = await lastWeather(place); if (active && last) setState(now => now.forecast ? now : { forecast: last }); const forecast = await fetchWeather(place); if (active) setState({ forecast }); return forecast; };
     const load = async () => {
       if (busy || !active) return;
       busy = true;

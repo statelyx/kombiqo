@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { TextInput } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
@@ -47,7 +48,7 @@ export function WellnessPage({ view, onView, sport, health, value, age, body, se
     {health}
   </>;
   if (!value) return <>
-    <Heading title="Dengeni bul" body="Üstündeki kadar, kendini nasıl hissettiğin de önemli." />
+    <Heading title="Dengem" body="Üstündeki kadar, kendini nasıl hissettiğin de önemli." />
     <Segments options={SHORT_VIEWS} value="Bugün" onChange={onView} />
     <View style={[f.panel, { backgroundColor: C.warmPanel, borderRadius: T.r(25), marginTop: 22 }]}>
       <Text style={[f.title, T.title(30)]}>{'Boyun, kilon, hedefin.\nGerisini birlikte planlayalım.'}</Text>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafePage } from './safe-page';
@@ -9,7 +9,9 @@ export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /** The title of a tab. What belongs to the whole tab, such as adding, sits on its right. */
 export function PageHead({ kicker, title, children }: { kicker?: string; title: string; children?: React.ReactNode }) {
-  return <View style={s.head}><View style={{ flex: 1 }}>{!!kicker && <Text style={s.kicker}>{kicker}</Text>}<Text accessibilityRole="header" style={[T.title(34), { color: C.ink }]}>{title}</Text></View>{children}</View>;
+  const narrow = useWindowDimensions().width < 350;
+  // One word never breaks in two: it gets smaller instead, also with large text on the phone.
+  return <View style={s.head}><View style={{ flex: 1 }}>{!!kicker && <Text style={s.kicker}>{kicker}</Text>}<Text accessibilityRole="header" numberOfLines={title.includes(' ') ? undefined : 1} adjustsFontSizeToFit={!title.includes(' ')} style={[T.title(narrow ? 27 : 34), { color: C.ink }]}>{title}</Text></View>{children}</View>;
 }
 export function RoundButton({ icon, label, onPress, filled = false, count = 0 }: { icon: IconName; label: string; onPress: () => void; filled?: boolean; /** Shown as a small number on its corner. */ count?: number }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => [s.round, filled && { backgroundColor: C.coral, borderColor: C.coral }, pressed && { opacity: .7 }]}><Ionicons name={icon} size={filled ? 25 : 20} color={filled ? C.white : C.ink} />{count > 0 && <View style={s.count}><Text style={s.countText}>{count}</Text></View>}</Pressable>;
