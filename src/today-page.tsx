@@ -5,7 +5,7 @@ import { AppData, Garment, Outfit } from './domain';
 import { DailyOutfit, DayWeather } from './daily';
 import { DayPlan, turkeyDate, upcoming } from './day-planner';
 import { HourlyWeather } from './hourly-weather';
-import { Hour, outlook } from './hours';
+import { Hour, isNight, outlook } from './hours';
 import type { Look } from './look';
 import { Big, Line, PageHead, Section, s } from './page-ui';
 import { OutfitRack } from './outfit-rack';
@@ -38,7 +38,7 @@ export function TodayPage({ data, daily, weather, hours, look, start, ...on }: P
   return <>
     <PageHead kicker={now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' })} title={worn ? 'Bugün tamam.' : outfit ? 'Bugün hazır.' : 'Güne başlayalım.'}>
       <Pressable accessibilityRole="button" accessibilityLabel={weather ? `${weather.label}. Şehrini değiştir` : 'Hava için şehrini seç'} onPress={on.onCity} style={{ alignItems: 'flex-end', minHeight: 44, justifyContent: 'center' }}>
-        {weather ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name={weather.rain ? 'rainy-outline' : 'partly-sunny-outline'} size={22} color={C.ink} /><Text style={[T.title(22), { color: C.ink }]}>{weather.temperature}</Text></View><Text style={s.muted}>{data.weatherCity}</Text></>
+        {weather ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name={weather.rain ? 'rainy-outline' : hours[0] && isNight(hours[0].time) ? 'moon-outline' : 'partly-sunny-outline'} size={22} color={C.ink} /><Text style={[T.title(22), { color: C.ink }]}>{weather.temperature}</Text></View><Text style={s.muted}>{data.weatherCity}</Text></>
           : data.weatherCity === undefined ? <><Ionicons name="partly-sunny-outline" size={22} color={C.coral} /><Text style={s.link}>Şehrini seç</Text></> : data.weatherCity ? <Text style={s.muted}>{data.weatherCity}</Text> : null}
       </Pressable>
     </PageHead>
