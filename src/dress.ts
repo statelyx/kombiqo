@@ -86,19 +86,20 @@ export function dress(worn: Worn[], beside = false): Figure {
     if (covered) { put(robe, robe.cloth, place, '-upper', { left: -INSIDE, top: place.top, wide: 2 * INSIDE, tall: half }); put(robe, robe.cloth, place, '', { ...place, top: place.top + half - .01, tall: place.tall - half + .01 }); } else put(robe, robe.cloth, place);
     spot(robe, place); hem = place.top + place.tall;
   }
-  if (covered && top) { wearTop(); wearLegs(); } else { if (top) waist = Math.min(WAIST, neck(top) + low(top.cloth) * size(top) - .1); wearLegs(); wearTop(); }
-  if (openShirt) {
+  const wearOpenShirt = () => {
+    if (!openShirt) return;
     const open = openShirt.cloth.open!, place = box(open, 1.02, shirtTop);
     if (outer?.cloth.back) {
-      // Under a jacket its two edges stand closer together, or only one of them would show beside the lapels.
-      const tall = Math.min(place.tall, hemOfJacket - .2 - place.top);
-      for (const side of [-1, 1]) put(openShirt, open, { ...place, left: place.left - side * .09 }, side < 0 ? '-left' : '', { left: side < 0 ? -INSIDE : 0, top: place.top, wide: INSIDE, tall });
+      // Under a jacket its two edges stand closer together, or only one of them would show beside the lapels. Their ends go into the trousers.
+      const tall = Math.min(place.tall, (legs ? waist + .08 : hemOfJacket - .2) - place.top);
+      for (const side of [-1, 1]) put(openShirt, open, { ...place, left: place.left - side * .05 }, side < 0 ? '-left' : '', { left: side < 0 ? -INSIDE : 0, top: place.top, wide: INSIDE, tall });
       for (const left of [-INSIDE, .1]) spot(openShirt, { left, top: place.top, wide: INSIDE - .1, tall });
     } else {
       put(openShirt, open, place);
       spot(openShirt, { ...place, wide: -.3 - place.left }); spot(openShirt, { ...place, left: .3, wide: place.left + place.wide - .3 });
     }
-  }
+  };
+  if (covered && top) { wearTop(); if (outer?.cloth.back) wearOpenShirt(); wearLegs(); if (!outer?.cloth.back) wearOpenShirt(); } else { if (top) waist = Math.min(WAIST, neck(top) + low(top.cloth) * size(top) - .1); wearLegs(); wearTop(); }
   if (outer?.cloth.back) {
     const place = put(outer, outer.cloth, box(outer.cloth, jacketSize, jacketTop)), edge = openShirt ? INSIDE : .28;
     spot(outer, { ...place, wide: -edge - place.left }); spot(outer, { ...place, left: edge, wide: place.left + place.wide - edge });
