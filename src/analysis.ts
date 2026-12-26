@@ -12,7 +12,7 @@ export const onlineDisclosure = `Açıkken eklediğin kıyafetin arka planı sil
 export type AnalysisResult = { fields: Analysis; source: 'device' | 'online'; fallback: boolean };
 const cache = new Map<string, AnalysisResult>();
 
-export async function analyzePhoto(source: string, online: boolean, signal: AbortSignal): Promise<AnalysisResult> {
+export async function analyzePhoto(source: string, online: boolean, signal: AbortSignal, /** Gets what the phone itself saw, before the online answer. */ early?: (result: AnalysisResult) => void): Promise<AnalysisResult> {
   const key = `${online}:${source}`;
   if (signal.aborted) throw new Error('cancelled');
   const cached = cache.get(key); if (cached) return cached;
@@ -21,6 +21,7 @@ export async function analyzePhoto(source: string, online: boolean, signal: Abor
   if (signal.aborted) throw new Error('cancelled');
   let result: AnalysisResult = { fields: local, source: 'device', fallback: online };
   if (online && onlineAnalysisAvailable) {
+    early?.({ ...result, fallback: false });
     const controller = new AbortController();
     const cancel = () => controller.abort(); signal.addEventListener('abort', cancel);
     const timeout = setTimeout(cancel, 12000);

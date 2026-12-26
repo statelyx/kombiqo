@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Text, View } from 'react-native';
 import { TextInput } from './controls';
-import { locate, PlaceError } from './location';
+import { allowLocation, lastHere, loadPlaces, locate, PlaceError } from './location';
 import { Big, FullPage, Line, s } from './page-ui';
 import { CITIES } from './cities';
 import { C, T } from './theme';
@@ -14,8 +14,14 @@ type Props = { city?: string; here: boolean; onChoose: (city: string, here: bool
 export function CityPage({ city, here, onChoose, onClose }: Props) {
   const [query, setQuery] = useState(''), [busy, setBusy] = useState(false), [problem, setProblem] = useState<'denied' | 'unknown' | 'service'>();
   const needle = plain(query.trim()), found = CITIES.filter(entry => plain(entry.name).startsWith(needle) || (needle.length > 2 && plain(entry.name).includes(needle)));
+  // Asked before anyone taps, so that the answer is there.
+  useEffect(() => { void anyPlaceWorks(); }, []);
   async function takeHere() {
     if (busy) return;
+    await loadPlaces();
+    const last = lastHere();
+    // Where the phone was last is enough to go on with; where it is now follows on its own.
+    if (last && await allowLocation()) { onChoose(last.name, true); return; }
     setBusy(true); setProblem(undefined);
     if (!await anyPlaceWorks()) { setProblem('service'); setBusy(false); return; }
     try { onChoose((await locate(true)).name, true); }

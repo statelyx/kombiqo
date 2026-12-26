@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-const m = vi.hoisted(() => ({ saveData: vi.fn(), clearLeftovers: vi.fn(), forgetPlaces: vi.fn(), forgetReminders: vi.fn(), syncWidget: vi.fn(), removeAllPhotos: vi.fn(), forgetSmallPhotos: vi.fn(), clearBackupFiles: vi.fn() }));
-vi.mock('../src/storage', () => m); vi.mock('../src/location', () => m); vi.mock('../src/reminders', () => m); vi.mock('../src/widget', () => m);
+const m = vi.hoisted(() => ({ saveData: vi.fn(), clearLeftovers: vi.fn(), forgetPlaces: vi.fn(), forgetWeather: vi.fn(), forgetReminders: vi.fn(), syncWidget: vi.fn(), removeAllPhotos: vi.fn(), forgetSmallPhotos: vi.fn(), clearBackupFiles: vi.fn() }));
+vi.mock('../src/storage', () => m); vi.mock('../src/location', () => m); vi.mock('../src/weather-client', () => m); vi.mock('../src/reminders', () => m); vi.mock('../src/widget', () => m);
 vi.mock('../src/photos', () => m); vi.mock('../src/small-photo', () => m); vi.mock('../src/backup', () => m);
 import { emptyData } from '../src/domain';
 import { forgetEverything } from '../src/sign-out';

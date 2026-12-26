@@ -22,6 +22,8 @@ export async function loadData(): Promise<AppData> {
   savedPhotos = new Set(photosOf(read.data));
   return read.data;
 }
+/** The record as it is, for work behind the app's back: nothing is kept in mind or repaired. */
+export const peekData = async (): Promise<AppData> => readStored(await AsyncStorage.getItem(KEY)).data;
 let pending = Promise.resolve();
 export function saveData(data: AppData) {
   const write = pending.catch(() => {}).then(async () => {

@@ -4,8 +4,8 @@ import { isNight } from './hours';
 import { Look, lookFor } from './look';
 
 export type DayWeather = { label: string; temperature: string; rain: boolean; low: number; wind: number; /** What is left of the day is dark. */ night?: boolean };
-export type DailyOutfit = { date: Date; outfit: Outfit; items: Garment[]; weather?: DayWeather };
-type Day = { date: Date; turn: number; outfit?: Outfit; weather?: DayWeather };
+export type DailyOutfit = { date: Date; outfit: Outfit; items: Garment[]; weather?: DayWeather; /** The weather the outfit was chosen for, when a newer forecast came since. */ chosenFor?: DayWeather };
+type Day = Omit<DailyOutfit, 'outfit' | 'items'> & { turn: number; outfit?: Outfit };
 export const dailyOccasion = (data: AppData): Occasion => data.profile?.occasions?.[0] ?? 'Günlük';
 
 const DAY = 86400000;
@@ -51,23 +51,24 @@ function planDays(data: AppData, now: Date, forecast: Forecast | undefined, days
     const date = day ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + day) : now;
     const turn = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY);
     const plan = planFor(data, date, now);
-    const weather = forecast && data.weatherCity ? weatherForPlan(forecast, plan, now.getTime()) : undefined;
+    const seen = (from?: Forecast, at = plan) => { const found = from && data.weatherCity ? weatherForPlan(from, at) : undefined; return found && { found, day: describe(from!, at, found) }; };
+    const shown = seen(forecast), chosen = forecast?.chosenWith, basis = chosen ? seen(chosen.forecast, planFor(data, date, new Date(chosen.at))) ?? shown : shown;
     let outfit = settledOutfit(data, plan.date, now);
     if (!outfit) {
-      const ideas = ideasFor(plan.date, weather), start = ideas.length ? turn % Math.min(7, ideas.length) : 0;
+      const ideas = ideasFor(plan.date, basis?.found), start = ideas.length ? turn % Math.min(7, ideas.length) : 0;
       const order = [...ideas.slice(start), ...ideas.slice(0, start)], top = upper(before);
       outfit = order.find(idea => !used.has(idea.id) && upper(idea) !== top && idea.direction !== before?.direction) ?? order.find(idea => !used.has(idea.id) && upper(idea) !== top)
         ?? order.find(idea => !used.has(idea.id)) ?? order.find(idea => idea.id !== before?.id) ?? order[0];
     }
     if (outfit) used.add(outfit.id);
     before = outfit;
-    return { date, turn, outfit, weather: weather && forecast && describe(forecast, plan, weather) };
+    return { date, turn, outfit, weather: shown?.day, chosenFor: basis?.day };
   });
 }
 const itemsOf = (data: AppData, outfit?: Outfit) => outfit?.itemIds.flatMap(id => data.items.find(item => item.id === id) ?? []) ?? [];
 
 export function dailyOutfits(data: AppData, now: Date, forecast?: Forecast, days = 7, options?: WeekOptions): DailyOutfit[] {
-  return planDays(data, now, forecast, days, options).flatMap(({ date, outfit, weather }) => outfit ? [{ date, outfit, items: itemsOf(data, outfit), weather }] : []);
+  return planDays(data, now, forecast, days, options).flatMap(({ date, outfit, weather, chosenFor }) => outfit ? [{ date, outfit, items: itemsOf(data, outfit), weather, chosenFor }] : []);
 }
 
 // What the widget shows: the tones of the day's outfit and what the weather asks for.

@@ -3,43 +3,66 @@ import { DEFAULT_ANALYSIS_URL } from './analysis-config';
 import { Forecast } from './day-planner';
 import type { Place } from './cities';
 
-const PREFIX = 'kombiqo-weather:', SERVE_OLD = 12 * 3600000, KEEP = 12;
-/** What this phone fetched last, while that still says something about now. */
-export async function lastWeather(place: Place): Promise<Forecast | undefined> {
-  try {
-    const found = JSON.parse(await AsyncStorage.getItem(`${PREFIX}${place.lat},${place.lon}`) ?? 'null') as Forecast | null;
-    if (!found || !Array.isArray(found.hours) || !(Date.now() - Date.parse(found.fetchedAt) < SERVE_OLD)) return undefined;
-    return { ...found, lat: place.lat, lon: place.lon, expiresAt: new Date(Math.max(Date.now() + 600000, Date.parse(found.expiresAt))).toISOString() };
-  } catch { return undefined; }
+const PREFIX = 'kombiqo-weather:', KEEP = 12, NEW = 3 * 3600000;
+const keyOf = (place: Pick<Place, 'lat' | 'lon'>) => `${place.lat},${place.lon}`;
+// What this phone fetched last, by place. It is read once behind the start picture, so that no page ever waits for the weather.
+const kept = new Map<string, Forecast>(), asking = new Map<string, Promise<Forecast>>(), told = new Set<() => void>();
+let loading: Promise<void> | undefined;
+
+const usable = (value: any): value is Forecast => Array.isArray(value?.hours) && value.hours.length > 0 && Number.isFinite(Date.parse(value.expiresAt)) && Number.isFinite(Date.parse(value.fetchedAt))
+  && value.hours.every((hour: any) => Number.isFinite(hour?.temperature) && Number.isFinite(hour.wind) && Number.isFinite(Date.parse(hour.time)) && typeof hour.rain === 'boolean');
+export function loadWeather(): Promise<void> {
+  return loading ??= (async () => {
+    const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(PREFIX));
+    for (const [key, text] of await AsyncStorage.multiGet(keys)) {
+      const at = key.slice(PREFIX.length), [lat, lon] = at.split(',').map(Number);
+      try { const found = JSON.parse(text ?? 'null'); if (usable(found) && !kept.has(at)) kept.set(at, { ...found, lat, lon }); } catch { /* One broken forecast must not cost the others. */ }
+    }
+  })().catch(() => {});
 }
-/** The current forecast of a place. Without a connection, the one this phone fetched in the last hours. */
+export function forgetWeather() { kept.clear(); }
+/** The last forecast this phone fetched for a place, at once and without a connection. It counts until its last hour has passed; `fetchedAt` says how old it is. */
+export function lastWeather(place: Pick<Place, 'lat' | 'lon'>): Forecast | undefined {
+  const found = kept.get(keyOf(place));
+  return found && Date.parse(found.hours[found.hours.length - 1].time) > Date.now() ? found : undefined;
+}
+/** Calls `tell` whenever a newer forecast arrived, whoever asked for it. */
+export function onWeather(tell: () => void) { told.add(tell); return () => { told.delete(tell); }; }
+
+const current = (found?: Forecast) => !!found && Date.parse(found.expiresAt) > Date.now() && Math.abs(Date.now() - Date.parse(found.fetchedAt)) < NEW;
+/** Makes sure the newest forecast of a place is here. It fails without a connection: then `lastWeather` still has the earlier one. */
 export async function fetchWeather(place: Place): Promise<Forecast> {
-  const key = `${PREFIX}${place.lat},${place.lon}`, at = { lat: place.lat, lon: place.lon };
-  let cached: Forecast | undefined;
-  try { const found = JSON.parse(await AsyncStorage.getItem(key) ?? 'null'); if (found && Array.isArray(found.hours)) cached = { ...found, ...at }; } catch { /* A cache failure must not block the forecast. */ }
-  if (cached && Date.parse(cached.expiresAt) > Date.now()) return cached;
+  await loadWeather();
+  const at = keyOf(place), found = lastWeather(place);
+  if (found && current(found)) return found;
+  if (!asking.has(at)) asking.set(at, renew(place).finally(() => asking.delete(at)));
+  return asking.get(at)!;
+}
+async function renew(place: Place): Promise<Forecast> {
   const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 10000);
   try {
     // The name helps a service that is older than this app; the phone's own place goes without one.
     const query = `${place.here ? '' : `city=${encodeURIComponent(place.name)}&`}lat=${place.lat}&lon=${place.lon}`;
     const response = await fetch(`${DEFAULT_ANALYSIS_URL.replace(/\/analyze$/, '/weather')}?${query}`, { signal: controller.signal });
-    if (!response.ok) throw new Error('Hava bilgisi alınamadı. Koşulları elle seçebilirsin.');
-    const result = await response.json() as Forecast;
-    if (!Array.isArray(result.hours) || !result.hours.length || !Number.isFinite(Date.parse(result.expiresAt)) || !result.hours.every(h => Number.isFinite(h.temperature) && Number.isFinite(h.wind) && Number.isFinite(Date.parse(h.time)) && typeof h.rain === 'boolean')) throw new Error('Hava verisi doğrulanamadı.');
-    await AsyncStorage.setItem(key, JSON.stringify(result)).then(() => tidy(key)).catch(() => {});
-    return { ...result, ...at };
-  } catch (error) {
-    if (cached && Date.now() - Date.parse(cached.fetchedAt) < SERVE_OLD) return { ...cached, expiresAt: new Date(Date.now() + 600000).toISOString() };
-    throw error;
+    if (!response.ok) throw new Error('Hava bilgisi alınamadı.');
+    const result: unknown = await response.json();
+    if (!usable(result)) throw new Error('Hava verisi doğrulanamadı.');
+    const forecast = { ...result, lat: place.lat, lon: place.lon }, at = keyOf(place);
+    kept.set(at, forecast);
+    await AsyncStorage.setItem(PREFIX + at, JSON.stringify(result)).then(tidy).catch(() => {});
+    told.forEach(tell => tell());
+    return forecast;
   } finally { clearTimeout(timer); }
 }
-/** Someone who travels leaves a forecast behind at every stop. */
-async function tidy(current: string) {
-  const keys = (await AsyncStorage.getAllKeys()).filter(key => key.startsWith(PREFIX));
-  if (keys.length > KEEP) await AsyncStorage.multiRemove(keys.filter(key => key !== current));
+/** Someone who travels leaves a forecast behind at every stop: the oldest ones go. */
+async function tidy() {
+  const old = [...kept].sort(([, a], [, b]) => Date.parse(b.fetchedAt) - Date.parse(a.fetchedAt)).slice(KEEP).map(([at]) => at);
+  old.forEach(at => kept.delete(at));
+  if (old.length) await AsyncStorage.multiRemove(old.map(at => PREFIX + at));
 }
 /**
  * Whether the service can answer for any place, not only for the cities it has always known. Asked with a fixed point in Ankara,
- * so that nobody is asked for their location while it would bring no weather.
+ * so that nobody is asked for their location while it would bring no weather. Once it answered, that is known for good.
  */
-export const anyPlaceWorks = () => fetchWeather({ name: '', lat: 39.95, lon: 32.85, here: true }).then(() => true, () => false);
+const ANYWHERE: Place = { name: '', lat: 39.95, lon: 32.85, here: true };
+export const anyPlaceWorks = async () => { await loadWeather(); return !!lastWeather(ANYWHERE) || fetchWeather(ANYWHERE).then(() => true, () => false); };

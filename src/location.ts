@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import { CITIES, Place } from './cities';
 
-const KEY = 'kombiqo-places', KEEP = 10, FRESH = 20 * 60000, USABLE = 24 * 3600000;
+const KEY = 'kombiqo-places', KEEP = 10, FRESH = 20 * 60000, USABLE = 10 * 24 * 3600000;
 type Kept = { at: number; places: Place[] };
 let kept: Kept = { at: 0, places: [] }, loading: Promise<void> | undefined;
 
@@ -18,7 +18,7 @@ export function loadPlaces(): Promise<void> {
 export async function forgetPlaces() { kept = { at: 0, places: [] }; await AsyncStorage.removeItem(KEY).catch(() => {}); }
 /** A province, or a place the phone was at lately: a plan made there keeps its weather after the person moved on. */
 export const placeNamed = (name?: string): Place | undefined => name ? CITIES.find(city => city.name === name) ?? kept.places.find(place => place.name === name) : undefined;
-/** Where the phone last was, while that still says something about today. */
+/** Where the phone last was. The page names the place, so an earlier one misleads nobody while the phone looks where it is now. */
 export const lastHere = (now = Date.now()): Place | undefined => now - kept.at < USABLE ? kept.places[0] : undefined;
 export const justLocated = (now = Date.now()) => now - kept.at < FRESH && kept.places.length > 0;
 
@@ -43,7 +43,8 @@ export async function locate(ask = false): Promise<Place> {
   await loadPlaces();
   const permission = await (ask ? Location.requestForegroundPermissionsAsync() : Location.getForegroundPermissionsAsync());
   if (!permission.granted) throw new PlaceError('denied');
-  const position = await soon(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }), 12000).catch(() => Location.getLastKnownPositionAsync({ maxAge: 6 * 3600000 }).catch(() => null));
+  // A position from the last minutes is there at once.
+  const position = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60000 }).catch(() => null) ?? await soon(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }), 12000).catch(() => Location.getLastKnownPositionAsync({ maxAge: 6 * 3600000 }).catch(() => null));
   if (!position) throw new PlaceError('unknown');
   const lat = coarse(position.coords.latitude), lon = coarse(position.coords.longitude), before = kept.places[0];
   const name = before?.lat === lat && before.lon === lon ? before.name : await nameOf(lat, lon), place: Place = { name, lat, lon, here: true };

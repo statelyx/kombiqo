@@ -5,7 +5,7 @@ import { AppData, Garment, Outfit } from './domain';
 import { DailyOutfit, DayWeather } from './daily';
 import { DayPlan, heldUp, settledOutfit, turkeyDate, upcoming } from './day-planner';
 import { HourlyWeather } from './hourly-weather';
-import { Hour, outlook } from './hours';
+import { ageNote, Hour, outlook } from './hours';
 import { advice } from './look';
 import { Big, Line, PageHead, Section, s } from './page-ui';
 import { basketOf, washable, washNote } from './laundry';
@@ -24,14 +24,14 @@ type Props = {
   onMenu: () => void; onBalance: () => void; onSport: () => void; onCity: () => void; onRetry: () => void; onAdd: () => void; /** Answers whether to call every morning. */ onMorning?: (wanted: boolean) => void;
 };
 const NO_WEATHER: Record<WeatherProblem, [string, string, string]> = {
-  net: ['Hava şu an alınamadı', 'Bağlantı gelince yenilenir.', 'Yeniden dene'],
+  net: ['Hava şu an alınamadı', 'Bağlantı gelince kendiliğinden gelir.', 'Yeniden dene'],
   denied: ['Konum izni kapalı', 'İzin ver ya da şehrini seç.', 'Düzelt'],
   unknown: ['Yerin bulunamadı', 'Hava için şehrini seçebilirsin.', 'Şehir seç'],
 };
 
 /** The day in one place: weather, outfit, the next meal, water, and what is planned. Everything else is one tap away. */
 export function TodayPage({ data, daily, weather, updated, problem, hours, start, ...on }: Props) {
-  const now = new Date(), date = turkeyDate(now), hour = new Date(now.getTime() + 10800000).getUTCHours(), w = data.wellness, full = !!w && guided(w);
+  const now = new Date(), age = ageNote(updated, now.getTime()), date = turkeyDate(now), hour = new Date(now.getTime() + 10800000).getUTCHours(), w = data.wellness, full = !!w && guided(w);
   const worn = data.worn?.date === date, outfit = daily?.outfit, meal = full ? nextMeal(w, date, hour) : undefined;
   const plans = upcoming(data, now).filter(plan => plan.date === date && plan.id !== `gun-${date}`), workout = full ? workoutOn(w, date) : undefined;
   const left = full ? Math.round(targets(w).kcal - total(dayLog(w, date).entries).kcal) : 0, water = w ? dayLog(w, date).water : 0;
@@ -42,14 +42,14 @@ export function TodayPage({ data, daily, weather, updated, problem, hours, start
   const tomorrow = <Line icon="moon-outline" title={ready ? 'Yarın hazır' : 'Yarına hazırım'} detail={ready ? 'Havası, kombini ve öğünleri seni bekliyor' : 'Havası, kombini ve öğünleri tek ekranda'} onPress={on.onTomorrow} last={evening !== weekend} />, report = <Line icon="ribbon-outline" title="Haftalık karnem" detail="Giydiklerin ve düzenin tek kartta" onPress={on.onReport} last />;
   return <>
     <PageHead kicker={now.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', timeZone: 'Europe/Istanbul' })} title={worn ? 'Bugün tamam.' : outfit ? 'Bugün hazır.' : 'Güne başlayalım.'}>
-      <Pressable accessibilityRole="button" accessibilityLabel={weather ? `${weather.label}. Şehrini değiştir` : 'Hava için şehrini seç'} onPress={on.onCity} style={{ alignItems: 'flex-end', minHeight: 44, justifyContent: 'center' }}>
-        {weather ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name={weather.rain ? 'rainy-outline' : hours[0]?.night ? 'moon-outline' : 'partly-sunny-outline'} size={22} color={C.ink} /><Text style={[T.title(22), { color: C.ink }]}>{weather.temperature}</Text></View><Text style={s.muted}>{data.weatherCity}</Text></>
+      <Pressable accessibilityRole="button" accessibilityLabel={weather ? `${weather.label}${age ? `, ${age}` : ''}. Şehrini değiştir` : 'Hava için şehrini seç'} onPress={on.onCity} style={{ alignItems: 'flex-end', minHeight: 68, justifyContent: 'flex-start' }}>
+        {weather ? <><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Ionicons name={weather.rain ? 'rainy-outline' : hours[0]?.night ? 'moon-outline' : 'partly-sunny-outline'} size={22} color={C.ink} /><Text style={[T.title(22), { color: C.ink }]}>{weather.temperature}</Text></View><Text style={s.muted}>{data.weatherCity}</Text>{!!age && <Text style={[s.muted, { fontSize: 12 }]}>{age}</Text>}</>
           : data.weatherCity === undefined ? <><Ionicons name="partly-sunny-outline" size={22} color={C.coral} /><Text style={s.link}>Şehrini seç</Text></> : data.weatherCity ? <Text style={s.muted}>{data.weatherCity}</Text> : null}
       </Pressable>
     </PageHead>
     {start ? <View style={{ marginTop: 16 }}>{start}</View> : (outfit ? <View style={{ marginTop: 16 }}>
       <OutfitRack parts={daily.items} height={300} onSelect={on.onGarment} />
-      {!worn && <Text style={[s.muted, { marginTop: 10 }]}>{advice(daily.items, weather) || 'Bir parçaya dokun, sayfası açılsın.'}</Text>}
+      {!worn && <Text style={[s.muted, { marginTop: 10 }]}>{advice(daily.items, weather, daily.chosenFor) || 'Bir parçaya dokun, sayfası açılsın.'}</Text>}
       {held && <Line icon="basket-outline" title={washNote(held, data.items)} detail="Bugün için seçtiğin kombinin yerine temiz bir öneri geldi" action="Yıkandı" actionLabel="Parça yıkandı, seçtiğim kombini geri getir" onAction={() => on.onWashed(held)} onPress={on.onBasket} last />}
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
         {worn ? <>{(dirty || tossed) && <Big flex={1} secondary label={tossed ? `Kirli sepeti · ${washing}` : 'Kirliye at'} icon="basket-outline" onPress={() => tossed ? on.onBasket() : on.onUndress(outfit)} />}<Big flex={1} secondary label="Yarına bak" icon="moon-outline" onPress={on.onTomorrow} /></>
@@ -72,6 +72,6 @@ export function TodayPage({ data, daily, weather, updated, problem, hours, start
       <Line icon="add-outline" title="Güne plan ekle" detail="Yemek, iş, davet: kombini ona göre gelsin" onPress={() => on.onPlan()} last />
     </Section>
     {!start && !(evening && weekend) && <Section title="Yarın ve haftan">{!evening && tomorrow}{!weekend && report}</Section>}
-    {weather && <Text accessibilityRole="link" onPress={() => { Linking.openURL('https://api.met.no/doc/License').catch(() => {}); }} style={[s.muted, { fontSize: 12, marginTop: 18 }]}>Hava: MET Norway, CC BY 4.0. {updated && now.getTime() - Date.parse(updated) > 5400000 ? `Bağlantı kurulamadı, son alınan tahmin: ${new Date(updated).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' })}.` : 'Tahmin gün içinde değişebilir.'}</Text>}
+    {weather && <Text accessibilityRole="link" onPress={() => { Linking.openURL('https://api.met.no/doc/License').catch(() => {}); }} style={[s.muted, { fontSize: 12, marginTop: 18 }]}>Hava: MET Norway, CC BY 4.0. {age ? `${age}, bağlantı gelince yenilenir.` : 'Tahmin gün içinde değişebilir.'}</Text>}
   </>;
 }

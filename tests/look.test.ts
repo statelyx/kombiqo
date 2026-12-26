@@ -40,6 +40,7 @@ it('gives advice about the clothes that are shown, not about others', () => {
   expect(advice([blazer, loafer], at(7))).toBe('Hava 7°. Dışarıda uzun kalacaksan üstüne bir mont al.');
   expect(advice([coat, loafer], at(7))).toBe('Hava 7°, bu kombin ona göre seçildi.');
   expect(advice([loafer], at(7))).toBe('Hava 7°. Yanına mont al.'); expect(advice([loafer], at(26))).toBe('Hava 26°, bu kombin ona göre seçildi.');
+  expect(advice([coat, loafer], at(24), { low: 4 })).toMatch(/önceki tahmine/); expect(advice([coat, loafer], at(7), { low: 6 })).toMatch(/ona göre seçildi/);
   expect(advice([coat, loafer], at(7, true))).toMatch(/şemsiyeni/); expect(advice([coat], undefined)).toBe('');
   for (let low = -10; low < 35; low++) expect(advice([blazer, loafer], at(low))).not.toMatch(/sneaker|bot/);
 });
