@@ -229,7 +229,7 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
               <SelectList row label="Örtücülük" options={['Belirtilmedi', 'Örtücü', 'Açık']} values={[coverage]} onChange={([value]) => setCoverage(value ?? 'Belirtilmedi')} />
               <SelectList row label="Fon" options={['Krem', 'Taş', 'Şeffaf']} values={[backdrop]} onChange={([value]) => setBackdrop(value ?? 'Krem')} />
             </View>
-            <View style={[s.row, { minHeight: 56 }]}><Text style={[p.text, { flex: 1 }]}>Çamaşırda, önerilerde kullanma</Text><Switch accessibilityLabel="Çamaşırda" value={laundry} onValueChange={setLaundry} trackColor={{ true: C.green }} /></View>
+            <View style={[s.row, { minHeight: 56 }]}><Text style={[p.text, { flex: 1 }]}>Çamaşırda, önerilerde kullanma</Text><Switch accessibilityLabel="Çamaşırda" value={laundry} onValueChange={setLaundry} trackColor={{ true: C.track }} /></View>
             {!!original && [cut, made].some(Boolean) && <><Text style={p.label}>Gösterilen görsel</Text><View style={s.wrap}>{made && <Chip label={similar ? 'Benzer görsel' : 'Mağaza görünümü'} selected={studio} onPress={() => { setPhoto(made); setBrush([]); }} />}{cut && <Chip label="Kesilmiş fotoğraf" selected={photo === cut} onPress={() => { setPhoto(cut); setBrush([]); }} />}<Chip label="Orijinal" selected={photo === original} onPress={() => { setPhoto(original); setBrush([]); }} /></View></>}
             {!problem && <><Text style={p.label}>{photo ? 'Başka bir görselle değiştir' : 'Görsel ekle'}</Text>{sources}</>}
             {!!original && cutoutAvailable && <View style={{ marginTop: 10 }}><Big secondary label="Görseli yeniden hazırla" icon="refresh-outline" onPress={() => { void prepare(original, part); }} /></View>}

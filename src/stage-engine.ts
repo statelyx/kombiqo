@@ -305,7 +305,7 @@ export class StageEngine {
       top.push(at.x + x, at.y + y, at.z, 0, -.72, at.x + x, at.y - y, at.z, 0, -.72);
     }
     for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) shade.push(at.x + x * radius * .86, at.y + y * flat * .8, at.z, x, y);
-    this.strip(view, side, [...rgb(this.stage.plinth), 1], false); this.strip(view, top, [...rgb(this.stage.plinth), 1], false); this.strip(view, shade, [...rgb(this.stage.ink), .4], true);
+    this.strip(view, side, [...rgb(this.stage.plinth), 1], false); this.strip(view, top, [...rgb(this.stage.plinth), 1], false); this.strip(view, shade, [...rgb(this.stage.shade), .4], true);
   }
   private attribute(owner: WebGLProgram, name: string, count: number, stride = 0, offset = 0) {
     const place = this.gl.getAttribLocation(owner, name);
@@ -324,7 +324,7 @@ export class StageEngine {
     const last = (ROWS - 1) * COLS * 3, hem = { x: (cloth.position[last] + cloth.position[last + (COLS - 1) * 3]) / 2, z: (cloth.position[last + 2] + cloth.position[last + (COLS - 1) * 3 + 2]) / 2 };
     const floor = this.floor, wide = (.16 + .4 * Math.abs(cy)) * size, tall = .075 * size, shadow: number[] = [];
     for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) shadow.push((stand ? base.x : hem.x) + x * wide * (stand ? 1.3 : 1), floor + y * tall, stand ? base.z : hem.z, x, y);
-    this.strip(view, shadow, [...rgb(this.stage.ink), .34], true);
+    this.strip(view, shadow, [...rgb(this.stage.shade), .34], true);
     if (stand) this.block(view, base, cloth.shape.width * size * .5 + .1);
     for (const string of strings) this.stroke(view, string.points.map(place), string.width * size, this.stage.hanger);
 

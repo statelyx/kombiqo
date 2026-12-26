@@ -27,7 +27,7 @@ export function FullWardrobe({ items, stage, start, onOpen, onClose, onFail }: {
     </View>
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingBottom: Math.max(12, bottom), paddingTop: 10, backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}>
       <FlatList ref={strip} horizontal data={shown} keyExtractor={item => item.id} getItemLayout={(_, i) => ({ length: CELL + 8, offset: (CELL + 8) * i, index: i })} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 14 }}
-        renderItem={({ item, index: at }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: at === index }} accessibilityLabel={`${item.name}, askıda göster`} onPress={() => setFocus(item.id)} style={{ width: CELL, height: 76, alignItems: 'center', justifyContent: 'center', borderRadius: T.r(16), borderWidth: 2, borderColor: at === index ? C.ink : 'transparent', backgroundColor: C.panel }}><GarmentArt item={item} size={54} /></Pressable>} />
+        renderItem={({ item, index: at }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: at === index }} accessibilityLabel={`${item.name}, askıda göster`} onPress={() => setFocus(item.id)} style={{ width: CELL, height: 76, alignItems: 'center', justifyContent: 'center', borderRadius: T.r(16), borderWidth: 2, borderColor: at === index ? C.ink : 'transparent', backgroundColor: C.tile }}><GarmentArt item={item} size={54} /></Pressable>} />
       {!shown.length && <Text style={[s.muted, { padding: 16 }]}>Burada parça yok.</Text>}
     </View>
   </View></Modal>;

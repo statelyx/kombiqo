@@ -9,7 +9,7 @@ import { GarmentArt } from './garment-art';
 import { SelectList } from './profile';
 import { StageBackdrop } from './stage-backdrop';
 import { DirectionList } from './directions';
-import { StylePicker } from './style-picker';
+import { ColorPicker, forWomen, StylePicker } from './style-picker';
 import { C, T, Theme, themed } from './theme';
 
 export const COLLECTIONS = ['Kadın', 'Erkek', 'Unisex'];
@@ -25,7 +25,7 @@ const LAST = 6;
 
 // First launch: one question per screen, every answer optional. With `again` the same questions
 // can be answered anew from the profile, without the opening and the starting choices.
-export function Welcome({ data, stage, again, onDesign, onFinish, onClose, onRestore, restoreError }: { data: AppData; stage: Theme['stage']; again?: boolean; onDesign: (design?: Style) => void; onFinish: (answers: Answers, start?: Start) => void; onClose?: () => void; onRestore?: () => Promise<void>; restoreError?: string }) {
+export function Welcome({ data, stage, again, onDesign, onColor, onFinish, onClose, onRestore, restoreError }: { data: AppData; stage: Theme['stage']; again?: boolean; onDesign: (design?: Style) => void; onColor: (color?: string) => void; onFinish: (answers: Answers, start?: Start) => void; onClose?: () => void; onRestore?: () => Promise<void>; restoreError?: string }) {
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(again ? 1 : 0), [name, setName] = useState(data.profile?.name ?? ''), [collections, setCollections] = useState(data.profile?.collections ?? []);
   const [fits, setFits] = useState<Fit[]>(again ? data.preferences.fits : []), [occasions, setOccasions] = useState<Occasion[]>(data.profile?.occasions ?? []), [city, setCity] = useState(data.weatherCity || undefined);
@@ -65,7 +65,7 @@ export function Welcome({ data, stage, again, onDesign, onFinish, onClose, onRes
       {step === 1 && <><Text accessibilityRole="header" style={s.title}>Seni tanıyalım.</Text><Text style={s.body}>Kısa birkaç soru. İstediğini boş bırakabilirsin.</Text>
         <View style={{ marginTop: 28 }}><Text style={s.label}>Sana nasıl seslenelim?</Text><TextInput accessibilityLabel="Adın veya takma adın" value={name} onChangeText={setName} maxLength={40} placeholder="Adın veya takma adın" placeholderTextColor={C.muted} returnKeyType="done" style={s.input} /></View>
         {group('Hangi koleksiyonlardan giyinirsin?', COLLECTIONS.map(value => <Chip key={value} label={value} selected={collections.includes(value)} onPress={() => setCollections(toggleValue(collections, value))} />))}</>}
-      {step === 2 && <><Text accessibilityRole="header" style={s.title}>Genelde nasıl giyinirsin?</Text><Text style={s.body}>Dokun ve gör: uygulama seçtiğin tarza bürünür.</Text><View style={{ marginTop: 10 }}><StylePicker value={data.design} onChange={onDesign} /></View></>}
+      {step === 2 && <><Text accessibilityRole="header" style={s.title}>Genelde nasıl giyinirsin?</Text><Text style={s.body}>Dokun ve gör: uygulama seçtiğin tarza bürünür.</Text><View style={{ marginTop: 10 }}><StylePicker value={data.design} color={data.color} onChange={onDesign} /></View><View style={{ marginTop: 28 }}><Text style={s.label}>Hangi renkte olsun?</Text><ColorPicker value={data.color} design={data.design} women={forWomen(data.profile?.gender, collections)} onChange={onColor} /></View></>}
       {step === 3 && <><Text accessibilityRole="header" style={s.title}>Hangi kombinler senlik?</Text><Text style={s.body}>Sevdiklerini seç. Kombinlerin önce bu çizgilerin kurallarıyla kurulur.</Text><View style={{ marginTop: 20 }}><DirectionList value={directions} collections={collections} onChange={setDirections} /></View></>}
       {step === 4 && <><Text accessibilityRole="header" style={s.title}>Günlerin nasıl geçiyor?</Text><Text style={s.body}>Kombinlerini gittiğin yerlere ve rahat ettiğin kesime göre seçelim.</Text>
         {group('En çok nerelerde giyiniyorsun?', OCCASIONS.map(value => <Chip key={value} label={value} selected={occasions.includes(value)} onPress={() => setOccasions(toggleValue(occasions, value))} />))}
@@ -82,7 +82,7 @@ export function Welcome({ data, stage, again, onDesign, onFinish, onClose, onRes
 }
 const s = themed(() => StyleSheet.create({
   brand: { fontSize: 31, fontWeight: '800', letterSpacing: -1.5, color: C.ink, textAlign: 'center' }, title: { ...T.title(32), color: C.ink, marginBottom: 10 }, body: { fontSize: 15, lineHeight: 23, color: C.muted }, fine: { fontSize: 12, lineHeight: 18, color: C.muted, marginTop: 4 },
-  label: { fontSize: 14, fontWeight: '600', color: C.ink, marginBottom: 12 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, input: { borderWidth: 1, borderColor: C.line, borderRadius: T.r(12), padding: 15, backgroundColor: C.white, fontSize: 16, color: C.ink },
+  label: { fontSize: 14, fontWeight: '600', color: C.ink, marginBottom: 12 }, wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, input: { borderWidth: 1, borderColor: C.line, borderRadius: T.r(12), padding: 15, backgroundColor: C.field, fontSize: 16, color: C.ink },
   primary: { minHeight: 52, borderRadius: T.r(15), backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', marginTop: 18 }, primaryText: { color: C.white, fontSize: 15, fontWeight: '600' }, quiet: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 4 }, quietText: { color: C.green, fontSize: 14, fontWeight: '600' }, corner: { minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   start: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: T.r(18), backgroundColor: C.panel, minHeight: 82 }, startIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.navActive, alignItems: 'center', justifyContent: 'center' }, startTitle: { fontSize: 16, fontWeight: '600', color: C.ink },
 }));

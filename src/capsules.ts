@@ -132,5 +132,5 @@ export const addLook = (data: AppData, entry: Look): AppData => ({ ...data, onbo
 export const seasonOf = (date: Date): Season => (['Kış', 'İlkbahar', 'Yaz', 'Sonbahar'] as const)[Math.floor(((date.getMonth() + 1) % 12) / 3)];
 export const wardrobeOf = (data: AppData): Wardrobe => {
   const chosen = data.profile?.collections ?? [];
-  return chosen.includes('Kadın') && !chosen.includes('Erkek') ? 'Kadın' : 'Erkek';
+  return chosen.includes('Kadın') && !chosen.includes('Erkek') || !chosen.length && data.profile?.gender === 'Kadın' ? 'Kadın' : 'Erkek';
 };

@@ -66,7 +66,7 @@ function Heading({ title, body }: { title: string; body: string }) {
   return <><PageHead title={title} /><Text style={{ color: C.muted, fontSize: 14, lineHeight: 22 }}>{body}</Text></>;
 }
 function Bar({ label, value, goal }: { label: string; value: number; goal: number }) {
-  return <View accessible accessibilityLabel={`${label}: ${Math.round(value)} gram, hedef ${goal} gram`} style={{ gap: 5 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={f.muted}>{label}</Text><Text style={f.muted}>{Math.round(value)} / {goal} g</Text></View><View style={{ height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }}><View style={{ height: 5, borderRadius: 3, width: `${Math.min(100, value / goal * 100)}%`, backgroundColor: C.green }} /></View></View>;
+  return <View accessible accessibilityLabel={`${label}: ${Math.round(value)} gram, hedef ${goal} gram`} style={{ gap: 5 }}><View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}><Text style={f.muted}>{label}</Text><Text style={f.muted}>{Math.round(value)} / {goal} g</Text></View><View style={{ height: 5, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }}><View style={{ height: 5, borderRadius: 3, width: `${Math.min(100, value / goal * 100)}%`, backgroundColor: C.green }} /></View></View>;
 }
 function Ring({ eaten, goal }: { eaten: number; goal: number }) {
   const size = 132, stroke = 10, radius = (size - stroke) / 2, length = 2 * Math.PI * radius, left = goal - eaten;
@@ -133,7 +133,7 @@ function AddFood({ avoid, onClose, onAdd }: { avoid: AvoidId[]; onClose: () => v
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}><View style={{ flex: 1 }}><Text style={{ ...T.title(22), color: C.ink }}>{spread ? '~' : ''}{kcalText(sum.kcal)} kcal</Text><Text style={[f.muted, { fontSize: 12, lineHeight: 17 }]}>{spread ? range(sum.kcal, spread).replace(' kcal', ' arası') : `${rows.length} yiyecek`}</Text></View><View style={{ flex: 1 }}><Primary label="Güne ekle" onPress={add} /></View></View>
   </View></View>;
   return <Sheet title="Ne yedin?" onClose={onClose} footer={footer}>
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 6, borderRadius: T.r(16), borderWidth: 1, borderColor: C.line, backgroundColor: C.white }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 6, borderRadius: T.r(16), borderWidth: 1, borderColor: C.line, backgroundColor: C.field }}>
       <MaterialCommunityIcons name="silverware-fork-knife" size={20} color={C.green} />
       <TextInput accessibilityLabel="Yediklerini yaz" placeholder="Örneğin kuru fasulye, pilav" placeholderTextColor={C.muted} value={text} onChangeText={value => { setText(value); setError(''); }} returnKeyType="done" submitBehavior="blurAndSubmit" multiline {...(Platform.OS === 'web' ? { rows: 1 } : {})} maxLength={300} style={{ flex: 1, minHeight: 52, maxHeight: 110, paddingTop: 16, paddingBottom: 14, fontSize: 16, color: C.ink }} />
       {!!text && <Pressable accessibilityRole="button" accessibilityLabel="Yazdıklarımı temizle" onPress={() => setText('')} style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="close-circle" size={20} color={C.rail} /></Pressable>}

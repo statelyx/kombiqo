@@ -6,13 +6,13 @@ import type { Theme } from './theme';
 // The room behind the line: a wall and a floor, dressed differently for each style.
 export function StageBackdrop({ stage, width, height, horizon = .66 }: { stage: Theme['stage']; width: number; height: number; horizon?: number }) {
   if (!width || !height) return null;
-  const { wall, floor, detail, ink, pattern } = stage, line = height * horizon, middle = width / 2, below = height - line, court = height > width * 1.6 ? .2 : .36;
+  const { wall, floor, detail, ink, pattern, glow } = stage, line = height * horizon, middle = width / 2, below = height - line, court = height > width * 1.6 ? .2 : .36;
   const rays = (count: number, spread: number, opacity: number, thick = 1) => Array.from({ length: count * 2 + 1 }, (_, i) => <Line key={`r${i}`} x1={middle + (i - count) * spread * .3} y1={line} x2={middle + (i - count) * spread * 1.5} y2={height} stroke={detail} strokeWidth={thick} strokeOpacity={opacity} />);
   const rows = (depths: number[], opacity: number, thick = 1) => depths.map(depth => <Line key={`d${depth}`} x1={0} x2={width} y1={line + below * depth} y2={line + below * depth} stroke={detail} strokeWidth={thick} strokeOpacity={opacity} />);
   return <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
     <Defs>
       <LinearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={floor} /><Stop offset="1" stopColor={pattern === 'kort' || pattern === 'rampa' ? floor : wall} /></LinearGradient>
-      <RadialGradient id="glow" cx="38%" cy="40%" r="62%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={.5} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient>
+      <RadialGradient id="glow" cx="38%" cy="40%" r="62%"><Stop offset="0" stopColor="#FFFFFF" stopOpacity={glow} /><Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} /></RadialGradient>
       <LinearGradient id="drape" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor={detail} stopOpacity={.95} /><Stop offset=".45" stopColor={wall} /><Stop offset="1" stopColor={detail} stopOpacity={.55} /></LinearGradient>
     </Defs>
     <Rect width={width} height={height} fill={wall} />

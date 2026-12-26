@@ -6,7 +6,7 @@ import { AppData, Fit, OCCASIONS, Occasion, Profile, STYLES, Style, styleAffinit
 import { BRANDS } from './brands';
 import { SelectList } from './profile';
 import { DirectionsLine } from './directions';
-import { StylePicker } from './style-picker';
+import { ColorPicker, forWomen, StylePicker } from './style-picker';
 import { C, T, Theme, themed } from './theme';
 import { COLLECTIONS } from './welcome';
 import type { SettingsSection } from './settings';
@@ -29,7 +29,9 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings
     </View>
     <View style={s.numbers}>{([[data.items.length, 'parça', 'pieces'], [data.saved.length, 'kayıtlı kombin', 'saved'], [worn, 'kez giyildi', 'worn']] as const).map(([value, label, what], i) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={`${value} ${label}`} onPress={() => onNumber(what)} style={[s.number, i > 0 && { borderLeftWidth: 1, borderColor: C.line }]}><Text style={[T.title(26), { color: C.ink }]}>{value}</Text><Text style={s.muted}>{label}</Text></Pressable>)}</View>
 
-    <Section title="Genelde nasıl giyinirsin?" note="Seçtiğin tarz renkleri, yazıları ve askını değiştirir."><StylePicker value={data.design} onChange={design => onChange(previous => ({ ...previous, design }))} /><View style={{ marginTop: 14 }}><DirectionsLine value={preferences.directions ?? []} collections={profile?.collections} onChange={directions => prefer({ directions })} /></View></Section>
+    <Section title="Genelde nasıl giyinirsin?" note="Seçtiğin tarz yazıları, köşeleri ve askını değiştirir."><StylePicker value={data.design} color={data.color} onChange={design => onChange(previous => ({ ...previous, design }))} /><View style={{ marginTop: 14 }}><DirectionsLine value={preferences.directions ?? []} collections={profile?.collections} onChange={directions => prefer({ directions })} /></View></Section>
+
+    <Section title="Uygulamanın rengi" note="Her tarz her renkle olur."><ColorPicker value={data.color} design={data.design} women={forWomen(profile?.gender, profile?.collections)} onChange={color => onChange(previous => ({ ...previous, color }))} /></Section>
 
     <Section title="Önerilerim neye göre?" note="Kombinlerin bu seçimlere göre sıralanır."><View style={s.list}>
       <SelectList row label="Yakın olduğum tarzlar" options={STYLES} values={preferences.styles} multiple least={1} onChange={styles => prefer({ styles: styles as Style[] })} />
@@ -39,7 +41,7 @@ export function ProfilePage({ data, stage, onChange, onEdit, onAgain, onSettings
       <SelectList row label="Örtücülük" options={['Fark etmez', 'Daha örtücü']} values={[profile?.coverage ?? 'Fark etmez']} onChange={values => change({ coverage: values[0] })} />
       <SelectList row label="Sevdiğim markalar" options={BRANDS} values={profile?.brands ?? []} multiple custom onChange={brands => change({ brands })} />
       <SelectList row label="Hava için şehrim" options={[NO_CITY, ...CITIES.map(city => city.name)]} values={data.weatherCity === undefined ? [] : [data.weatherCity || NO_CITY]} onChange={values => onChange(previous => ({ ...previous, weatherCity: values[0] === NO_CITY ? '' : values[0] }))} />
-      <View style={[s.line, { borderBottomWidth: 0 }]}><View style={{ flex: 1 }}><Text style={s.text}>Biraz şaşırt beni</Text><Text style={s.muted}>Arada tarzının dışından da öner.</Text></View><Switch accessibilityLabel="Biraz şaşırt beni" value={preferences.exploration} onValueChange={exploration => prefer({ exploration })} trackColor={{ true: C.green, false: C.line }} thumbColor={C.white} /></View>
+      <View style={[s.line, { borderBottomWidth: 0 }]}><View style={{ flex: 1 }}><Text style={s.text}>Biraz şaşırt beni</Text><Text style={s.muted}>Arada tarzının dışından da öner.</Text></View><Switch accessibilityLabel="Biraz şaşırt beni" value={preferences.exploration} onValueChange={exploration => prefer({ exploration })} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></View>
     </View>
       {!!data.feedback?.length && <Text style={[s.muted, { marginTop: 12 }]}>{data.feedback.length} kombin değerlendirdin.{learned ? ` En çok beğendiğin: ${learned}.` : ''}</Text>}
     </Section>
