@@ -5,7 +5,7 @@ import Foundation
 /// `clothes`: which cells of a 256 x 256 photo are clothing, and which are other things worn, such as shoes. `kinds`: what sort of garment a 224 x 224 crop shows.
 enum GarmentModels {
   enum Name: String { case clothes, kinds }
-  static let kinds = ["blazer", "bluz", "bot", "canta", "ceket", "elbise", "esofman", "etek", "gomlek", "gozluk", "hirka", "jean", "kemer", "klasik", "mont", "pantolon", "polo", "sal", "sandalet", "sapka", "sirtcanta", "sneaker", "sort", "sweat", "tayt", "tisort", "topuklu", "triko"]
+  static let kinds = ["blazer", "bluz", "bot", "canta", "ceket", "elbise", "esofman", "etek", "gomlek", "gozluk", "hirka", "jean", "kemer", "klasik", "mont", "palto", "pantolon", "polo", "sal", "sandalet", "sapka", "sirtcanta", "sneaker", "sort", "sweat", "tayt", "tisort", "topuklu", "triko"]
 
   static let shoes: Set<String> = ["bot", "klasik", "sandalet", "sneaker", "topuklu"]
 

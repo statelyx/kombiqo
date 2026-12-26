@@ -20,7 +20,7 @@ export function artFor(item: Pick<Garment, 'category' | 'subtype' | 'name'>): Ar
   switch (item.category) {
     case 'Üstler': return says('çizgili') ? 'cizgili' : says('gömlek') ? 'gomlek' : says('triko', 'hırka', 'kazak', 'sweat', 'tunik') ? 'triko' : 'tisort';
     case 'Altlar': return says('etek') ? 'etek' : says('şort') ? 'sort' : says('jean', 'denim', 'kot') ? 'jean' : 'pantolon';
-    case 'Dış giyim': return says('mont', 'kaban', 'parka') ? 'mont' : 'blazer';
+    case 'Dış giyim': return says('mont', 'kaban', 'palto', 'parka') ? 'mont' : 'blazer';
     case 'Elbiseler': return 'elbise';
     case 'Ayakkabılar': return says('bot', 'çizme') ? 'bot' : says('loafer', 'babet', 'topuklu', 'klasik') ? 'loafer' : 'sneaker';
     case 'Çantalar': return 'canta';
