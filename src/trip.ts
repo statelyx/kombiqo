@@ -15,7 +15,7 @@ const placeOf = (name: string): Place | undefined => PLACES.find(place => place.
 
 function weatherOn(trip: Trip, date: string, forecast?: Forecast, now = Date.now()): TripWeather | undefined {
   if (forecast) {
-    const plan = { date, time: '08:00', endTime: '21:00' } as DayPlan, found = weatherForPlan(forecast, plan, now);
+    const plan = { date, time: '08:00', endTime: '21:00' } as DayPlan, found = weatherForPlan(forecast, plan);
     if (found) {
       const degrees = hoursOver(forecast, plan).map(hour => hour.temperature);
       return { low: Math.round(Math.min(...degrees)), high: Math.round(Math.max(...degrees)), rain: found.rain, source: 'forecast' };

@@ -13,8 +13,6 @@ export function planRange(plan: Pick<DayPlan, 'date' | 'time' | 'endTime'>) {
   if (+end <= +start) end = new Date(+end + 86400000);
   return { start, end };
 }
-/** The forecast or typed weather of a plan, if it still counts. */
-const current = (weather?: Weather) => weather?.source === 'forecast' && (!weather.expiresAt || Date.parse(weather.expiresAt) <= Date.now()) ? undefined : weather;
 export const seasonNow = (date: string) => { const month = Number(date.slice(5, 7)); return month <= 2 || month === 12 ? 'Kış' : month <= 5 ? 'İlkbahar' : month <= 8 ? 'Yaz' : 'Sonbahar'; };
 /** What the person filled in about season and warmth, on top of what the stylist reads from the piece itself. */
 export function seasonBonus(date: string, temperature?: number) {
@@ -23,14 +21,17 @@ export function seasonBonus(date: string, temperature?: number) {
   return (item: Garment) => (item.seasons?.length ? item.seasons.includes(season) ? 1 : -2 : 0) + (desired && item.warmth === desired ? 1 : 0);
 }
 export function dayOutfits(data: AppData, plan: DayPlan): Outfit[] {
-  const weather = current(plan.weather);
+  const { weather } = plan;
   return recommend(data.items, tastes(data), plan.occasion, data.saved, data.rejected, data.feedback, data.profile?.brands, {
     profile: data.profile, date: new Date(`${plan.date}T12:00:00`), itemBonus: seasonBonus(plan.date, weather?.temperature),
     weather: weather && { temperature: weather.temperature, rain: plan.outdoors && weather.rain, wind: plan.outdoors ? weather.wind : 0 },
   }).slice(0, 3);
 }
-/** `lat` and `lon` say where it is for, so that day and night follow the sun of that place. */
-export type Forecast = { fetchedAt: string; expiresAt: string; lat?: number; lon?: number; hours: { time: string; temperature: number; wind: number; rain: boolean }[] };
+/**
+ * `lat` and `lon` say where it is for, so that day and night follow the sun of that place. After `expiresAt` there may be a newer one;
+ * until its last hour it is still the best guess. `chosenWith` is the one the outfits on the page were chosen with, and when.
+ */
+export type Forecast = { chosenWith?: { forecast: Forecast; at: number }; fetchedAt: string; expiresAt: string; lat?: number; lon?: number; hours: { time: string; temperature: number; wind: number; rain: boolean }[] };
 const STEP = 6 * 3600000;
 /**
  * The part of the forecast that covers a plan from start to end; empty when it does not reach that far or has holes.
@@ -44,8 +45,7 @@ export function hoursOver(forecast: Forecast, plan: Pick<DayPlan, 'date' | 'time
   const whole = within.length > 0 && at(within[0]) <= +start && at(within[within.length - 1]) >= +end - 3600000;
   return whole && within.every((hour, i) => !i || at(hour) - at(within[i - 1]) <= STEP) ? within : [];
 }
-export function weatherForPlan(forecast: Forecast, plan: DayPlan, now = Date.now()): Weather | undefined {
-  if (!Number.isFinite(Date.parse(forecast.expiresAt)) || Date.parse(forecast.expiresAt) <= now) return;
+export function weatherForPlan(forecast: Forecast, plan: DayPlan): Weather | undefined {
   const hours = hoursOver(forecast, plan);
   if (!hours.length) return;
   return { temperature: Math.round(Math.min(...hours.map(hour => hour.temperature))), wind: Math.max(...hours.map(hour => hour.wind)), rain: hours.some(hour => hour.rain), source: 'forecast', fetchedAt: forecast.fetchedAt, expiresAt: forecast.expiresAt };

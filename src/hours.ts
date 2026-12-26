@@ -2,13 +2,29 @@ import type { Forecast } from './day-planner';
 import { turkeyDate } from './turkey-date';
 
 export type Hour = { time: number; hour: number; date: string; temperature: number; rain: boolean; night: boolean };
-/** The forecast hour by hour, Turkey time, from the current hour on. */
+/**
+ * The forecast hour by hour, Turkey time, from the current hour on. After about two days it comes in steps of six hours:
+ * the temperature between two of them is drawn as a straight line, and the rain of a step holds until the next one.
+ */
 export function hoursFrom(forecast: Forecast | undefined, now = Date.now(), count = 24): Hour[] {
-  // The outfit does not listen to an expired forecast either; both must tell the same story.
-  if (!forecast || Date.parse(forecast.expiresAt) <= now) return [];
-  const start = Math.floor(now / 3600000) * 3600000;
-  return forecast.hours.map(entry => ({ ...entry, at: Date.parse(entry.time) })).filter(entry => entry.at >= start).slice(0, count)
-    .map(entry => ({ time: entry.at, hour: new Date(entry.at + 10800000).getUTCHours(), date: turkeyDate(new Date(entry.at)), temperature: Math.round(entry.temperature), rain: entry.rain, night: isNight(entry.at, forecast) }));
+  const known = (forecast?.hours ?? []).map(entry => ({ ...entry, at: Date.parse(entry.time) })), hours: Hour[] = [];
+  for (let time = Math.floor(now / 3600000) * 3600000, i = 0; hours.length < count; time += 3600000) {
+    while (i < known.length && known[i].at <= time) i++;
+    const before = known[i - 1], after = known[i];
+    // The forecast starts later than now, ends here, or has a hole.
+    if (!before) { if (!after) break; if (after.at - time > 6 * 3600000) break; continue; }
+    if (before.at !== time && (!after || after.at - before.at > 6 * 3600000)) break;
+    const temperature = before.at === time ? before.temperature : before.temperature + (after.temperature - before.temperature) * (time - before.at) / (after.at - before.at);
+    hours.push({ time, hour: new Date(time + 10800000).getUTCHours(), date: turkeyDate(new Date(time)), temperature: Math.round(temperature), rain: before.rain, night: isNight(time, forecast) });
+  }
+  return hours;
+}
+/** When a forecast was fetched, in a few words, once it is old enough to matter. */
+export function ageNote(fetchedAt: string | undefined, now = Date.now()): string {
+  const at = Date.parse(fetchedAt ?? '');
+  if (!(now - at > 3 * 3600000)) return '';
+  const local = new Date(at + 10800000), clock = `${String(local.getUTCHours()).padStart(2, '0')}:${String(local.getUTCMinutes()).padStart(2, '0')}`, days = Math.round((Date.parse(turkeyDate(new Date(now))) - Date.parse(turkeyDate(new Date(at)))) / 86400000);
+  return days > 1 ? `${local.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', timeZone: 'UTC' })} tahmini` : `${days ? 'Dün ' : ''}${clock} tahmini`;
 }
 const two = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
 /** What the next hours bring, in one sentence. */

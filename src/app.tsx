@@ -68,7 +68,10 @@ import { Hold, HoldScroll } from './hold-scroll';
 import { hoursFrom } from './hours';
 import { CityPage } from './city-page';
 import { forgetEverything } from './sign-out';
-import { useWeather } from './use-weather';
+import { useSteady, useWeather } from './use-weather';
+import { keepWeatherFresh } from './background-weather';
+import { loadPlaces } from './location';
+import { loadWeather } from './weather-client';
 import { WeekPage } from './week-page';
 import { C, T, applyTheme, themed } from './theme';
 import { knock } from './feel';
@@ -161,14 +164,15 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
   const [workshopPlan, setWorkshopPlan] = useState<DayPlan>();
   const [workshop, setWorkshop] = useState<Outfit | null>(null);
   const [pinned, setPinned] = useState<string>();
-  const { forecast, problem, retry } = useWeather(ready, data.weatherCity, !!data.weatherHere, name => setData(previous => previous.weatherHere && previous.weatherCity !== name ? { ...previous, weatherCity: name } : previous));
+  const { forecast: newest, problem, retry } = useWeather(ready, data.weatherCity, !!data.weatherHere, name => setData(previous => previous.weatherHere && previous.weatherCity !== name ? { ...previous, weatherCity: name } : previous));
+  const forecast = useSteady(newest, turkeyDate());
   const [kind, setKind] = useState<string>();
   const [wide, setWide] = useState(false), [fresh, setFresh] = useState<string>(), [greeting, setGreeting] = useState(false);
   // Tomorrow and the week open from Today or from a notification, which may come while another page is open: then they wait for it to close.
   const [page, setPage] = useState<'tomorrow' | 'report'>(), [asked, setAsked] = useState<'tomorrow' | 'report'>();
   const scroll = useRef<Hold>(null), wideAt = useRef<string>(undefined), back = useRef(false), wish = useRef(false);
   const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; Promise.all([loadData(), welcomed()]).then(([value, seen]) => { if (!mounted.current) return; setData(value); setBefore(lookAt(value.items)); if (!seen || !value.profile) setWelcome({ seen, known: !!value.profile }); if (value.profile?.occasions?.[0]) setOccasion(value.profile.occasions[0]); setReady(true); const message = takeLoadNotice(); if (message) setLoadWarning(message); }).catch(() => { if (mounted.current) setLoadError(true); }); return () => { mounted.current = false; }; }, []);
+  useEffect(() => { mounted.current = true; Promise.all([loadData(), welcomed(), loadPlaces(), loadWeather()]).then(([value, seen]) => { if (!mounted.current) return; setData(value); setBefore(lookAt(value.items)); if (!seen || !value.profile) setWelcome({ seen, known: !!value.profile }); if (value.profile?.occasions?.[0]) setOccasion(value.profile.occasions[0]); setReady(true); const message = takeLoadNotice(); if (message) setLoadWarning(message); }).catch(() => { if (mounted.current) setLoadError(true); }); return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     let active = true;
     if (ready) saveData(data).then(() => { if (active) setSaveError(false); }).catch(() => { if (active) setSaveError(true); });
@@ -180,6 +184,8 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
   const [dosesUntil, setDosesUntil] = useState<string>();
   useEffect(() => { if (!ready) return; const timer = setTimeout(() => { syncDoses(data.health).then(setDosesUntil).catch(() => setNotice('İlaç hatırlatmaları ayarlanamadı. Uygulamayı kapatıp yeniden aç.')); }, 400); return () => clearTimeout(timer); }, [ready, data.health, woken]);
   useEffect(() => { if (ready) syncReport(!!data.weeklyReport).catch(() => setNotice('Haftalık karne bildirimi ayarlanamadı. Ayarlar’dan yeniden dene.')); }, [ready, data.weeklyReport, woken]);
+  const watched = ready && (!!data.weatherHere || !!data.weatherCity);
+  useEffect(() => { if (watched) void keepWeatherFresh(); }, [watched]);
   // The widget is a convenience: a failed refresh must not interrupt the app.
   useEffect(() => { if (!ready) return; let needed = true;
     // What the other pages will ask for is worked out here too, one after the other, only while nobody touches the wardrobe.
@@ -440,7 +446,7 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
     {loadWarning ? <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>{loadWarning}</Text><Button secondary label="Anladım" onPress={() => setLoadWarning('')} /></View> : null}
     {saveError && <View style={s.saveError}><Text accessibilityLiveRegion="assertive" style={s.error}>Değişiklikler cihazına kaydedilemedi. Boş alanı kontrol et ve uygulamayı kapatmadan yeniden dene.</Text><Button secondary label="Kaydetmeyi yeniden dene" onPress={() => setSaveAttempt(value => value + 1)} /></View>}
     <HoldScroll ref={scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-      {tab === 'today' && <TodayPage data={data} daily={daily} weather={weather} updated={forecast?.fetchedAt} problem={problem} onRetry={() => { void retry(); }} hours={hours} onMorning={remindersAvailable && data.morning === undefined ? wanted => void changeMorning(wanted ? MORNING_TIME : '') : undefined} onHealth={() => openBalance('Sağlık')} onDose={key => setData(previous => previous.health ? { ...previous, health: toggleDose(previous.health, turkeyDate(), key) } : previous)} start={!data.items.length ? start : undefined} onWellness={changeWellness}
+      {tab === 'today' && <TodayPage data={data} daily={daily} weather={weather} updated={forecast?.fetchedAt} problem={problem} onRetry={retry} hours={hours} onMorning={remindersAvailable && data.morning === undefined ? wanted => void changeMorning(wanted ? MORNING_TIME : '') : undefined} onHealth={() => openBalance('Sağlık')} onDose={key => setData(previous => previous.health ? { ...previous, health: toggleDose(previous.health, turkeyDate(), key) } : previous)} start={!data.items.length ? start : undefined} onWellness={changeWellness}
         onWorn={outfit => { setData(previous => markWorn(previous, outfit)); setNotice('Giydiklerin kaydedildi. Kaç kez giydiğin parçaların sayfasında.'); }} onUndress={setUndress} onBasket={() => setBasket(true)} onWashed={outfit => { setData(previous => setLaundry(previous, outfit.itemIds, false)); setNotice('Seçtiğin kombin geri geldi.'); }}
         onChange={outfit => { if (outfit) discover({ occasion: outfit.occasion }); else openOutfits('Planım'); }} onTomorrow={() => setPage('tomorrow')} onReport={() => setPage('report')} onGarment={setHeld} onOpen={setWorkshop} onPlan={plan => setPlanning({ plan })} onMenu={() => openBalance('Menüm')} onBalance={() => openBalance('Bugün')} onSport={() => discover({ occasion: 'Spor' })} onCity={() => setCities(true)} onAdd={() => setAdding(true)} />}
       {tab === 'wardrobe' && <>

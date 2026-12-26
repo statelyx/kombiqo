@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { hoursFrom, isNight, outlook } from '../src/hours';
+import { ageNote, hoursFrom, isNight, outlook } from '../src/hours';
 const base = Date.parse('2026-12-25T06:00:00Z');
 const forecast = (rain: (i: number) => boolean, temperature = (i: number) => 9) => ({ fetchedAt: '', expiresAt: '', hours: Array.from({ length: 40 }, (_, i) => ({ time: new Date(base + (i - 3) * 3600000).toISOString(), temperature: temperature(i - 3), wind: 1, rain: rain(i - 3) })) });
 it('starts at the current hour in Turkey', () => { const hours = hoursFrom(forecast(() => false), base + 1800000); expect(hours).toHaveLength(24); expect(hours[0]).toMatchObject({ hour: 9, date: '2026-12-25' }); expect(hours[15]).toMatchObject({ hour: 0, date: '2026-12-26' }); });
@@ -16,4 +16,15 @@ it('follows the sun of the place the forecast is for', () => {
   // On 26 December the sun sets about 16:10 in Iğdır and 17:55 in Çanakkale, Turkey time.
   const at = Date.parse('2026-12-26T17:00:00+03:00'); expect(isNight(at, { lat: 39.92, lon: 44.05 })).toBe(true); expect(isNight(at, { lat: 40.16, lon: 26.41 })).toBe(false);
   expect(hoursFrom({ ...forecast(() => false), lat: 39.92, lon: 44.05 }, base).every(hour => typeof hour.night === 'boolean')).toBe(true);
+});
+
+it('fills the steps of six hours and stops at a hole', () => {
+  const start = Date.parse('2026-12-26T12:00:00Z'), step = (i: number, temperature: number, rain = false) => ({ time: new Date(start + i * 3600000).toISOString(), temperature, wind: 1, rain });
+  const hours = hoursFrom({ fetchedAt: '', expiresAt: '', hours: [step(0, 6), step(6, 12, true), step(12, 0), step(30, 9)] }, start + 3600000);
+  expect(hours.map(hour => hour.temperature)).toEqual([7, 8, 9, 10, 11, 12, 10, 8, 6, 4, 2, 0]); expect(hours[5].rain && !hours[4].rain).toBe(true);
+});
+it('says how old a forecast is only when that matters', () => {
+  const now = Date.parse('2026-12-26T18:00:00Z');
+  expect(ageNote('2026-12-26T16:00:00Z', now)).toBe(''); expect(ageNote('2026-12-26T11:20:00Z', now)).toBe('14:20 tahmini');
+  expect(ageNote('2026-12-25T15:40:00Z', now)).toBe('Dün 18:40 tahmini'); expect(ageNote('2026-12-23T15:40:00Z', now)).toBe('23 Aralık tahmini'); expect(ageNote(undefined, now)).toBe('');
 });

@@ -33,12 +33,13 @@ export function coatFor({ low, rain, wind }: Conditions): string {
 
 const THIN = ['Blazer', 'Denim ceket', 'Deri ceket', 'Hırka', 'Yağmurluk'], lower = (text: string) => text.toLocaleLowerCase('tr');
 /** What the weather still asks for on top of the outfit that is shown. It never names other clothes than those in it as if they were there. */
-export function advice(items: Garment[], weather?: Conditions & { temperature: string }): string {
+export function advice(items: Garment[], weather?: Conditions & { temperature: string }, /** The weather it was chosen for, when that is an earlier forecast. */ chosenFor?: { low: number }): string {
   if (!items.length || !weather) return '';
   const { low, rain, temperature } = weather, coat = items.find(item => item.category === 'Dış giyim'), shoes = items.find(item => item.category === 'Ayakkabılar'), asks = coatFor(weather);
   if (rain) return `Yağış bekleniyor, şemsiyeni al.${shoes?.rainReady === false ? ' Bu ayakkabı ıslanmaya uygun değil.' : ''}`;
   if (!coat && asks !== 'Mont gerekmez') return `Hava ${temperature}. Yanına ${lower(asks)} al.`;
   if (coat && low < 10 && (THIN.includes(kindOf(coat)) || coat.warmth === 'Hafif')) return `Hava ${temperature}. Dışarıda uzun kalacaksan üstüne ${low < 5 ? 'kalın bir mont' : 'bir mont'} al.`;
+  if (chosenFor && Math.abs(chosenFor.low - low) > 5) return `Hava ${temperature}. Kombin önceki tahmine göreydi, istersen değiştir.`;
   return `Hava ${temperature}, bu kombin ona göre seçildi.`;
 }
 // Easy pairs for a wardrobe that has no complete outfit yet.

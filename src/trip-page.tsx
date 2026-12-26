@@ -1,17 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Switch } from './controls';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppData, OCCASIONS, Occasion, toggleValue } from './domain';
 import { addDays, prettyDate } from './day-date';
-import { CITIES, Forecast, turkeyDate } from './day-planner';
+import { CITIES, turkeyDate } from './day-planner';
 import { Chip } from './feature-ui';
 import { OutfitRack, partsOf } from './outfit-rack';
 import { Big, FullPage, Line, Section, s } from './page-ui';
 import { SelectList } from './profile';
 import { LONGEST_TRIP, PLACES, tripOutfits, TripWeather } from './trip';
 import { C, T } from './theme';
-import { fetchWeather } from './weather-client';
+import { useForecast } from './use-weather';
 import { MonthGrid } from './when';
 
 export type SavedTrip = NonNullable<AppData['trips']>[number];
@@ -25,10 +25,9 @@ function Sky({ weather }: { weather: TripWeather }) {
 }
 /** Where, when and what for; the outfits for exactly those days follow underneath. */
 export function TripMaker({ data, onClose, onMade }: { data: AppData; onClose: () => void; onMade: (trip: SavedTrip) => void }) {
-  const today = turkeyDate(), [place, setPlace] = useState(''), [start, setStart] = useState(''), [end, setEnd] = useState(''), [occasions, setOccasions] = useState<Occasion[]>(['Günlük']), [wanted, setWanted] = useState(false), [loaded, setLoaded] = useState<{ place: string; forecast: Forecast }>();
+  const today = turkeyDate(), [place, setPlace] = useState(''), [start, setStart] = useState(''), [end, setEnd] = useState(''), [occasions, setOccasions] = useState<Occasion[]>(['Günlük']), [wanted, setWanted] = useState(false);
   // The forecast service knows Turkish cities; other places use what is usual there at that time of year.
-  useEffect(() => { let active = true; const city = CITIES.find(entry => entry.name === place); if (city) fetchWeather(city).then(forecast => { if (active) setLoaded({ place, forecast }); }).catch(() => {}); return () => { active = false; }; }, [place]);
-  const forecast = loaded?.place === place ? loaded.forecast : undefined, ready = !!place && !!start, last = end || start;
+  const forecast = useForecast(CITIES.find(entry => entry.name === place)), ready = !!place && !!start, last = end || start;
   const plan = useMemo(() => ready ? tripOutfits(data, { place, start, end: last, occasions, wanted }, forecast) : undefined, [data, ready, place, start, last, occasions, wanted, forecast]);
   function pick(date: string) { if (!start || end || date < start) { setStart(date); setEnd(''); } else setEnd(date > addDays(start, LONGEST_TRIP - 1) ? addDays(start, LONGEST_TRIP - 1) : date); }
   const usual = plan?.days.some(day => day.weather?.source === 'climate');

@@ -13,7 +13,7 @@ export const isEvening = (now = new Date()) => { const hour = hourIn(now); retur
 export const nextMorning = (now = new Date()) => { const today = turkeyDate(now); return hourIn(now) < 4 ? today : addDays(today, 1); };
 
 export type Tomorrow = {
-  date: string; weather?: DayWeather; hours: Hour[];
+  date: string; weather?: DayWeather; /** What the outfit was chosen for. */ chosenFor?: DayWeather; hours: Hour[];
   outfit?: Outfit; /** The plan that holds the outfit, when the person already chose one. */ planId?: string;
   meals: PlannedMeal[]; workout?: Workout; doses: Dose[]; plans: DayPlan[];
 };
@@ -23,7 +23,7 @@ export function tomorrowOf(data: AppData, now: Date, forecast?: Forecast): Tomor
   const look = dailyLooks(data, now, forecast, index + 1)[index], day: DailyOutfit | undefined = dailyOutfits(data, now, forecast, index + 1).find(entry => entry.date.getTime() === look.date.getTime());
   const settled = settledOutfit(data, date, now), workout = w && workoutOn(w, date);
   return {
-    date, weather: look.weather, hours: hoursFrom(forecast, now.getTime(), 48).filter(hour => hour.date === date && hour.hour >= 6),
+    date, weather: look.weather, chosenFor: day?.chosenFor, hours: hoursFrom(forecast, now.getTime(), 48).filter(hour => hour.date === date && hour.hour >= 6),
     outfit: settled ?? day?.outfit, planId: settled && plansOn(data, date).find(plan => plan.outfit === settled)?.id,
     meals: w ? dayMenu(w, date) : [], workout: workout?.rest ? undefined : workout, doses: data.health ? dosesOn(data.health, date) : [], plans: plansOn(data, date).filter(plan => plan.id !== `gun-${date}`),
   };

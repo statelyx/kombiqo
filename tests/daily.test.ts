@@ -36,3 +36,11 @@ it('still knows the weather an hour before midnight', () => {
   const [today] = dailyOutfits({ ...data, weatherCity: 'İstanbul' }, late, night, 1);
   expect(today.weather).toMatchObject({ temperature: '9°', rain: true });
 });
+
+it('shows newer weather but keeps the outfit that was chosen while the person looks at it', () => {
+  const place = { ...data, weatherCity: 'Ankara' }, cold = forecast(4, true), warm = forecast(27, false), later = new Date(now.getTime() + 2 * 3600000);
+  const before = dailyOutfits(place, now, { ...cold, chosenWith: { forecast: cold, at: +now } }), after = dailyOutfits(place, later, { ...warm, chosenWith: { forecast: cold, at: +now } });
+  expect(after.map(day => day.outfit.id)).toEqual(before.map(day => day.outfit.id));
+  expect(after[0].weather?.low).toBeGreaterThan(20); expect(after[0].chosenFor?.low).toBeLessThan(10);
+  expect(dailyOutfits(place, later, warm)[0].outfit.id).not.toBe(before[0].outfit.id);
+});

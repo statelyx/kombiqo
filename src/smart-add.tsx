@@ -11,11 +11,11 @@ import { C, T, themed } from './theme';
 /** `settled`: what is already known for sure, such as the kind a shop's page names. It is shown as it is and never replaced by a guess. */
 export function SmartAdd({ photo, settled, disabled, online, onOnline, onApply }: { photo?: string; settled?: Analysis; disabled: boolean; online: boolean; onOnline: (allowed: boolean) => void; onApply: (fields: Analysis) => void }) {
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'review'>('idle');
-  const [result, setResult] = useState<AnalysisResult>();
+  const [result, setResult] = useState<AnalysisResult>(), [more, setMore] = useState(false);
   const motion = useRef(new Animated.Value(0)).current;
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => { active.current?.abort(); }, []);
-  useEffect(() => { active.current?.abort(); active.current = null; setPhase('idle'); setResult(undefined); }, [photo]);
+  useEffect(() => { active.current?.abort(); active.current = null; setMore(false); setPhase('idle'); setResult(undefined); }, [photo]);
   useEffect(() => {
     if (phase !== 'scanning') return;
     let alive = true;
@@ -24,7 +24,7 @@ export function SmartAdd({ photo, settled, disabled, online, onOnline, onApply }
     void AccessibilityInfo.isReduceMotionEnabled().then(reduced => { if (alive && !reduced) animation.start(); });
     return () => { alive = false; animation.stop(); };
   }, [phase, motion]);
-  const close = () => { active.current?.abort(); active.current = null; setPhase('idle'); };
+  const close = () => { active.current?.abort(); active.current = null; setMore(false); setPhase('idle'); };
   async function scan() {
     if (!photo || disabled || active.current) return;
     const controller = new AbortController(); active.current = controller;
@@ -32,15 +32,15 @@ export function SmartAdd({ photo, settled, disabled, online, onOnline, onApply }
     // Native work cannot always be cancelled. Ignore late results and bound UI waiting.
     const deadline = setTimeout(() => {
       if (active.current !== controller) return;
-      controller.abort(); active.current = null;
-      setResult({ fields: {}, source: 'device', fallback: true }); setPhase('review');
+      controller.abort(); active.current = null; setMore(false);
+      setResult(seen => ({ fields: seen?.fields ?? {}, source: 'device', fallback: true })); setPhase('review');
     }, 18000);
     try {
-      const next = await analyzePhoto(photo, online, controller.signal);
+      const next = await analyzePhoto(photo, online, controller.signal, seen => { if (active.current === controller) { setResult(seen); setMore(true); setPhase('review'); } });
       if (active.current === controller && !controller.signal.aborted) { setResult(next); setPhase('review'); }
     } catch {
       if (active.current === controller && !controller.signal.aborted) { setResult({ fields: {}, source: 'device', fallback: true }); setPhase('review'); }
-    } finally { clearTimeout(deadline); if (active.current === controller) active.current = null; }
+    } finally { clearTimeout(deadline); if (active.current === controller) { active.current = null; setMore(false); } }
   }
   const fields = { ...result?.fields, ...settled };
   const rows = [['Kategori', fields.subtype ?? fields.category], ['Renk', fields.colorName], ['Marka', fields.brand], ['Tarz önerisi', fields.styles?.join(', ')], ['Kesim', fields.fit], ['Kullanım', fields.occasions?.join(', ')]];
@@ -55,7 +55,7 @@ export function SmartAdd({ photo, settled, disabled, online, onOnline, onApply }
         <Text style={s.kicker}>AKILLI EKLE</Text><Text style={s.heading}>{phase === 'scanning' ? 'Parçan hazırlanıyor.' : 'Son dokunuş sende.'}</Text>
         <View style={s.preview}>{photo && <Image source={{ uri: photoUri(photo) }} resizeMode="contain" style={s.image} accessibilityLabel="İncelenen kıyafet" />}{phase === 'scanning' && <Animated.View pointerEvents="none" style={[s.scan, { transform: [{ translateY: motion.interpolate({ inputRange: [0, 1], outputRange: [-90, 280] }) }] }]} />}</View>
         {phase === 'scanning' ? <Text accessibilityLiveRegion="polite" style={s.body}>{online ? 'Kıyafetin inceleniyor…' : 'Fotoğraf cihazında inceleniyor…'}</Text> : <>
-          <Text accessibilityLiveRegion="polite" style={s.body}>{result?.fallback ? 'Cihazındaki bilgilerle devam ediyoruz. Eksik alanları sen tamamlayabilirsin.' : 'Bulunan bilgiler öneridir. Işık ve fotoğraf açısı sonucu etkileyebilir.'}</Text>
+          <Text accessibilityLiveRegion="polite" style={s.body}>{more ? 'İlk bulunanlar burada. Kesim, tarz ve kullanım önerisi gelince eklenir.' : result?.fallback ? 'Cihazındaki bilgilerle devam ediyoruz. Eksik alanları sen tamamlayabilirsin.' : 'Bulunan bilgiler öneridir. Işık ve fotoğraf açısı sonucu etkileyebilir.'}</Text>
           <View style={s.results}>{rows.map(([label, value]) => <View key={label} style={s.resultRow}><Text style={s.body}>{label}</Text><Text style={[s.value, !value && { color: C.muted }]}>{value || 'Bilinmiyor'}</Text></View>)}</View>
           {hasAnalysis(result?.fields ?? {}) && <Pressable accessibilityRole="button" style={s.button} onPress={() => { onApply(fields); close(); }}><Text style={s.white}>Önerileri forma aktar</Text></Pressable>}
           <Text style={s.small}>Yalnızca bulunan alanlar forma aktarılır. Kaydetmeden önce tüm alanları düzenleyebilirsin.</Text>
