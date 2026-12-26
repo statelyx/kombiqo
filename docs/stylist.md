@@ -14,6 +14,22 @@
 
 `Outfit.reason` is shown as it is: one sentence why it works, one on how to wear it.
 
+### The current standard (December 2026)
+
+The user rejected ready-made outfits of three plain pieces. Capsules and suggestions now follow the same rules:
+
+- **Depth.** Below about 21° an outfit has something over or under the top (`depth`). On a warm day that layer is a shirt worn open over a tee.
+- **A colour story.** `STORIES` lists the pairs that are pinned and copied now, such as dark red with grey, rust with ecru, butter yellow with blue, blue with chocolate brown. Black, grey and white alone lose points.
+- **The shoes answer.** A shoe that repeats a colour of the clothes gains, a black shoe under brown clothes loses, oxblood leather counts as neutral. Running shoes never meet pleated trousers.
+- **Weather.** Loafers and leather jackets step back below 6°, coats step back from 16°.
+- **Work.** Street looks step back for `İş` unless the person chose them.
+- **One bag** is added when the person owns one that goes with the shoes or the clothes.
+- **Variety.** The same shoes, trousers or look name cost more each time they come back.
+
+Every capsule in `src/capsules.ts` has at least four pieces, two fabrics and a note on how to wear it. `tests/capsules.test.ts` and "current outfit standard" in `tests/stylist.test.ts` guard this.
+
+Sources read for this: apetogentleman.com (men's autumn and winter colour combinations), whowhatwear.com (winter 2026 outfit formulas, Pinterest outfits, 2027 trends), fashionunited.com (Pinterest Predicts 2027), purewow.com (winter colour combinations), mrporter.com (tonal brown), hm.com (autumn men, winter women), theeverygirl.com (Pinterest winter outfits). Pinterest and Instagram themselves were not opened.
+
 ## Adding a look
 Add an entry to `DIRECTIONS` in `src/style-library.ts` with a stable `id` (people's choices are stored by id in `preferences.directions`). `for` limits a look to a women's or men's wardrobe. `marks` names what makes a look recognisable: without such a piece it is not called western or grunge. `tests/stylist.test.ts` dresses all fifty subjects and checks each against `RULES`, written apart from the library: add a line there too. No three subjects may get the same clothes. Read real results before shipping.
 

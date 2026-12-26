@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dailyOutfits } from '../src/daily';
-import { Category, DEFAULT_PREFERENCES, emptyData, Garment, Profile, recommend } from '../src/domain';
+import { Category, DEFAULT_PREFERENCES, DEMO_ITEMS, emptyData, Garment, Profile, recommend } from '../src/domain';
 import { climateOf, PLACES } from '../src/places';
 import { buyingIdeas, DIRECTIONS, missingFor, StylistOptions } from '../src/stylist';
 import { DIRECTIONS as LIBRARY, EVERYDAY, MOMENTS, SUBJECTS } from '../src/style-library';
@@ -147,7 +147,7 @@ describe('the style library', () => {
   });
   // Written apart from the library on purpose: what each look promises in words, checked on the pieces that come out.
   const RULES: Record<string, RegExp[]> = {
-    linen: [/keten/], 'old-money': [/loafer/, /kumaş pantolon|fitilli|keten|düz jean/, /triko|polo|gömlek|yelek|hırka|balıkçı/], 'quiet-luxury': [/kaban|palto|blazer|trençkot/, /loafer|çizme|topuklu|babet/], parisienne: [/jean/, /trençkot|blazer|kaban|deri ceket/, /babet|loafer|çizme|topuklu/],
+    linen: [/keten/], 'old-money': [/loafer/, /kumaş pantolon|chino|fitilli|keten|düz jean/, /triko|polo|gömlek|yelek|hırka|balıkçı/], 'quiet-luxury': [/kaban|palto|blazer|trençkot/, /loafer|çizme|topuklu|babet/], parisienne: [/jean/, /trençkot|blazer|kaban|deri ceket/, /babet|loafer|çizme|topuklu/],
     'smart-casual': [/blazer|triko|polo|balıkçı/, /pantolon|jean/], 'business-casual': [/kumaş pantolon|etek/, /loafer|topuklu|babet/], minimal: [/trençkot|kaban|palto|blazer/], 'dark-academia': [/palto|kaban|blazer/, /loafer/, /balıkçı|yelek|hırka|gömlek/],
     'all-black': [/siyah.*ceket|siyah.*kaban/], street: [/kapüşonlu|sweatshirt|bol tişört/, /bol jean|kargo|pantolon/, /sneaker|bot|postal|koşu/, /kolej|şişme|ceket/], athleisure: [/tayt|eşofman/, /trençkot|blazer|deri ceket/, /sneaker/], baggy: [/bol jean/],
     gorpcore: [/yağmurluk|şişme/, /kargo/, /koşu/], 'clean-girl': [/trençkot|blazer/], 'oversized-blazer': [/bol blazer/], skater: [/bol jean|kargo/, /sneaker/, /kapüşonlu|gömlek|tişört/], nineties: [/düz jean|siyah jean|pantolon/, /loafer|babet|topuklu/], y2k: [/body|atlet|dar tişört|pembe hırka/, /bol jean|kargo/],
@@ -155,7 +155,7 @@ describe('the style library', () => {
     coquette: [/saten|dantel/, /babet|topuklu/], cottagecore: [/çiçekli|fırfırlı|keten/], biker: [/deri ceket/, /tişört|body|atlet/, /bot|postal/], techwear: [/yağmurluk|şişme|kolej/, /kargo/, /sneaker|koşu|postal/], 'soft-boy': [/hırka|triko|sweatshirt/, /sneaker/], western: [/kovboy|süet ceket/], resort: [/elbise|şort/, /sandalet|babet/],
     workwear: [/işçi|süet ceket|denim ceket/, /jean|kargo/, /bot|postal/], balletcore: [/hırka|body/, /etek/, /babet/], monochrome: [], casual: [/jean|chino|pantolon|şort/, /triko|gömlek|polo|sweatshirt|hırka/, /sneaker|bot|loafer/], oxford: [/gömlek/, /loafer|klasik/, /chino|pantolon|jean/], 'business-formal': [/blazer|palto|kaban/, /gömlek|bluz/, /klasik|topuklu/], cocktail: [/elbise|blazer|bluz/, /topuklu|babet|klasik|loafer/],
     preppy: [/kolej|blazer|polo|yelek|triko|gömlek/, /loafer|sneaker/], 'hip-hop': [/şişme|kolej/, /bol|kapüşonlu/, /postal|bot|sneaker/], rock: [/deri ceket/, /bot|postal|çizme/], sportswear: [/eşofman|tayt|şort/, /sneaker|koşu/], utility: [/haki|kargo/, /bot|postal|sneaker/], nautical: [/çizgili/], tenniscore: [/polo/, /etek|şort/, /sneaker/], punk: [/deri ceket/, /ekose/, /postal|bot/], gothic: [/kadife|saten/, /postal|çizme|bot/],
-    'city-boy': [/gömlek|triko|sweatshirt|hırka/, /sneaker|loafer/], modest: [/tunik|gömlek|triko|hırka|uzun/, /pantolon|etek|elbise/], 'double-denim': [/denim ceket/, /jean/], 'retro-runner': [/retro sneaker/], riviera: [/gömlek|polo|atlet|bluz|body/, /sandalet|loafer|sneaker|babet/], 'office-siren': [/topuklu|çizme/, /etek|pantolon/], 'model-off-duty': [/tayt|eşofman/, /çizme|bot|postal|ugg|sneaker/], evening: [/elbise/], 'clean-sneaker': [/sneaker/, /pantolon/],
+    'city-boy': [/gömlek|triko|sweatshirt|hırka/, /sneaker|loafer/], modest: [/tunik|gömlek|triko|hırka|uzun/, /pantolon|etek|elbise/], 'double-denim': [/denim ceket/, /jean/], 'retro-runner': [/retro sneaker/], riviera: [/gömlek|polo|atlet|bluz|body/, /sandalet|loafer|sneaker|babet/], 'office-siren': [/topuklu|çizme/, /etek|pantolon/], 'model-off-duty': [/tayt|eşofman/, /çizme|bot|postal|ugg|sneaker/], evening: [/elbise/], 'clean-sneaker': [/sneaker/, /pantolon|chino/],
   };
   const PROMISES: Record<string, RegExp[]> = { kis: [/palto|kaban/], sonbahar: [/trençkot|ceket/], ilkbahar: [/trençkot/], 'rahat-kis': [/örgü|triko|hırka|balıkçı/, /çizme|ugg|bot/], gecis: [/gömlek|blazer|denim ceket|trençkot/], 'avrupa-yazi': [/keten|elbise|gömlek/], yagmur: [/trençkot|yağmurluk/, /bot|çizme|postal/], 'soguk-sokak': [/şişme mont/, /kapüşonlu/], 'kat-kat': [/palto|kaban|trençkot/, /yelek|hırka|triko/], aksam: [/etek|elbise|pantolon/, /loafer|topuklu|çizme|babet/], havaalani: [/pantolon|eşofman|tayt/, /triko|hırka|sweat|kapüşonlu/], kahve: [/jean|tayt/], konser: [/bot|postal|sneaker/], gorusme: [/blazer|palto|kaban|trençkot/, /pantolon|etek|elbise|chino/], dugun: [/elbise|blazer/, /topuklu|babet|klasik|loafer/], 'hafta-sonu': [/triko|gömlek|polo|hırka/, /sneaker|bot|loafer/], okul: [/gömlek|triko|yelek|hırka/, /sneaker|loafer/] };
   const wearing = ({ looks, items }: (typeof dressed)[number]) => looks[0].itemIds.map(id => items.find(item => item.id === id)!);
@@ -193,5 +193,25 @@ describe('the style library', () => {
   it('gives every look a Turkish name, a line and a stable id', () => {
     expect(new Set(LIBRARY.map(entry => entry.id)).size).toBe(LIBRARY.length);
     expect(LIBRARY.every(entry => entry.tr && entry.line && entry.formulas.every(formula => formula.line))).toBe(true);
+  });
+});
+
+describe('current outfit standard', () => {
+  const wear = (temperature: number, occasion: 'Günlük' | 'İş' = 'Günlük', items = DEMO_ITEMS) => recommend(items, DEFAULT_PREFERENCES, occasion, [], [], [], [], { weather: { temperature } }).slice(0, 5).map(look => look.itemIds.map(id => items.find(item => item.id === id)!));
+  it('never leads with a bare top, trousers and shoes while it is cool', () => {
+    for (const temperature of [2, 8, 14, 18]) for (const occasion of ['Günlük', 'İş'] as const) for (const look of wear(temperature, occasion)) expect(look.length, look.map(item => item.name).join(' + ')).toBeGreaterThanOrEqual(4);
+  });
+  it('leaves the first places to outfits with a colour or a soft tone, not only black and blue', () => {
+    for (const temperature of [4, 10, 18]) expect(wear(temperature).filter(look => look.some(item => !['Siyah', 'Beyaz', 'Mavi', 'Gri', 'Lacivert'].includes(item.colorName))).length).toBeGreaterThanOrEqual(4);
+  });
+  it('does not repeat one pair of shoes or trousers through the first five', () => {
+    for (const temperature of [4, 10, 18]) for (const category of ['Ayakkabılar', 'Altlar']) expect(new Set(wear(temperature).map(look => look.find(item => item.category === category)!.id)).size).toBeGreaterThanOrEqual(3);
+  });
+  it('wears a shirt open over a tee on a warm day', () => { expect(wear(25).some(look => look.filter(item => item.category === 'Üstler').length === 2)).toBe(true); });
+  it('adds one owned bag that goes with the outfit, and none for sport', () => {
+    const bag = { ...DEMO_ITEMS[0], id: 'bag', name: 'Kahve omuz çantası', category: 'Çantalar' as const, subtype: 'Omuz çantası', colorName: 'Kahve', occasions: ['Günlük' as const, 'Spor' as const] };
+    const looks = wear(10, 'Günlük', [...DEMO_ITEMS, bag]);
+    expect(looks.some(look => look.includes(bag))).toBe(true);
+    for (const look of looks.filter(entry => entry.includes(bag))) expect(look.some(item => item !== bag && item.colorName === 'Kahve')).toBe(true);
   });
 });

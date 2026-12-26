@@ -159,7 +159,7 @@ export const DIRECTIONS: Direction[] = [
   { id: 'double-denim', name: 'Double denim', tr: 'Denim üstüne denim', line: 'İki farklı ton denim, araya sade bir üst; ayakkabı deri veya temiz sneaker.', styles: ['Sokak stili'], core: ['denim', 'jean', 'tisort'], formulas: [
     { top: ['tisort', 'triko', 'body', 'atlet', 'balikci'], bottom: ['jean'], shoes: ['sneaker', 'bot', 'loafer', 'cizme'], outer: ['denim'], layer: 'must', line: 'İki denim arasında en az iki ton fark var, düz üst araya giriyor.' }] },
   { id: 'retro-runner', name: 'Retro runner', tr: 'Retro sneaker', line: 'Süet retro sneaker, kumaş pantolon veya düz jean, örgü ya da deri ceket.', styles: ['Sokak stili', 'Minimal'], core: ['triko', 'polo', 'kumas', 'deri'], formulas: [
-    { top: ['triko', 'polo', 'balikci', 'tisort', 'gomlek'], bottom: ['kumas', 'jean'], shoes: ['sneaker'], outer: ['deri', 'kaban', 'blazer', 'trenckot', 'bomber', 'ceket'], marks: 'retro|süet[^+]*sneaker', line: 'Süet sneaker kumaş pantolona eski spor salonu havası katıyor.' }] },
+    { top: ['triko', 'polo', 'balikci', 'tisort', 'gomlek'], bottom: ['kumas', 'jean'], shoes: ['sneaker'], outer: ['deri', 'kaban', 'blazer', 'trenckot', 'bomber', 'ceket'], marks: 'retro|süet[^+]*sneaker', line: 'Retro sneaker kumaş pantolona eski spor salonu havası katıyor.' }] },
 ];
 
 /** Pieces with a strong voice: they belong to the looks listed (`only`) or stay out of them (`not`). */

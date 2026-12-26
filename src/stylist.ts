@@ -52,7 +52,13 @@ type Slots = { top?: Garment; under?: Garment; bottom?: Garment; dress?: Garment
 export type Conditions = { temperature: number; rain?: boolean; wind?: number };
 type Judged = { slots: Slots; parts: Garment[]; score: number; direction?: Direction; line: string; plain: boolean; other: () => string };
 const NEUTRAL = new Set(CALM), NEVER = -100;
-const FRIENDS = ['Bordo|Pembe', 'Mavi|Yeşil', 'Kırmızı|Mavi', 'Bordo|Yeşil', 'Turuncu|Yeşil', 'Mavi|Turuncu', 'Bordo|Mavi', 'Mavi|Pembe', 'Mor|Pembe', 'Mavi|Sarı', 'Pembe|Yeşil', 'Kırmızı|Pembe'];
+const FRIENDS = ['Bordo|Pembe', 'Mavi|Yeşil', 'Kırmızı|Mavi', 'Bordo|Yeşil', 'Turuncu|Yeşil', 'Mavi|Turuncu', 'Bordo|Mavi', 'Mavi|Pembe', 'Mor|Pembe', 'Mavi|Sarı', 'Pembe|Yeşil', 'Kırmızı|Pembe', 'Bordo|Sarı', 'Pembe|Sarı'];
+/** Colour pairs that carry the outfits people pin and copy now; sources in docs/stylist.md. The first that is there counts. */
+const STORIES: [string[], string[], number, string][] = [
+  [['Kırmızı', 'Bordo'], ['Gri'], 3, 'Koyu kırmızı, grinin yanında en iyi yerini buluyor.'], [['Kırmızı', 'Bordo'], ['Pembe'], 3, 'Pembe ile bordo aynı rengin açığı ve koyusu.'], [['Kırmızı'], ['Kahve'], 3, 'Kırmızı, kahvenin yanında bağırmadan öne çıkıyor.'],
+  [['Turuncu'], ['Mavi', 'Lacivert'], 3, 'Kiremit ile mavi karşıt renkler, birbirini canlandırıyor.'], [['Turuncu'], ['Ekru', 'Kahve'], 2.5, 'Kiremit, toprak tonlarının en canlısı.'], [['Sarı'], ['Mavi', 'Lacivert'], 3, 'Yumuşak sarı, mavinin yanında ışık gibi.'], [['Sarı'], ['Kahve', 'Gri'], 2.5, 'Yumuşak sarı koyu tonu hafifletiyor.'],
+  [['Pembe'], ['Gri', 'Kahve'], 3, 'Pembe, ağırbaşlı bir rengin yanında tatlı durmuyor.'], [['Yeşil'], ['Ekru', 'Kahve'], 2.5, 'Zeytin ile toprak tonları aynı yerden geliyor.'], [['Mavi', 'Lacivert'], ['Kahve'], 3, 'Mavi ile kahve, siyahtan daha yumuşak bir karşıtlık.'],
+  [['Kahve'], ['Ekru'], 2.5, 'Kahve ile ekru arasında sert bir geçiş yok.'], [['Siyah'], ['Ekru'], 2.5, 'Ekru, siyahı beyazdan daha yumuşak açıyor.'], [['Lacivert'], ['Gri'], 2, 'Lacivert ile gri, siyahsız bir koyu ikili.']];
 const FAMILIES = [['Ekru', 'Kahve', 'Beyaz'], ['Siyah', 'Gri'], ['Mavi', 'Lacivert'], ['Bordo', 'Pembe', 'Kırmızı'], ['Gri', 'Beyaz', 'Ekru']];
 const ONE_COLOUR = [['Gri'], ['Mavi', 'Lacivert'], ['Ekru', 'Beyaz'], ['Ekru', 'Kahve'], ['Pembe', 'Bordo'], ['Yeşil'], ['Kahve'], ['Bordo', 'Kırmızı']];
 const TARGET: Record<Occasion, number> = { 'Günlük': 1.8, 'İş': 2.8, 'Dışarıda': 2.2, Davet: 3.1, Spor: .6 };
@@ -70,6 +76,7 @@ function clash({ top, under, bottom, dress, shoes, outer }: Slots): boolean {
     || (t?.kind === 'kapsonlu' && dressy && ['sisme', 'bomber', 'polar', 'yagmurluk'].includes(o?.kind ?? ''))
     // Leggings are a base layer: something has to cover them.
     || (b?.kind === 'tayt' && (dressy || !(o && ['kaban', 'sisme', 'trenckot', 'blazer', 'deri'].includes(o.kind)) && !(t && t.volume >= 2) && s.kind !== 'sneaker'))
+    || (/koşu|running/.test(s.text) && (b?.kind === 'kumas' || ['kaban', 'blazer'].includes(o?.kind ?? '')))
     || (['bomber', 'yagmurluk', 'polar', 'sisme'].includes(o?.kind ?? '') && ['klasik', 'topuklu'].includes(s.kind)) || (o?.kind === 'blazer' && b?.kind === 'sort' && o.volume < 2) || (!!dress && ['polar', 'yagmurluk'].includes(o?.kind ?? ''));
 }
 /** Black tee, blue jeans, leather jacket, white sneakers: nothing wrong with it, but nobody needs an app for it. */
@@ -86,7 +93,8 @@ const UNDER: Partial<Record<Kind, Kind[]>> = { yelek: ['gomlek', 'balikci'], hir
 const NOTHING = () => '';
 function colours(slots: Slots, parts: Garment[]): { score: number; say: () => string } {
   const all = parts.map(traits), clothes = parts.filter(item => item !== slots.shoes).map(traits), names = [...new Set(clothes.map(piece => piece.colour))];
-  const accents = [...new Set(all.filter(piece => !NEUTRAL.has(piece.colour) && piece.fabric !== 'denim').map(piece => piece.colour))];
+  // Oxblood leather goes with everything, as brown and black shoes do.
+  const accents = [...new Set(all.filter((piece, at) => !NEUTRAL.has(piece.colour) && piece.fabric !== 'denim' && !(parts[at] === slots.shoes && piece.colour === 'Bordo' && piece.fabric === 'deri')).map(piece => piece.colour))];
   if (accents.length === 2) accents.sort((a, b) => a.localeCompare(b, 'tr'));
   const depths = clothes.map(piece => piece.light), range = Math.max(...depths) - Math.min(...depths), fabrics = new Set(all.map(piece => piece.fabric)).size, shoe = traits(slots.shoes);
   if (new Set(clothes.map(piece => piece.pattern).filter(Boolean)).size > 1) return { score: -5, say: NOTHING };
@@ -98,6 +106,19 @@ function colours(slots: Slots, parts: Garment[]): { score: number; say: () => st
   if (middle && above && above.colour === shoe.colour && middle.colour !== shoe.colour) return { score: 3, say: () => `Üstteki ${lower(shoe.colour)} ayakkabıda tekrar ediyor, araya ${lower(middle.colour)} giriyor.` };
   if (accents.length === 2) return { score: 1.5, say: () => `${accents[0]} ile ${lower(accents[1])} yan yana iyi durur, gerisi sakin.` };
   return { score: range > 25 ? 1 : -1.5, say: NOTHING };
+}
+/** What the colours say together, on top of whether they agree: a known pair, a shoe that repeats a colour, a shoe that belongs to another outfit. */
+function story(slots: Slots, parts: Garment[]): { score: number; say: string } {
+  const clothes = new Set(parts.filter(item => item !== slots.shoes).map(item => item.colorName)), shoe = traits(slots.shoes), tale = STORIES.find(([one, other]) => one.some(name => clothes.has(name)) && other.some(name => clothes.has(name)));
+  const repeats = !['Beyaz', 'Ekru'].includes(shoe.colour) && clothes.has(shoe.colour), stray = shoe.colour === 'Siyah' && !['Siyah', 'Gri', 'Lacivert'].some(name => clothes.has(name)) ? clothes.has('Kahve') ? 5 : 1.5 : shoe.colour === 'Kahve' && [...clothes].every(name => ['Siyah', 'Gri'].includes(name)) ? 2.5 : 0;
+  // Black, grey and white on their own are safe and forgettable; all black is a look of its own.
+  const flat = !tale && clothes.size > 1 && [...clothes].every(name => ['Siyah', 'Gri', 'Beyaz'].includes(name)) ? 4 : 0;
+  return { score: (tale?.[2] ?? 0) - flat + (repeats && !NEUTRAL.has(shoe.colour) ? 2.5 : repeats && shoe.colour !== 'Siyah' ? 1 : 0) - stray, say: tale?.[3] ?? '' };
+}
+/** A jumper with trousers and shoes is dressed, not styled: until it is really warm something goes over or under the top. */
+function depth(slots: Slots, temperature: number): number {
+  const layers = [slots.outer, slots.top ?? slots.dress, slots.under].filter(Boolean).length;
+  return layers >= 3 ? temperature < 14 ? 2.5 : 1 : layers === 2 ? 2 : temperature < 21 ? -8 : -1;
 }
 function shape(slots: Slots): { score: number; say: () => string } {
   if (slots.dress) return slots.outer ? { score: 1.5, say: NOTHING } : { score: 0, say: NOTHING };
@@ -125,7 +146,10 @@ function comfort(slots: Slots, parts: Garment[], { temperature, rain, wind = 0 }
   if (!slots.outer && felt < 14) score -= 9;
   if (felt < 12 && ['sandalet', 'babet'].includes(kind)) score -= 9;
   if (felt >= 23 && ['bot', 'cizme', 'postal'].includes(kind)) score -= 6;
-  if (felt < 7 && kind === 'sneaker') score -= slots.bottom && traits(slots.bottom).kind === 'etek' || slots.dress ? 5 : 1.5;
+  if (felt < 7 && kind === 'sneaker') score -= slots.bottom && traits(slots.bottom).kind === 'etek' || slots.dress ? 5 : 3;
+  if (felt < 6 && ['loafer', 'klasik'].includes(kind)) score -= 2;
+  if (felt < 6 && slots.outer && traits(slots.outer).kind === 'deri') score -= 4;
+  if (felt >= 16 && slots.outer && traits(slots.outer).kind === 'kaban') score -= 6;
   if (rain) for (const item of [slots.shoes, ...(slots.outer ? [slots.outer] : [])]) score += item.rainReady === true ? 4 : item.rainReady === false || traits(item).fabric === 'süet' ? -5 : ['bot', 'cizme', 'postal', 'trenckot', 'yagmurluk'].includes(traits(item).kind) ? 1.5 : 0;
   if (rain && slots.outer && ['kaban', 'blazer', 'denim'].includes(traits(slots.outer).kind)) score -= 2;
   return score;
@@ -184,20 +208,20 @@ function rank(items: Garment[], preferences: Preferences, occasion: Occasion, sa
     const parts = [slots.outer, slots.top, slots.under, slots.dress, slots.bottom, slots.shoes].filter((item): item is Garment => !!item);
     if (clash(slots)) return;
     const levels = parts.map(item => traits(item).formal), spread = Math.max(...levels) - Math.min(...levels), fabrics = new Set(parts.map(item => traits(item).fabric)).size;
-    const colour = colours(slots, parts), cut = shape(slots);
+    const colour = colours(slots, parts), cut = shape(slots), tale = story(slots, parts);
     const strong = parts.flatMap(item => traits(item).strong), promised = !!moment && (moment.sign ?? []).every(group => parts.some(item => group.includes(traits(item).kind))) && (!moment.under || !!slots.under);
     let direction: Direction | undefined, line = '', best = 0;
     for (const { entry, formulas } of candidates) {
       const formula = formulas.find(option => fits(option, slots, parts, weather.temperature));
       if (!formula) continue;
       const voice = strong.filter(({ only, not }) => only ? !only.includes(entry.id) : not!.includes(entry.id)).length;
-      const value = 8 + (chosen.has(entry.id) ? 18 : 0) + entry.styles.filter(style => preferences.styles.includes(style)).length * 4 + (formula.palette ? .6 : 0) + (formula.loose ? 1 : 0) + (formula.fabrics ? .8 : 0) + (formula.layer === 'must' ? .5 : 0) + (formula.marks ? 2 : 0) + (formula.tone ? 1.5 : 0) + (moment?.suits?.includes(entry.id) ? 6 : 0) - voice * 6 + known(entry, parts);
+      const value = 8 + (chosen.has(entry.id) ? 18 : 0) + entry.styles.filter(style => preferences.styles.includes(style)).length * 4 + (formula.palette ? .6 : 0) + (formula.loose ? 1 : 0) + (formula.fabrics ? .8 : 0) + (formula.layer === 'must' ? .5 : 0) + (formula.marks ? chosen.has(entry.id) ? 2 : .5 : 0) - (occasion === 'İş' && !chosen.has(entry.id) && entry.styles.includes('Sokak stili') ? 6 : 0) + (formula.tone ? 1.5 : 0) + (moment?.suits?.includes(entry.id) ? 6 : 0) - voice * 6 + known(entry, parts);
       if (value > best) { best = value; direction = entry; line = formula.line; }
     }
     const plain = everyday(slots) || !direction;
-    const score = best + colour.score + cut.score + (fabrics - 2) * 1.2 - (spread > 2.4 ? (spread - 2.4) * 4 : 0) - Math.abs(levels.reduce((sum, level) => sum + level, 0) / levels.length - TARGET[occasion]) * 2.2
-      + comfort(slots, parts, weather) + (!slots.under ? 0 : traits(slots.top!).kind === 'triko' ? -1.5 : 1) + (promised && (moment!.sign || moment!.under) ? 7 : 0) - (slots.top && traits(slots.top).kind === 'tisort' && weather.temperature < 20 ? 4 : 0) - (weather.temperature >= 25 && slots.top && traits(slots.top).colour === 'Siyah' && slots.bottom && traits(slots.bottom).colour === 'Siyah' ? 4 : 0) + (slots.outer && traits(slots.outer).kind === 'kaban' ? 1.2 : 0) - (everyday(slots) ? 16 : 0) + (moment ? parts.reduce((sum, item) => sum + (moment.prefer.includes(traits(item).kind) ? 1.6 : moment.avoid.includes(traits(item).kind) ? -5 : 0), 0) : 0) + parts.reduce((sum, item) => sum + (own.get(item) ?? 0), 0) / parts.length * 2;
-    return { slots, parts, score, direction: plain ? undefined : direction, plain, line: promised ? moment!.line : line, other: () => colour.say() || cut.say() || line };
+    const score = best + colour.score + cut.score + (colour.score < -3 ? 0 : tale.score * (chosen.size || moment ? .5 : 1)) + depth(slots, weather.temperature) + (fabrics - 2) * 1.2 - (spread > 2.4 ? (spread - 2.4) * 4 : 0) - Math.abs(levels.reduce((sum, level) => sum + level, 0) / levels.length - TARGET[occasion]) * 2.2
+      + comfort(slots, parts, weather) + (!slots.under ? 0 : traits(slots.top!).kind === 'triko' ? -.5 : .5) + (promised && (moment!.sign || moment!.under) ? 7 : 0) - (slots.top && traits(slots.top).kind === 'tisort' && weather.temperature < 20 ? 4 : 0) - (weather.temperature >= 25 && slots.top && traits(slots.top).colour === 'Siyah' && slots.bottom && traits(slots.bottom).colour === 'Siyah' ? 4 : 0) + (slots.outer && traits(slots.outer).kind === 'kaban' ? 1.2 : 0) - (everyday(slots) ? 16 : 0) + (moment ? parts.reduce((sum, item) => sum + (moment.prefer.includes(traits(item).kind) ? 1.6 : moment.avoid.includes(traits(item).kind) ? -5 : 0), 0) : 0) + parts.reduce((sum, item) => sum + (own.get(item) ?? 0), 0) / parts.length * 2;
+    return { slots, parts, score, direction: plain ? undefined : direction, plain, line: promised ? moment!.line : line, other: () => tale.say || colour.say() || cut.say() || line };
   }
 
   const picked = DIRECTIONS.filter(entry => chosen.has(entry.id)), favourites = picked.flatMap(entry => entry.formulas);
@@ -209,9 +233,11 @@ function rank(items: Garment[], preferences: Preferences, occasion: Occasion, sa
   const perTop = new Map<string, number>(), kept = pairs.filter(({ top }) => { const count = (perTop.get(top.id) ?? 0) + 1; perTop.set(top.id, count); return count <= 5; }).slice(0, 45);
   const bases: Omit<Slots, 'shoes' | 'outer'>[] = pin?.category === 'Elbiseler' ? [] : kept.map(({ top, bottom }) => ({ top, bottom }));
   // A shirt under a vest or knit, a tee under a cardigan: two choices for each, the best pairs first.
-  if (weather.temperature < 21) {
+  // On a warm day the only layer is a shirt worn open, like a jacket.
+  if (weather.temperature < 30) {
+    const warm = weather.temperature >= 21;
     const below = usable.filter(item => item.category === 'Üstler' && BELOW.has(traits(item).kind)).sort((a, b) => (own.get(b) ?? 0) - (own.get(a) ?? 0));
-    const layered = bases.flatMap(base => { const over = traits(base.top!); return below.filter(item => UNDER[over.kind]?.includes(traits(item).kind) && (over.kind === 'gomlek' || !/ekose|kareli|oduncu/.test(traits(item).pattern)) && (over.kind !== 'gomlek' || over.volume >= 2 && !!over.pattern && ['jean', 'kargo', 'sort'].includes(traits(base.bottom!).kind)) && (over.volume > 0 || traits(item).volume < 1) && item.colorName !== base.top!.colorName && Math.abs(traits(item).light - over.light) > 12).slice(0, 2).map(under => ({ ...base, under })); });
+    const layered = bases.flatMap(base => { const over = traits(base.top!); return below.filter(item => UNDER[over.kind]?.includes(traits(item).kind) && (over.kind === 'gomlek' || !/ekose|kareli|oduncu/.test(traits(item).pattern)) && (over.kind === 'gomlek' ? over.volume >= 2 && (!!over.pattern || weather.temperature >= 16) && ['jean', 'kargo', 'sort', 'kumas'].includes(traits(base.bottom!).kind) : !warm) && (over.volume > 0 || traits(item).volume < 1) && item.colorName !== base.top!.colorName && Math.abs(traits(item).light - over.light) > (over.kind === 'gomlek' ? 3 : 12)).slice(0, 2).map(under => ({ ...base, under })); });
     bases.push(...layered.slice(0, 24));
   }
   if (!pin || !['Üstler', 'Altlar'].includes(pin.category)) bases.push(...of('Elbiseler').slice(0, 30).map(dress => ({ dress })));
@@ -225,18 +251,21 @@ function rank(items: Garment[], preferences: Preferences, occasion: Occasion, sa
     const judged = outers.flatMap(outer => judge({ ...base, shoes: shoe, outer }, candidates) ?? []).sort((a, b) => b.score - a.score);
     return judged.slice(0, 3);
   }); }).filter(look => look.score > NEVER);
-  const ranked: { look: Judged; id: string }[] = [];
+  // One bag finishes the outfit when there is one that goes with the shoes.
+  const bags = extra || occasion === 'Spor' ? [] : usable.filter(item => item.category === 'Çantalar' && !/sırt|spor|valiz/.test(lower(`${item.name} ${item.subtype ?? ''}`)));
+  const bagFor = (look: Judged) => bags.find(bag => bag.colorName === look.slots.shoes.colorName) ?? bags.find(bag => look.parts.some(item => item.colorName === bag.colorName));
+  const ranked: { look: Judged; id: string; extra?: Garment }[] = [];
   // The best few hundred are plenty to choose from; only those need an id.
   for (const look of found.sort((a, b) => b.score - a.score)) {
-    const id = outfitId([...look.parts, ...(extra ? [extra] : [])].map(item => item.id), occasion);
-    if (!hidden.has(id)) ranked.push({ look, id });
+    const added = extra ?? bagFor(look), id = outfitId([...look.parts, ...(added ? [added] : [])].map(item => item.id), occasion);
+    if (!hidden.has(id)) ranked.push({ look, id, extra: added });
     if (ranked.length >= 400) break;
   }
-  return { ranked, extra, weather, owned };
+  return { ranked, weather, owned };
 }
 export function recommend(items: Garment[], preferences: Preferences, occasion: Occasion, saved: Outfit[], rejected: string[], feedback: Feedback[] = [], brands: string[] = [], options: StylistOptions = {}): Outfit[] {
-  const { ranked, extra, weather, owned } = rank(items, preferences, occasion, saved, rejected, feedback, brands, options);
-  const make = (look: Judged, again = false): Outfit => {
+  const { ranked, weather, owned } = rank(items, preferences, occasion, saved, rejected, feedback, brands, options);
+  const make = (look: Judged, extra: Garment | undefined, again: boolean): Outfit => {
     const parts = extra ? [...look.parts, extra] : look.parts, itemIds = parts.map(item => item.id), wants = parts.filter(item => item.wanted);
     const tones = [...new Set(look.parts.filter(item => item !== look.slots.shoes).map(item => lower(item.colorName)))].slice(0, 2);
     // The title says which pieces make the look, not its colours; only the one-colour look is about colour.
@@ -250,14 +279,14 @@ export function recommend(items: Garment[], preferences: Preferences, occasion: 
   while (pool.length && selected.length < 12) {
     let bestIndex = 0, bestAdjusted = -Infinity;
     pool.forEach(({ look }, index) => {
-      const repeats = look.parts.reduce((sum, item) => sum + ((reused.get(item.id) ?? 0) + (reused.get(alike(item)) ?? 0) * .6) * (item.category === 'Üstler' || item.category === 'Elbiseler' ? 3.2 : item.category === 'Ayakkabılar' ? 1 : 1.8), 0);
-      const adjusted = look.score - (look.plain ? 20 : 0) - repeats - (told.get(look.direction?.id ?? '') ?? 0) * 2.5;
+      const repeats = look.parts.reduce((sum, item) => sum + ((reused.get(item.id) ?? 0) + (reused.get(alike(item)) ?? 0) * .6) * (item.category === 'Üstler' || item.category === 'Elbiseler' ? 3.2 : item.category === 'Ayakkabılar' ? 1.8 : 2.4), 0);
+      const adjusted = look.score - (look.plain ? 20 : 0) - repeats - (told.get(look.direction?.id ?? '') ?? 0) * 3.5;
       if (adjusted > bestAdjusted) { bestAdjusted = adjusted; bestIndex = index; }
     });
-    const { look } = pool.splice(bestIndex, 1)[0], again = (told.get(look.direction?.id ?? '') ?? 0) > 0;
+    const { look, extra } = pool.splice(bestIndex, 1)[0], again = (told.get(look.direction?.id ?? '') ?? 0) > 0;
     look.parts.forEach(item => [item.id, alike(item)].forEach(key => reused.set(key, (reused.get(key) ?? 0) + 1)));
     told.set(look.direction?.id ?? '', (told.get(look.direction?.id ?? '') ?? 0) + 1);
-    selected.push(make(look, again));
+    selected.push(make(look, extra, again));
   }
   // A look the person chose is never named without its pieces; say what is missing instead.
   const absent = DIRECTIONS.filter(entry => preferences.directions?.includes(entry.id) && !ranked.some(({ look }) => look.direction?.id === entry.id)).flatMap(entry => { const piece = missingFor(owned, entry.id); return piece ? [`${entry.tr} için dolabına ${piece} eklenirse tamamlanır.`] : []; });

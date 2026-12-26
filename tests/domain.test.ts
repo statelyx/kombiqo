@@ -11,8 +11,12 @@ describe('Kombiqo recommendations', () => {
     for (const outfit of outfits) {
       const parts = outfit.itemIds.map(id => DEMO_ITEMS.find(item => item.id === id));
       expect(parts.every(Boolean)).toBe(true);
-      expect(parts.map(item => item!.category).filter(category => category !== 'Dış giyim').sort()).toEqual(['Altlar', 'Ayakkabılar', 'Üstler'].sort());
-      expect(new Set(parts.map(item => item!.category)).size).toBe(parts.length);
+      const count = (category: string) => parts.filter(item => item!.category === category).length;
+      expect([count('Altlar'), count('Ayakkabılar')]).toEqual([1, 1]);
+      // A second top is a layer: a shirt under a knit or a tee under an open shirt.
+      expect([1, 2]).toContain(count('Üstler'));
+      expect(count('Dış giyim')).toBeLessThanOrEqual(1);
+      expect(new Set(outfit.itemIds).size).toBe(parts.length);
     }
   });
   it('does not fabricate outfits for an empty or incomplete wardrobe', () => {
@@ -88,5 +92,9 @@ describe('sample wardrobe', () => {
     // Samples the person deleted later stay deleted.
     const fewer = { ...emptyData(), items: [DEMO_ITEMS[0]] };
     expect(refreshSamples(fewer)).toBe(fewer);
+    // An untouched first sample wardrobe gets the newer samples once.
+    const first = { ...emptyData(), items: DEMO_ITEMS.slice(0, 14) }, grown = refreshSamples(first);
+    expect(grown.items).toHaveLength(DEMO_ITEMS.length);
+    expect(refreshSamples(grown)).toBe(grown);
   });
 });

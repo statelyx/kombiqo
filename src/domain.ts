@@ -31,11 +31,23 @@ export const DEMO_ITEMS: Garment[] = [
   { id: 'demo-13', name: 'Siyah chelsea bot', category: 'Ayakkabılar', subtype: 'Chelsea bot', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Klasik', 'Sokak stili'], occasions: ['Günlük', 'Dışarıda'], warmth: 'Sıcak', rainReady: true, art: 'chelsea-siyah', demo: true },
   { id: 'demo-14', name: 'Siyah klasik ayakkabı', category: 'Ayakkabılar', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Klasik'], occasions: ['İş', 'Dışarıda'], warmth: 'Orta', rainReady: false, art: 'klasik-siyah', demo: true },
   { id: 'demo-15', name: 'Siyah bez ayakkabı', category: 'Ayakkabılar', subtype: 'Sneaker', color: '#343432', colorName: 'Siyah', fit: 'Düz', styles: ['Sokak stili', 'Sportif'], occasions: ['Günlük', 'Dışarıda'], warmth: 'Hafif', rainReady: false, art: 'bez-siyah', demo: true },
+  { id: 'demo-16', name: 'Camel yün palto', category: 'Dış giyim', subtype: 'Palto', colorName: 'Kahve', fit: 'Düz', styles: ['Klasik', 'Romantik'], occasions: ['Günlük', 'İş', 'Dışarıda', 'Davet'], warmth: 'Sıcak', art: 'palto-camel', color: '#A78663', demo: true },
+  { id: 'demo-17', name: 'Ekru örgü triko', category: 'Üstler', subtype: 'Triko', colorName: 'Ekru', fit: 'Bol', styles: ['Minimal', 'Klasik'], occasions: ['Günlük', 'İş', 'Dışarıda'], warmth: 'Orta', art: 'triko-ekru', color: '#E7DFD0', demo: true },
+  { id: 'demo-18', name: 'Vişne kırmızısı triko', category: 'Üstler', subtype: 'Triko', colorName: 'Kırmızı', fit: 'Bol', styles: ['Klasik', 'Romantik'], occasions: ['Günlük', 'İş', 'Dışarıda'], warmth: 'Orta', art: 'triko-visne', color: '#8C1F2B', demo: true },
+  { id: 'demo-19', name: 'Ekru balıkçı yaka triko', category: 'Üstler', subtype: 'Balıkçı yaka', colorName: 'Ekru', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], warmth: 'Sıcak', art: 'balikci-ekru', color: '#E7DFD0', demo: true },
+  { id: 'demo-20', name: 'Açık mavi gömlek', category: 'Üstler', subtype: 'Gömlek', colorName: 'Mavi', fit: 'Bol', styles: ['Minimal', 'Klasik'], occasions: ['Günlük', 'İş', 'Dışarıda'], warmth: 'Hafif', art: 'gomlek-mavi', color: '#819BAD', demo: true },
+  { id: 'demo-21', name: 'Kahve pileli pantolon', category: 'Altlar', subtype: 'Pantolon', colorName: 'Kahve', fit: 'Bol', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda'], warmth: 'Orta', art: 'pantolon-kahve', color: '#826652', demo: true },
+  { id: 'demo-22', name: 'Yıkanmış gri jean', category: 'Altlar', subtype: 'Jean', colorName: 'Gri', fit: 'Düz', styles: ['Sokak stili', 'Minimal'], occasions: ['Günlük', 'Dışarıda'], warmth: 'Orta', art: 'jean-gri', color: '#858585', demo: true },
+  { id: 'demo-23', name: 'Çikolata kahve blazer', category: 'Dış giyim', subtype: 'Blazer', colorName: 'Kahve', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda', 'Davet'], warmth: 'Orta', rainReady: false, art: 'blazer-kahve', color: '#5C4333', demo: true },
+  { id: 'demo-24', name: 'Kahve kalın tabanlı loafer', category: 'Ayakkabılar', subtype: 'Loafer', colorName: 'Kahve', fit: 'Düz', styles: ['Klasik', 'Minimal'], occasions: ['Günlük', 'İş', 'Dışarıda', 'Davet'], warmth: 'Orta', rainReady: false, art: 'loafer-kahve', color: '#826652', demo: true },
+  { id: 'demo-25', name: 'Gri çizgili retro sneaker', category: 'Ayakkabılar', subtype: 'Retro sneaker', colorName: 'Gri', fit: 'Düz', styles: ['Sokak stili', 'Minimal'], occasions: ['Günlük', 'Dışarıda'], warmth: 'Orta', rainReady: false, art: 'retro-gri', color: '#858585', demo: true },
 ];
 /** Samples kept from before they had pictures become the new ones. Those had a second pair of black trousers, demo-6. */
 export function refreshSamples(data: AppData): AppData {
   const old = (item: Garment) => item.demo && !item.art && !item.image;
-  if (!data.items.some(old)) return data;
+  const has = (id: string) => data.items.some(item => item.id === id), later = DEMO_ITEMS.filter(sample => Number(sample.id.slice(5)) > 15);
+  // Someone still looking around in the untouched first sample wardrobe also gets the pieces added to it since.
+  if (!data.items.some(old)) return DEMO_ITEMS.every(sample => later.includes(sample) || has(sample.id)) && !later.some(sample => has(sample.id)) ? { ...data, items: [...data.items, ...later] } : data;
   const cleaned = data.items.some(item => item.id === 'demo-6' && old(item)) ? removeItem(data, 'demo-6') : data;
   const items = cleaned.items.map(item => old(item) ? { ...item, ...DEMO_ITEMS.find(sample => sample.id === item.id) } : item);
   return { ...cleaned, items: [...items, ...DEMO_ITEMS.filter(sample => !items.some(item => item.id === sample.id))] };
