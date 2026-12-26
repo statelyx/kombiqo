@@ -106,7 +106,7 @@ const STARS = [[.08, -1.02, 2], [.24, -1.42, 3], [.71, -1.36, 2], [.9, -1.12, 3]
 
 // --- The promise -------------------------------------------------------------
 
-const TAGS = ['Reklam\nyok', 'Üyelik\nyok', 'Bilgilerin\ntelefonunda'], CORD = [.05, .13, .075];
+const TAGS = ['Reklam\nyok', 'Üyelik\nyok', 'Fotoğrafın\niznine bağlı'], CORD = [.05, .13, .075];
 /** Three clothing labels on the hanger that the line has become. `sway` goes from -1 to 1. */
 export function TagScene({ line, follow, width, ink, sway }: Scene & { sway: Animated.Value }) {
   const bar = line.centre.y - line.depth * .07, wide = Math.min(108, width * .24), tall = Math.min(132, line.depth * .33);
