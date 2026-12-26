@@ -18,7 +18,7 @@ const ROOMS = [
   { wall: '#D5E3EC', ink: '#22334A', title: 'Sana yakışanı\nnedeniyle söyleriz.', body: 'Rengi, kumaşı ve havayı birlikte düşünürüz. Önce elindekilerle kurar, eksik olanı açıkça söyleriz.' },
   { wall: '#F2DCC9', ink: '#4A2F22', title: 'Sofrandan vazgeçmeden\ndengeni bul.', body: 'Ne yediğini yaz, yaklaşık kalorisini gör. Menün, alıştığın öğünlerden ve sevdiğin yemeklerden kurulur.' },
   { wall: '#1A2540', ink: '#F1F3F8', title: 'Günün küçük işleri\nbizim aklımızda.', body: 'Vitamin ve ilaç saatini hatırlatırız. Suyun ve boş vaktine sığan kısa hareketler de aynı yerde durur.' },
-  { wall: '#EFE8DA', ink: '#282F29', title: 'İşimiz satmak değil,\nyol göstermek.', body: 'Tahmin olana tahmin deriz. Sağlığını ilgilendiren konularda karar senin ve doktorunundur.' },
+  { wall: '#EFE8DA', ink: '#282F29', title: 'İşimiz satmak değil,\nyol göstermek.', body: 'Fotoğrafın ancak sen izin verirsen telefonundan çıkar. Tahmine tahmin deriz, sağlıkta karar senin ve doktorunundur.' },
 ];
 const NEXT = 'Devam', LAST = 'Tanışalım';
 
