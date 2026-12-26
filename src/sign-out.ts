@@ -7,6 +7,7 @@ import { forgetSmallPhotos } from './small-photo';
 import { clearLeftovers, saveData } from './storage';
 import { forgetWeather } from './weather-client';
 import { syncWidget } from './widget';
+import { forgetWornPhotos } from './worn-photo';
 
 /**
  * Makes the phone forget the person, as on the day the app was installed. There is no account, so nothing of theirs is left anywhere else.
@@ -17,7 +18,7 @@ export async function forgetEverything(): Promise<boolean> {
   await saveData(empty);
   let clean = true;
   // One part that fails must not keep the others.
-  for (const step of [clearLeftovers, forgetPlaces, forgetWeather, forgetReminders, () => syncWidget(empty), removeAllPhotos, forgetSmallPhotos, clearBackupFiles]) {
+  for (const step of [clearLeftovers, forgetPlaces, forgetWeather, forgetReminders, () => syncWidget(empty), removeAllPhotos, forgetSmallPhotos, forgetWornPhotos, clearBackupFiles]) {
     try { await step(); } catch { clean = false; }
   }
   return clean;

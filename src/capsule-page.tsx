@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { AppData, Outfit } from './domain';
 import { addLook, garmentOf, Look, looksFor, missingPieces, outfitOf, Season, SEASONS, seasonOf, Wardrobe, WARDROBES, wardrobeOf } from './capsules';
 import { Chip } from './feature-ui';
-import { OutfitRack } from './outfit-rack';
+import { OutfitView } from './outfit-view';
 import { Big, s } from './page-ui';
 import { STARTERS } from './starters';
 import { C, T } from './theme';
@@ -29,7 +29,7 @@ export function CapsulePage({ data, onChange, onOpen, onPlace }: Props) {
 function LookCard({ entry, missing, onAdd, onOpen, onPlace }: { entry: Look; missing: string[]; onAdd: () => void; onOpen: () => void; onPlace: () => void }) {
   const total = entry.pieces.length, names = missing.map(art => garmentOf(art).name).join(', ');
   return <View style={[s.panel, { marginTop: 14, padding: 12 }]}>
-    <OutfitRack parts={entry.pieces.map(garmentOf)} height={260} />
+    <OutfitView parts={entry.pieces.map(garmentOf)} height={260} />
     <View style={{ paddingHorizontal: 6, paddingTop: 14, gap: 4 }}><Text accessibilityRole="header" style={[T.title(22), { color: C.ink }]}>{entry.title}</Text><Text style={s.muted}>{entry.note}</Text>
       <Text accessibilityLiveRegion="polite" style={[s.muted, { color: C.green }]}>{!missing.length ? 'Parçaların hepsi dolabında.' : missing.length === total ? `${total} parça` : `${total} parçadan ${total - missing.length} tanesi sende var. Eksik: ${names}`}</Text>
       <View style={{ flexDirection: 'row', gap: 9, marginTop: 10 }}>{missing.length ? <Big flex={1} label={missing.length === total ? 'Dolabıma ekle' : 'Eksiği ekle'} icon="add" onPress={onAdd} /> : <><Big flex={1} label="Güne koy" icon="calendar-outline" onPress={onPlace} /><Big flex={1} secondary label="Düzenle" onPress={onOpen} /></>}</View></View>

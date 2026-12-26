@@ -318,7 +318,7 @@ struct GarmentPixels {
   func symmetry() -> Float { fold().share }
 
   /// The best fold line, as a column, and how well the halves cover each other there.
-  private func fold() -> (share: Float, column: Int) {
+  func fold() -> (share: Float, column: Int) {
     var best: Float = 0, line = width / 2
     let shown = { (x: Int, y: Int) in x >= 0 && x < self.width && self.rgba[(y * self.width + x) * 4 + 3] > 128 }
     for shift in stride(from: -width / 12, through: width / 12, by: max(1, width / 120)) {

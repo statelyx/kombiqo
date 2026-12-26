@@ -10,7 +10,7 @@ import { DirectionList } from './directions';
 import { knock, tick } from './feel';
 import { Glow } from './intro-scenes';
 import { Intro } from './intro';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { SelectList } from './profile';
 import { anyPlaceWorks, fetchWeather } from './weather-client';
 import { Man, Woman } from './people';
@@ -66,7 +66,7 @@ function Questions({ data, known, calm, onDesign, onColor, onFinish, onClose, on
   const tile = Math.min(340, Math.max(250, tall - 420));
   const [step, setStep] = useState(0), [name, setName] = useState(data.profile?.name ?? ''), [gender, setGender] = useState(data.profile?.gender);
   const [height, setHeight] = useState(own?.height ?? 170), [kg, setKg] = useState(own?.kg ?? 65), [told, setTold] = useState(!!own);
-  const [directions, setDirections] = useState(data.preferences.directions ?? []), [city, setCity] = useState(data.weatherCity || undefined), [restoring, setRestoring] = useState(false), [track, setTrack] = useState(0), [idea, setIdea] = useState(0), hang = useRef(new Animated.Value(0)).current;
+  const [directions, setDirections] = useState(data.preferences.directions ?? []), [city, setCity] = useState(data.weatherCity || undefined), [restoring, setRestoring] = useState(false), [track, setTrack] = useState(0), [idea, setIdea] = useState(0), worn = useRef(new Animated.Value(1)).current;
   const show = useRef(new Animated.Value(0)).current, side = useRef(new Animated.Value(1)).current, along = useRef(new Animated.Value(0)).current, busy = useRef(false);
   // What the person wants to hear from us. The phone's own questions follow only for what is switched on here.
   const [anywhere, setAnywhere] = useState(false), [here, setHere] = useState(data.weatherHere), [calls, setCalls] = useState<Calls>(), [refused, setRefused] = useState(''), [asking, setAsking] = useState(false);
@@ -129,8 +129,8 @@ function Questions({ data, known, calm, onDesign, onColor, onFinish, onClose, on
     const preview = applyAnswers(data, answers(), turkeyDate()), find = (items: typeof pieces) => recommend(items, tastes(preview), 'Günlük', [], [], [], [], { profile: preview.profile }).slice(0, 5), own = find(pieces);
     return own.length ? own : find(DEMO_ITEMS);
   }, [page, data.items, data.design]), outfit = ideas[idea % (ideas.length || 1)];
-  // The clothes swing in like something just hung on the rail.
-  useEffect(() => { if (page !== 'ready' || calm) return; hang.setValue(1); knock(); Animated.spring(hang, { toValue: 0, friction: 3.4, tension: 36, useNativeDriver: NATIVE }).start(); }, [page, idea]);
+  // The clothes come one after the other, as somebody puts them on.
+  useEffect(() => { if (page !== 'ready' || calm) return; worn.setValue(0); knock(); Animated.timing(worn, { toValue: 1, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start(); }, [page, idea]);
 
   return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><StatusBar style={themeFor(data.design, data.color).dark ? 'light' : 'dark'} />
     <View style={s.bar}>
@@ -161,7 +161,7 @@ function Questions({ data, known, calm, onDesign, onColor, onFinish, onClose, on
             <View style={s.startIcon}><Ionicons name={entry.icon} size={21} color={C.coral} /></View><View style={{ flex: 1 }}><Text style={s.startTitle}>{entry.title}</Text><Text style={[s.fine, { marginTop: 1 }]}>{entry.body}</Text></View><Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={C.ink} style={{ opacity: on ? 1 : .4 }} /></Pressable>; })}
         </Animated.View></>}
       {page === 'ready' && <>{head(called ? `Hazırsın, ${called}.` : 'Hazırsın.', mine ? 'Cevapların kaydedilecek. Kombinlerin ve Dengem bunlara göre ilerler.' : 'Söylediklerine göre ilk örnek kombinin bu. Kendi parçalarınla çok daha iyisi olacak.')}
-        {outfit && <Animated.View style={[{ paddingHorizontal: 24, marginTop: 20 }, rise(2)]}><View style={{ borderRadius: T.r(24), overflow: 'hidden', backgroundColor: STAGE.wall }}><View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '27%', backgroundColor: STAGE.floor }} /><Animated.View style={{ transformOrigin: 'top', transform: [{ rotate: hang.interpolate({ inputRange: [-1, 1], outputRange: ['-2.6deg', '2.6deg'] }) }] }}><OutfitRack plain parts={partsOf(outfit, [...pieces, ...DEMO_ITEMS])} height={250} /></Animated.View></View>
+        {outfit && <Animated.View style={[{ paddingHorizontal: 24, marginTop: 20 }, rise(2)]}><OutfitView dressing={worn} parts={partsOf(outfit, [...pieces, ...DEMO_ITEMS])} height={340} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}><Text style={[T.title(20), { color: C.ink, flex: 1 }]}>{outfit.title}</Text>{ideas.length > 1 && <Pressable accessibilityRole="button" accessibilityLabel="Başka bir kombin göster" hitSlop={8} onPress={() => setIdea(value => value + 1)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, opacity: pressed ? .5 : 1 })}><Ionicons name="shuffle" size={17} color={C.coral} /><Text style={{ color: C.coral, fontSize: 14, fontWeight: '600' }}>Başka göster</Text></Pressable>}</View><Text style={s.fine}>{outfit.reason}</Text></Animated.View>}
         <Animated.View style={[{ paddingHorizontal: 24, marginTop: 18 }, rise(3)]}>{!!refused && <Text style={[s.fine, { marginTop: 0, marginBottom: 14 }]}>{refused}</Text>}<View style={s.list}><SelectList row label={here ? 'Havan nereden?' : 'Hava için şehrin'} options={CITIES.map(entry => entry.name)} values={here ? [city ?? 'Bulunduğun yer'] : city ? [city] : []} onChange={values => { if (here && values[0] === (city ?? 'Bulunduğun yer')) return; follow.current = false; setHere(false); setCity(values[0]); const place = CITIES.find(entry => entry.name === values[0]); if (place) void fetchWeather(place).catch(() => {}); }} /></View>
           {!mine && <View style={{ gap: 10, marginTop: 18 }}><Text style={s.label}>Nereden başlayalım?</Text>{STARTS.filter(start => start.id !== 'wellness' || !data.wellness).map(start => <Pressable key={start.id} accessibilityRole="button" onPress={() => onFinish(answers(), start.id)} style={({ pressed }) => [s.start, { opacity: pressed ? .75 : 1 }]}><View style={s.startIcon}><Ionicons name={start.icon} size={22} color={C.coral} /></View><View style={{ flex: 1 }}><Text style={s.startTitle}>{start.title}</Text><Text style={s.fine}>{start.id === 'wellness' && !answers().body ? 'Birkaç soruyla günlük kalorini hesapla.' : start.body}</Text></View><Ionicons name="chevron-forward" size={18} color={C.muted} /></Pressable>)}</View>}

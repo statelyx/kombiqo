@@ -51,3 +51,20 @@ export function isNight(time: number, { lat = 39, lon = 32 }: { lat?: number; lo
   const height = Math.sin(lat * rad) * Math.sin(tilt) + Math.cos(lat * rad) * Math.cos(tilt) * Math.cos((solar - 12) * 15 * rad);
   return height < Math.sin(-.833 * rad);
 }
+
+export type DayPart = { name: string; from: number; temperature: number; rain: boolean; night: boolean };
+const PARTS: [number, string][] = [[5, 'Sabah'], [12, 'Öğle'], [17, 'Akşam'], [22, 'Gece']];
+const partAt = (hour: number) => [...PARTS].reverse().find(([from]) => hour >= from)?.[1] ?? 'Gece';
+/** The coming hours as morning, afternoon, evening and night. A part that is almost over, or barely begins, is left out. */
+export function dayParts(hours: Hour[], count = 4): DayPart[] {
+  const groups: Hour[][] = [];
+  for (const hour of hours) { const last = groups[groups.length - 1]; if (last && partAt(last[0].hour) === partAt(hour.hour)) last.push(hour); else groups.push([hour]); }
+  return groups.filter((group, i) => group.length > 1 || (i > 0 && i < groups.length - 1)).slice(0, count).map(group => ({
+    name: partAt(group[0].hour), from: group[0].time, temperature: Math.round(group.reduce((sum, hour) => sum + hour.temperature, 0) / group.length),
+    rain: group.some(hour => hour.rain), night: group.filter(hour => hour.night).length * 2 > group.length,
+  }));
+}
+/** Nothing changes: then one sentence says more than a row of equal numbers. */
+export const isSteady = (parts: DayPart[]) => !parts.length || parts.every(part => part.rain === parts[0].rain && Math.abs(part.temperature - parts[0].temperature) < 2);
+/** The sign that goes with `outlook`: both look at the same hours, so a dry day never carries a rain cloud. */
+export const skyOf = (hours: Hour[], rain = false): 'rainy' | 'moon' | 'partly-sunny' => (hours.length ? hours.slice(0, 14).some(hour => hour.rain) : rain) ? 'rainy' : hours[0]?.night ? 'moon' : 'partly-sunny';

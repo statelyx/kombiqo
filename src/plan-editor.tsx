@@ -5,7 +5,7 @@ import { calendarChoices, CalendarChoice } from './calendar-access';
 import { AppData, OCCASIONS, Occasion, Outfit } from './domain';
 import { CITIES, DayPlan, dayOutfits, planRange, turkeyDate, Weather, weatherForPlan } from './day-planner';
 import { Chip } from './feature-ui';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, FullPage, Line, Section, s } from './page-ui';
 import { SelectList } from './profile';
 import { placeNamed as known } from './location';
@@ -73,11 +73,11 @@ export function PlanEditor({ data, plan: saved, date, onClose, onSave, onDelete,
       {manual && <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16 }}><View style={{ flex: 1 }}>{field('Kaç derece?', temperature, value => { setTemperature(value); patch({}); }, '20', 5)}</View><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 }}><Text style={s.text}>Yağış var</Text><Switch accessibilityLabel="Yağış var" value={rain} onValueChange={value => { setRain(value); patch({}); }} trackColor={{ true: C.track, false: C.line }} thumbColor={C.thumb} /></View></View>}
     </View>
     <Section title="Kombinin">
-      {plan.outfit && !ideas && <View style={{ marginBottom: 14 }}><OutfitRack parts={partsOf(plan.outfit, data.items)} height={230} /></View>}
+      {plan.outfit && !ideas && <View style={{ marginBottom: 14 }}><OutfitView parts={partsOf(plan.outfit, data.items)} height={230} /></View>}
       {!ideas && <Big secondary={!!plan.outfit} label={plan.outfit ? 'Başka kombin öner' : 'Bu plana kombin öner'} icon="sparkles-outline" onPress={suggest} />}
       {!!notice && <Text accessibilityLiveRegion="polite" style={[s.muted, { marginTop: 10 }]}>{notice}</Text>}
       {ideas && plan.weather && <Text style={[s.muted, { marginBottom: 10 }]}>{plan.weather.temperature}°{plan.weather.rain ? ', yağışlı' : ', yağış beklenmiyor'}{plan.weather.source === 'forecast' && ageNote(plan.weather.fetchedAt) ? ` (${ageNote(plan.weather.fetchedAt)})` : ''}. Birini seç.</Text>}
-      {ideas && ideas.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>{ideas.map(outfit => { const on = plan.outfit?.id === outfit.id; return <Pressable key={outfit.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={partsOf(outfit, data.items).map(item => item.name).join(', ')} onPress={() => setPlan(previous => ({ ...previous, outfit }))} style={{ width: 262, borderRadius: T.r(26), borderWidth: 2, borderColor: on ? C.ink : 'transparent', padding: 3 }}><View pointerEvents="none"><OutfitRack parts={partsOf(outfit, data.items)} height={220} /></View></Pressable>; })}</ScrollView>}
+      {ideas && ideas.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>{ideas.map(outfit => { const on = plan.outfit?.id === outfit.id; return <Pressable key={outfit.id} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={partsOf(outfit, data.items).map(item => item.name).join(', ')} onPress={() => setPlan(previous => ({ ...previous, outfit }))} style={{ width: 262, borderRadius: T.r(26), borderWidth: 2, borderColor: on ? C.ink : 'transparent', padding: 3 }}><View pointerEvents="none"><OutfitView parts={partsOf(outfit, data.items)} height={220} /></View></Pressable>; })}</ScrollView>}
       {plan.outfit && <View style={{ marginTop: 12 }}><Big secondary label="Parça değiştir" onPress={() => { try { planRange(plan); onOpen(plan.outfit!, plan); } catch (error) { setNotice((error as Error).message); } }} /></View>}
     </Section>
     {known(plan.city) && !manual && <Text accessibilityRole="link" onPress={() => { Linking.openURL('https://api.met.no/doc/License').catch(() => {}); }} style={[s.muted, { fontSize: 12, marginTop: 20 }]}>Tahmin için yalnızca bu yer gönderilir. Hava: MET Norway, CC BY 4.0.</Text>}

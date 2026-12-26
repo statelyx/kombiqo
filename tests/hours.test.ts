@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ageNote, hoursFrom, isNight, outlook } from '../src/hours';
+import { ageNote, dayParts, hoursFrom, isNight, isSteady, outlook, skyOf } from '../src/hours';
 const base = Date.parse('2026-12-25T06:00:00Z');
 const forecast = (rain: (i: number) => boolean, temperature = (i: number) => 9) => ({ fetchedAt: '', expiresAt: '', hours: Array.from({ length: 40 }, (_, i) => ({ time: new Date(base + (i - 3) * 3600000).toISOString(), temperature: temperature(i - 3), wind: 1, rain: rain(i - 3) })) });
 it('starts at the current hour in Turkey', () => { const hours = hoursFrom(forecast(() => false), base + 1800000); expect(hours).toHaveLength(24); expect(hours[0]).toMatchObject({ hour: 9, date: '2026-12-25' }); expect(hours[15]).toMatchObject({ hour: 0, date: '2026-12-26' }); });
@@ -27,4 +27,12 @@ it('says how old a forecast is only when that matters', () => {
   const now = Date.parse('2026-12-26T18:00:00Z');
   expect(ageNote('2026-12-26T16:00:00Z', now)).toBe(''); expect(ageNote('2026-12-26T11:20:00Z', now)).toBe('14:20 tahmini');
   expect(ageNote('2026-12-25T15:40:00Z', now)).toBe('Dün 18:40 tahmini'); expect(ageNote('2026-12-23T15:40:00Z', now)).toBe('23 Aralık tahmini'); expect(ageNote(undefined, now)).toBe('');
+});
+it('tells the rest of the day in parts, and says when nothing changes', () => {
+  const day = hoursFrom(forecast(i => i > 5 && i < 8, i => 6 + Math.min(6, Math.max(0, i))), base).slice(0, 18), parts = dayParts(day, 3);
+  expect(parts.map(part => part.name)).toEqual(['Sabah', 'Öğle', 'Akşam']); expect(parts.map(part => part.rain)).toEqual([false, true, false]); expect(isSteady(parts)).toBe(false);
+  expect(isSteady(dayParts(hoursFrom(forecast(() => false), base)))).toBe(true); expect(isSteady([])).toBe(true);
+});
+it('never shows a rain cloud over a dry outlook', () => {
+  const dry = hoursFrom(forecast(() => false), base); expect(skyOf(dry, true)).not.toBe('rainy'); expect(skyOf([], true)).toBe('rainy'); expect(skyOf(hoursFrom(forecast(i => i > 5), base))).toBe('rainy');
 });

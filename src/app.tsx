@@ -17,7 +17,7 @@ import { Insight } from './insight';
 import { ShoppingCheck } from './shopping-check';
 import { GarmentPage } from './garment-page';
 import { Discover, matchesFor, Saved } from './outfit-page';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { PlanPage } from './plan-page';
 import { PlanEditor } from './plan-editor';
 import { dayLabel, PlaceSheet } from './place-sheet';
@@ -48,6 +48,7 @@ import { replacePhotos } from './backup-format';
 import { backupFilesAvailable, pickBackup, shareBackupFile } from './backup';
 import { plainMessage } from './cutout-domain';
 import { pressAvailable } from './cutout';
+import { prepareWorn } from './worn';
 import { displayed, onShelf, Shown, studioDay, studioPicture, stuck, waiting } from './studio';
 import { pressDisclosure, PressError } from './press-domain';
 import { GarmentEditor } from './garment-editor';
@@ -275,6 +276,12 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
   const kinds = useMemo(() => filter === 'Tümü' ? [] : kindsIn(data.items.filter(item => item.category === filter)), [data.items, filter]);
   const washing = basketOf(data.items).length, demo = data.items.some(item => item.demo), rack = !listed && !stageFailed && (rails.line.length > 0 || !rails.total);
   const plain = useMemo(() => data.items.filter(item => !onShelf(item)), [data.items]);
+  // Pictures of the person's own are made ready to wear while nothing else happens, so that an outfit never waits for them.
+  useEffect(() => {
+    let needed = true;
+    const timer = setTimeout(() => { void (async () => { for (const item of data.items) { if (!needed) return; if (!item.image || !onShelf(item)) continue; await atRest(); if (needed) await prepareWorn(item); } })(); }, 4000);
+    return () => { needed = false; clearTimeout(timer); };
+  }, [data.items]);
   // Makes product pictures one after the other. A piece whose picture fails stays in the list with its own photo.
   // `quiet` is for pieces the app takes up by itself: only good news is told, and nothing at all about those that waited since an earlier day.
   async function makeStudio(items: Garment[], quiet = false) {
@@ -480,7 +487,7 @@ function Main({ opening, onLeft }: { opening: string; onLeft: (notice: string) =
         {style === 'Planım' && <PlanPage data={data} onChange={setData} onNotice={setNotice} onPlan={(plan, day) => setPlanning({ plan, date: day })} />}
         {style === 'Kayıtlı' && <Saved data={data} onPlace={setPlacing} onOpen={setWorkshop} onRemove={saveOutfit} onGarment={setHeld} onDiscover={() => openOutfits('Keşfet')} />}
       </>}
-      {tab === 'wellness' && <WellnessPage view={balance} onView={setBalance} value={data.wellness} age={data.profile?.age} body={bodyOf(data)} sex={sexOf(data.profile?.gender)} sport={sport && <OutfitRack parts={partsOf(sport, data.items)} height={112} />} onChange={change => setData(previous => withWellness(previous, change(previous.wellness)))} onConfirm={setConfirm} onNotice={setNotice} onSportOutfit={() => discover({ occasion: 'Spor' })}
+      {tab === 'wellness' && <WellnessPage view={balance} onView={setBalance} value={data.wellness} age={data.profile?.age} body={bodyOf(data)} sex={sexOf(data.profile?.gender)} sport={sport && <OutfitView parts={partsOf(sport, data.items)} height={112} />} onChange={change => setData(previous => withWellness(previous, change(previous.wellness)))} onConfirm={setConfirm} onNotice={setNotice} onSportOutfit={() => discover({ occasion: 'Spor' })}
         health={<HealthPage value={data.health} until={dosesUntil} onChange={change => setData(previous => ({ ...previous, health: change(previous.health ?? emptyHealth()) }))} onSync={() => setWoken(value => value + 1)} onConfirm={setConfirm} onNotice={setNotice} />} />}
       {tab === 'profile' && !settings && <ProfilePage data={data} stage={theme.stage} onChange={setData} onEdit={() => setEditProfile(true)} onCity={() => setCities(true)} onColours={() => setColours(true)} onAgain={() => setWelcome({ seen: false, known: true })} onLeave={() => askToLeave()} onSettings={setSettings} onNumber={what => what === 'saved' ? openOutfits('Kayıtlı') : openWardrobe(what === 'worn' ? 'İçgörü' : 'Parçalarım')} onResetLearned={() => { setData(previous => ({ ...previous, feedback: [] })); setNotice('Öğrenilen beğeniler sıfırlandı.'); }} />}
       {tab === 'profile' && settings && <Settings section={settings} press={!!data.onlinePress} onPress={onlinePress => setData(previous => ({ ...previous, onlinePress }))} online={!!data.onlineAnalysis} onOnline={onlineAnalysis => setData(previous => ({ ...previous, onlineAnalysis }))} reminderHour={data.reminderHour} onReminder={changeReminder} report={!!data.weeklyReport} onReport={on => { void changeReport(on).then(done => { if (!done) setNotice('Bildirim izni verilmedi. Telefonunun Ayarlar bölümünden izin verebilirsin.'); }); }} morning={data.morning} onMorning={changeMorning} filesAvailable={backupFilesAvailable} hasDemo={demo} hiddenCount={data.rejected.length} onBack={() => setSettings(undefined)} onNotice={setNotice}

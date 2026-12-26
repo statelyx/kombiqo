@@ -8,7 +8,7 @@ import { MEAL_ICON } from './food-catalog';
 import { detailText } from './health';
 import { HourlyWeather } from './hourly-weather';
 import { ageNote, outlook } from './hours';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, FullPage, Line, Section, s } from './page-ui';
 import { C, T } from './theme';
 import { reminders, tomorrowOf } from './tomorrow';
@@ -31,7 +31,7 @@ export function TomorrowPage({ data, forecast, onClose, onReady, onWellness, ...
     <Text style={s.kicker}>{fullDay(date)}</Text>
     <Text accessibilityRole="header" style={[T.title(32), { color: C.ink }]}>{weather ? `${word} ${weather.temperature}${weather.rain ? ',\nyağış var.' : '.'}` : settled ? 'Kombinin seçildi.' : `${word} için\nher şey burada.`}</Text>
     {outfit ? <View style={{ marginTop: 16 }}>
-      <OutfitRack parts={parts} height={290} />
+      <OutfitView parts={parts} height={290} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12 }}><View style={{ flex: 1 }}><Text style={[T.title(22), { color: C.ink }]}>{outfit.title}</Text><Text style={s.muted}>{settled ? 'Bu kombini seçtin.' : outfit.reason}</Text></View>{choices.length > 1 && <Big secondary label="Değiştir" icon="shuffle" onPress={() => setTurn(value => value + 1)} />}</View>
     </View> : <View style={[s.panel, { marginTop: 16, gap: 12, padding: 20 }]}><Text style={[T.title(22), { color: C.ink }]}>Kombin için birkaç parça daha</Text><Text style={s.muted}>Temiz bir üst, bir alt (veya elbise) ve ayakkabı olunca yarının kombini burada görünür.</Text><Big label="Parça ekle" icon="add" onPress={on.onAdd} /></View>}
     {tips.length > 0 && <View style={[s.panel, { marginTop: 14, paddingVertical: 2 }]}>{tips.map((tip, i) => <Line key={tip.title} {...tip} last={i === tips.length - 1} />)}</View>}

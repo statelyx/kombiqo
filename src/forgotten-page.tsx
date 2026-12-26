@@ -4,7 +4,7 @@ import { prettyDate } from './day-date';
 import { AppData, Garment, Outfit } from './domain';
 import { freshOutfits, Waiting } from './forgotten';
 import { GarmentArt } from './garment-art';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, FullPage, Line, s } from './page-ui';
 import type { Conditions } from './stylist';
 import { C, T } from './theme';
@@ -28,7 +28,7 @@ export function ForgottenPage({ data, pieces, start, weather, onClose, onPlace, 
     </Pressable>
     <Text accessibilityRole="header" style={[T.title(23), { color: C.ink, marginTop: 26 }]}>{!fresh.length ? 'Şimdilik yeni kombin çıkmadı' : fresh.length === 3 ? 'Onunla üç yeni kombin' : fresh.length === 2 ? 'Onunla iki yeni kombin' : 'Onunla yeni bir kombin'}</Text>
     <Text style={s.muted}>{fresh.length === 3 ? 'Hiçbirini daha önce kaydetmedin veya planlamadın.' : fresh.length ? 'Temiz parçalarınla bu kadarı çıktı. Dolabın büyüdükçe artar.' : 'Yanına uyan temiz bir üst, alt ve ayakkabı olunca burada görünür. Parçanın kullanım alanları da öneriyi etkiler.'}</Text>
-    <View style={{ gap: 26, marginTop: 14 }}>{fresh.map(outfit => <View key={outfit.id}><OutfitRack parts={partsOf(outfit, data.items)} height={240} />
+    <View style={{ gap: 26, marginTop: 14 }}>{fresh.map(outfit => <View key={outfit.id}><OutfitView parts={partsOf(outfit, data.items)} height={240} />
       <Text style={[T.title(20), { color: C.ink, marginTop: 12 }]}>{outfit.title}</Text><Text style={s.muted}>{outfit.reason}</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Big flex={1} label="Güne koy" icon="calendar-outline" onPress={() => onPlace(outfit)} /><Big flex={1} secondary label="Düzenle" onPress={() => onOpen(outfit)} /></View></View>)}</View>
     <View style={{ marginTop: 20 }}>

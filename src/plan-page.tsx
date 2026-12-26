@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppData } from './domain';
 import { DayPlan, placeOutfit, plansOn, turkeyDate, upcoming } from './day-planner';
 import { washNote } from './laundry';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, Line, Section, s } from './page-ui';
 import { dayLabel, WeekStrip } from './place-sheet';
 import { piecesOf, span, TripMaker, TripPage } from './trip-page';
@@ -28,7 +28,7 @@ export function PlanPage({ data, onChange, onNotice, onPlan }: { data: AppData; 
     <Section title="Seyahatlerin" note="Yeri ve tarihi seç; kombinlerin o günlerin havasına göre, valizin en az parçayla hazır olsun.">
       {(data.trips ?? []).slice().reverse().map(entry => { const all = piecesOf(entry), ready = all.filter(id => entry.packed?.includes(id)).length; return <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={`${entry.name}, seyahati aç`} onPress={() => setOpen(entry.id)} style={[s.panel, { marginBottom: 12, gap: 12 }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={[T.title(21), { color: C.ink }]}>{entry.name}</Text><Text style={s.muted}>{entry.days?.length ? `${span(entry.days[0].date, entry.days[entry.days.length - 1].date)} · ` : `${entry.outfits.length} kombin, `}{all.length} parça · {ready === all.length ? 'valiz hazır' : `${ready} parça kondu`}</Text></View><Ionicons name="chevron-forward" size={18} color={C.muted} /></View>
-        <View pointerEvents="none" style={{ flexDirection: 'row', gap: 8 }}>{entry.outfits.slice(0, 3).map((outfit, index) => <View key={index} style={{ flex: 1 }}><OutfitRack parts={partsOf(outfit, data.items)} height={96} /></View>)}</View>
+        <View pointerEvents="none" style={{ flexDirection: 'row', gap: 8 }}>{entry.outfits.slice(0, 3).map((outfit, index) => <View key={index} style={{ flex: 1 }}><OutfitView parts={partsOf(outfit, data.items)} height={96} /></View>)}</View>
       </Pressable>; })}
       <Big secondary label="Seyahat ekle" icon="airplane-outline" onPress={() => setPacking(true)} />
     </Section>
@@ -40,7 +40,7 @@ export function PlanPage({ data, onChange, onNotice, onPlan }: { data: AppData; 
 function PlanCard({ plan, data, onPress }: { plan: DayPlan; data: AppData; onPress: () => void }) {
   const whole = plan.id === `gun-${plan.date}`, wash = plan.outfit && plan.date >= turkeyDate() && data.worn?.date !== plan.date ? washNote(plan.outfit, data.items) : '';
   return <Pressable accessibilityRole="button" accessibilityLabel={`${dayLabel(plan.date)} ${plan.title}, planı aç`} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? .7 : 1 })}>
-    <View pointerEvents="none" style={{ width: 146 }}>{plan.outfit ? <OutfitRack parts={partsOf(plan.outfit, data.items)} height={124} /> : <View style={{ height: 124, borderRadius: T.r(18), backgroundColor: C.panel, alignItems: 'center', justifyContent: 'center', gap: 6 }}><Ionicons name="shirt-outline" size={26} color={C.green} /><Text style={s.link}>Kombin seç</Text></View>}</View>
+    <View pointerEvents="none" style={{ width: 146 }}>{plan.outfit ? <OutfitView parts={partsOf(plan.outfit, data.items)} height={124} /> : <View style={{ height: 124, borderRadius: T.r(18), backgroundColor: C.panel, alignItems: 'center', justifyContent: 'center', gap: 6 }}><Ionicons name="shirt-outline" size={26} color={C.green} /><Text style={s.link}>Kombin seç</Text></View>}</View>
     <View style={{ flex: 1 }}><Text style={s.muted}>{dayLabel(plan.date)}{whole ? '' : ` ${plan.time}`}</Text><Text style={[T.title(20), { color: C.ink, marginVertical: 2 }]}>{plan.title}</Text><Text style={s.muted}>{[plan.venue, weatherOf(plan)].filter(Boolean).join(' · ') || plan.occasion}</Text>{!!wash && <Text style={[s.muted, { color: C.warningText }]}>{wash}</Text>}</View>
   </Pressable>;
 }

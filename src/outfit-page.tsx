@@ -6,7 +6,7 @@ import { readingOf, heard, suitOf, shadeOf, GOOD } from './colouring';
 import { Chip } from './feature-ui';
 import { Inspiration } from './inspiration';
 import { basketOf, washNote } from './laundry';
-import { OutfitRack, partsOf } from './outfit-rack';
+import { OutfitView, partsOf } from './outfit-view';
 import { Big, FullPage, Line, RoundButton, s } from './page-ui';
 import { SwipeDeck } from './swipe-card';
 import { available, isRaw } from './wardrobe-tools';
@@ -39,12 +39,12 @@ export function Discover({ data, daily, occasion, pinned, onOccasion, onPin, onC
     setUndo({ outfit, answers: { saved: data.saved, rejected: data.rejected, feedback: data.feedback } });
     onChange(previous => rateOutfit(previous, outfit, liked)); setLead(after); setOffset(0);
   }
-  const card = (entry: Outfit) => ({ key: entry.id, view: <View style={{ backgroundColor: C.bg }}><OutfitRack parts={partsOf(entry, data.items)} height={360} onSelect={onGarment} />
+  const card = (entry: Outfit) => ({ key: entry.id, view: <View style={{ backgroundColor: C.bg }}><OutfitView parts={partsOf(entry, data.items)} height={360} onSelect={onGarment} />
     <Text numberOfLines={1} style={[T.title(22), { color: C.ink, marginTop: 14 }]}>{entry.title}</Text><Text numberOfLines={2} style={[s.muted, { minHeight: 38 }]}>{entry.reason}</Text></View> });
   return <>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>{OCCASIONS.map(value => <Chip key={value} label={value} selected={!moment && occasion === value} onPress={() => { setMoment(undefined); onOccasion(value); setLead(undefined); setOffset(0); }} />)}{SITUATIONS.map(entry => <Chip key={entry.id} label={entry.name} selected={moment === entry.id} onPress={() => { setMoment(entry.id); if (entry.occasion) onOccasion(entry.occasion); setLead(undefined); setOffset(0); }} />)}</ScrollView>
     {pin && <Line icon="pin-outline" title={`${pin.name} ile`} detail="Bütün öneriler bu parçayı içeriyor" action="Kaldır" onAction={() => { onPin(undefined); setLead(undefined); setOffset(0); }} last />}
-    {!found ? <View style={{ marginTop: 14, height: 480 }}><OutfitRack parts={[]} height={360} /></View> : !outfit ? <View style={[s.panel, { marginTop: 14, padding: 20, gap: 12 }]}><Text style={[T.title(23), { color: C.ink }]}>{data.rejected.length ? 'Önerileri bitirdin' : data.saved.length ? 'Bu tur tamamlandı' : 'Birkaç parça daha lazım'}</Text><Text style={s.muted}>{occasion} için bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor. Parçaların kullanım alanlarını sayfalarından düzenleyebilirsin.</Text>
+    {!found ? <View style={{ marginTop: 14, height: 480 }}><OutfitView parts={[]} height={360} /></View> : !outfit ? <View style={[s.panel, { marginTop: 14, padding: 20, gap: 12 }]}><Text style={[T.title(23), { color: C.ink }]}>{data.rejected.length ? 'Önerileri bitirdin' : data.saved.length ? 'Bu tur tamamlandı' : 'Birkaç parça daha lazım'}</Text><Text style={s.muted}>{occasion} için bir üst, bir alt (veya elbise) ve ayakkabı gerekiyor. Parçaların kullanım alanlarını sayfalarından düzenleyebilirsin.</Text>
       <Big label={data.rejected.length ? 'Geçtiklerimi geri getir' : 'Gardıroba git'} onPress={() => data.rejected.length ? onChange(previous => ({ ...previous, rejected: [] })) : onWardrobe()} />{washing > 0 && <Big secondary label={`Kirli sepetine bak · ${washing}`} icon="basket-outline" onPress={onBasket} />}</View>
       : <View style={{ marginTop: 14 }}><SwipeDeck top={card(outfit)} under={after && card(after)} onRate={rate} actions={answer => <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}><RoundButton icon="close" label="Bana göre değil" onPress={() => answer(false)} /><Big flex={1} label="Güne koy" icon="calendar-outline" onPress={() => onPlace(outfit)} /><RoundButton icon="bookmark-outline" label="Kombini kaydet" onPress={() => answer(true)} /></View>} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}><TextButton label="Parça değiştir" onPress={() => onOpen(outfit)} />{undo && <TextButton label="Geri al" onPress={() => { onChange(previous => ({ ...previous, ...undo.answers })); setUndo(undefined); setLead(undo.outfit); setOffset(0); }} />}<TextButton label="Başka göster" onPress={() => setOffset(value => value + 1)} /></View></View>}
@@ -61,7 +61,7 @@ export function Saved({ data, onPlace, onOpen, onRemove, onGarment, onDiscover }
   const built = useGrowing(data.saved.length);
   if (!data.saved.length) return <View style={[s.panel, { padding: 20, gap: 12 }]}><Text style={[T.title(23), { color: C.ink }]}>İlk favorin seni bekliyor</Text><Text style={s.muted}>Keşfet’te beğendiğin kombini sağa kaydır, burada saklansın.</Text><Big label="Kombinleri keşfet" onPress={onDiscover} /></View>;
   return <View style={{ gap: 26 }}>{data.saved.slice(0, built).map(outfit => <View key={outfit.id}>
-    <OutfitRack parts={partsOf(outfit, data.items)} height={250} onSelect={onGarment} />
+    <OutfitView parts={partsOf(outfit, data.items)} height={250} onSelect={onGarment} />
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}><View style={{ flex: 1 }}><Text style={[T.title(20), { color: C.ink }]}>{outfit.title}</Text><Text style={s.muted}>{[outfit.occasion, washNote(outfit, data.items)].filter(Boolean).join(' · ')}</Text></View><RoundButton icon="bookmark" label="Kombini kayıtlardan çıkar" onPress={() => onRemove(outfit)} /></View>
     <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}><Big flex={1} label="Güne koy" icon="calendar-outline" onPress={() => onPlace(outfit)} /><Big flex={1} secondary label="Düzenle" onPress={() => onOpen(outfit)} /></View>
   </View>)}</View>;
