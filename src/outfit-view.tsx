@@ -22,11 +22,11 @@ const Cloth = React.memo(function Cloth({ layer, unit, soft }: { layer: Layer; u
 
 /** An outfit as one whole, the way it is worn: jacket open over the top, the top over the trousers, shoes at the hem. */
 export function OutfitView({ parts, height, onSelect, label, plain, dressing, right = 0 }: { /** Room kept free on the right, for buttons that lie over it. */ right?: number; /** From 0 to 1 the clothes come one after the other, as somebody puts them on. */ dressing?: Animated.Value; parts: Garment[]; height: number; onSelect?: (item: Garment) => void; label?: string; /** Without its own ground, for a page that already is one. */ plain?: boolean }) {
-  const [width, setWidth] = useState(0), worn = useWorn(parts), beside = width > height * 1.12;
+  const [width, setWidth] = useState(0), { worn, ready } = useWorn(parts), beside = width > height * 1.12;
   const { layers, spots, bounds } = useMemo(() => dress(worn, beside), [beside, ...worn.map(entry => entry.cloth), ...parts]);
   const edge = height * .06, unit = Math.max(0, Math.min((width - right - edge * 2) / bounds.wide, (height - edge * 2) / bounds.tall));
   return <View accessible={!onSelect} accessibilityLabel={onSelect ? undefined : label ?? parts.map(item => item.name).join(', ')} onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height, borderRadius: T.r(Math.min(24, height / 7)), overflow: plain ? 'visible' : 'hidden', backgroundColor: plain ? 'transparent' : STAGE.wall }}>
-    {width > 0 && <View pointerEvents="box-none" style={{ position: 'absolute', left: (width - right - bounds.wide * unit) / 2 - bounds.left * unit, top: (height - bounds.tall * unit) / 2 - bounds.top * unit }}>
+    {width > 0 && <View pointerEvents="box-none" style={{ position: 'absolute', opacity: ready ? 1 : 0, left: (width - right - bounds.wide * unit) / 2 - bounds.left * unit, top: (height - bounds.tall * unit) / 2 - bounds.top * unit }}>
       {layers.map((layer, index) => {
         const cloth = <Cloth key={layer.key} layer={layer} unit={unit} soft={height > 130} />;
         if (!dressing) return cloth;
