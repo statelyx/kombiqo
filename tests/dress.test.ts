@@ -23,6 +23,10 @@ it('lays a shirt collar over the knit and opens a shirt over a tee', () => {
   expect(keys([knit, shirt, jean])).toEqual(['jean-mavi', 'triko-ekru', 'gomlek-mavi-collar']);
   expect(dress([shirt, tee, jean].map(wornAs)).layers.at(-1)).toMatchObject({ key: shirt.id, source: WORN['gomlek-mavi'].open!.source });
 });
+it('shows the sleeves of a shirt under a vest and opens a shirt over a dress', () => {
+  expect(keys([one('Üstler', 'yelek-orgu', 'Yelek'), shirt, jean])).toEqual(['gomlek-mavi-under', 'jean-mavi', 'yelek-orgu', 'gomlek-mavi-collar']);
+  expect(dress([one('Elbiseler', 'elbise-beyaz', 'Elbise'), shirt].map(wornAs)).layers.at(-1)).toMatchObject({ key: shirt.id, source: WORN['gomlek-mavi'].open!.source });
+});
 it('keeps every piece in reach and inside the frame', () => {
   for (const beside of [false, true]) for (const parts of [[jacket, knit, shirt, jean, sneaker, bag], [one('Elbiseler', '', 'Elbise'), boot, bag], [sneaker], [bag], []]) {
     const { spots, bounds, layers } = dress(parts.map(wornAs), beside);

@@ -19,6 +19,9 @@ LINE = [side * at for side in (-1, 1) for at in (.2, .25, .3, .35, .4, .45)]
 # names; `plain`: the one whose cloth looks least like wood; `rim`: the back of the collar, where the cloth ends behind the
 # hanger; `axis`: middle of the body; `body`: width of the body without sleeves; `inner`: the inside of the neck, painted
 # anew where a label or the bar cannot be filled from around it; `hem`: where the front ends and the inside of the back begins;
+# `wood`: how strong and how light the hanger is, for cloth of a similar brown; `bare`: no sleeves, so the ends of the hanger stick out;
+# `empty`: nothing is seen through the neck.
+# `spots`: boxes with rests of the hook; `flared`: a skirt narrower at the waist than its clips are wide.
 # `gaps`: boxes with rests of the dark ground between sleeve and body; `seams`: front edges of a jacket, left and right.
 TOPS = [
     dict(names=['balikci-ekru', 'balikci-siyah', 'balikci-tutun'], plain='balikci-siyah', axis=479, body=500,
@@ -34,6 +37,12 @@ TOPS = [
          hem=[(195, 1182), (240, 1163), (285, 1149), (340, 1143), (425, 1142), (510, 1146), (535, 1146), (560, 1150), (600, 1160), (655, 1182)], gaps=[(162, 1020, 172, 1056), (674, 1014, 692, 1046)]),
     dict(names=['triko-cizgili', 'triko-ekru', 'triko-kiremit', 'triko-kobalt', 'triko-pudra', 'triko-tereyagi', 'triko-visne'], plain='triko-kobalt', axis=475, body=472,
          rim=[(355, 178), (400, 198), (480, 206), (555, 198), (600, 178)]),
+    dict(names=['kapsonlu-gri'], plain='kapsonlu-gri', axis=329, body=384, rim=[(207, 112), (260, 108), (331, 106), (395, 108), (452, 112)]),
+    dict(names=['yelek-orgu'], plain='yelek-orgu', axis=226, body=357, rim=[(125, 152), (165, 170), (227, 177), (288, 170), (328, 152)], bar=(243, 262), bare=True),
+    dict(names=['kazak-orgu'], plain='kazak-orgu', axis=324, body=375, rim=[(242, 142), (275, 157), (325, 163), (375, 157), (407, 142)]),
+    dict(names=['polo-ekru'], plain='polo-ekru', axis=307, body=369, rim=[(224, 137), (257, 155), (308, 162), (358, 155), (391, 137)]),
+    dict(names=['elbise-triko'], plain='elbise-triko', axis=323, body=332, rim=[(243, 138), (280, 156), (325, 162), (368, 156), (404, 138)]),
+    dict(names=['elbise-beyaz'], plain='elbise-beyaz', axis=224, body=300, rim=[(107, 138), (341, 138)], bare=True, empty=True),
 ]
 JACKETS = [
     dict(names=['blazer-gri', 'blazer-kahve', 'blazer-lacivert'], plain='blazer-lacivert', axis=490, body=490, rim=[(405, 158), (440, 170), (490, 174), (540, 170), (578, 158)],
@@ -44,12 +53,19 @@ JACKETS = [
          seams=([(400, 120), (402, 200), (420, 290), (480, 440), (420, 600), (390, 800), (385, 1161)], [(572, 120), (570, 200), (560, 300), (495, 420), (430, 600), (400, 800), (395, 1161)])),
     dict(names=['ceket-denim'], plain='ceket-denim', axis=480, body=490, rim=[(388, 138), (430, 150), (480, 154), (530, 150), (575, 138)], inner=[(405, 205), (440, 168), (525, 168), (562, 205), (528, 300), (516, 320), (450, 320), (438, 300)], depth=(1.0, .86),
          seams=([(388, 130), (400, 220), (440, 310), (455, 330), (455, 1174)], [(575, 130), (565, 220), (525, 310), (470, 330), (458, 1174)])),
+    dict(names=['ceket-suet'], plain='ceket-suet', axis=321, body=368, rim=[(243, 125), (275, 141), (322, 152), (370, 141), (400, 125)], wood=(45, 185),
+         seams=([(243, 125), (262, 170), (312, 215), (318, 240), (318, 734)], [(400, 125), (385, 170), (332, 215), (320, 240), (320, 734)])),
+    dict(names=['trenckot-bej'], plain='trenckot-bej', axis=323, body=385, rim=[(262, 119), (295, 133), (335, 139), (375, 133), (397, 119)], bar=(228, 250), wood=(80, 205),
+         seams=([(262, 119), (290, 235), (322, 370), (358, 480), (358, 983)], [(397, 119), (378, 235), (342, 370), (360, 480), (360, 983)])),
+    dict(names=['mont-siyah'], plain='mont-siyah', axis=334, body=410, rim=[(266, 84), (300, 88), (338, 90), (376, 88), (412, 84)], spots=[(300, 80, 376, 112)],
+         seams=([(266, 84), (300, 130), (332, 160), (336, 180), (336, 764)], [(412, 84), (376, 130), (342, 160), (338, 180), (338, 764)])),
 ]
 # A shirt also comes with an open front, to wear over a tee, and as its collar alone, to lie over a crew neck.
 # `top`: where the waistband begins; `clips`: the columns the clips cover.
 BOTTOMS = [
     dict(names=['jean-acik', 'jean-ekru', 'jean-gri', 'jean-indigo', 'jean-mavi'], axis=239, body=349, top=198, clips=[(74, 116), (358, 410)]),
     dict(names=['chino-bej', 'pantolon-ekru', 'pantolon-gri', 'pantolon-kahve', 'pantolon-siyah'], axis=230, body=373, top=197, clips=[(74, 112), (358, 402)]),
+    dict(names=['etek-saten'], axis=235, body=373, top=149, clips=[(64, 116), (348, 394)], flared=True),
 ]
 # Our own drawings never had a hanger. They are grey and take the colour of the piece.
 DRAWN = dict(tisort=226, gomlek=226, cizgili=226, triko=226, elbise=184, etek=208, jean=222, pantolon=232, sort=238, bot=374, loafer=383, sneaker=407, canta=370, sal=208)
@@ -82,17 +98,33 @@ def without_hanger(name, family):
     height, width = plain.shape[:2]
     y, x = np.mgrid[:height, :width]
     rim, (left, right) = family['rim'], (family['rim'][0][0], family['rim'][-1][0])
+    vivid, pale = family.get('wood', (60 if family['plain'] == 'tisort-beyaz' else 45, 95))
     hue, strength, light = np.moveaxis(cv2.cvtColor(plain[..., :3], cv2.COLOR_RGB2HSV), -1, 0)
-    wood = (hue >= 4) & (hue <= 22) & (strength > (60 if family['plain'] == 'tisort-beyaz' else 45)) & (light > 95) & (plain[..., 3] > 40) & (y < 370) & (x > left - 25) & (x < right + 25)
+    wood = (hue >= 4) & (hue <= 22) & (strength > vivid) & (light > pale) & (plain[..., 3] > 40) & (y < 370) & (family.get('bare', False) | (x > left - 25) & (x < right + 25))
+    thin = cv2.dilate(wood.astype(np.uint8), np.ones((3, 3))) > 0
     wood = cv2.dilate(cv2.morphologyEx(wood.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7))), np.ones((9, 9))) > 0
     if 'bar' in family: wood |= (y > family['bar'][0]) & (y < family['bar'][1]) & (hue >= 4) & (hue <= 24) & (strength > 14) & (light > 60) & (x > left + 20) & (x < right - 20)
+    if family.get('bare'):
+        # The ends beside the armholes, and with an empty neck all of it, are taken away instead of filled.
+        ends = thin & ((x < left - 12) | (x > right + 12) | family.get('empty', False))
+        wood = wood & (x >= left - 12) & (x <= right + 12)
     curve, inside = smooth(rim, np.arange(width))[None], ((x >= left) & (x <= right))
     picture, highest = read(name), min(point[1] for point in rim)
+    if family.get('bare'):
+        picture[..., 3][ends] = 0
+        # Crumbs of the hanger that are left beside the cloth.
+        count, parts, sizes, _ = cv2.connectedComponentsWithStats((picture[..., 3] > 60).astype(np.uint8))
+        cloth = cv2.dilate((parts == 1 + np.argmax(sizes[1:, 4])).astype(np.uint8), np.ones((3, 3))) > 0
+        picture[~cloth] = 0
+    if family.get('empty'):
+        picture[y < highest] = 0
+        return picture
     above = inside & (y < curve)
     see_through = inside & ~above & (picture[..., 3] < 250) & (y < curve.max() + 45)
     alpha = picture[..., 3].copy()
     mask = ((wood | see_through) & inside & ~above) | (wood & ~inside & (alpha > 0) & (y > highest))
-    fill(picture, mask, wood)
+    for x0, y0, x1, y1 in family.get('spots', []): mask |= (x >= x0) & (x < x1) & (y >= y0) & (y < y1) & ~above
+    fill(picture, mask, wood | (above & ('spots' in family)))
     if 'inner' in family:
         # The far inside of the neck lies in the shade of the collar.
         neck, (bright, dark) = region(family['inner'], picture.shape, 1.2) / 255 * inside * ~above, family['depth']
@@ -123,6 +155,13 @@ def without_clips(name, family):
     for start, end in family['clips']: clips |= (x > start) & (x < end) & (y < family['top'] + 32) & (y >= family['top'])
     fill(picture, clips, y < family['top'])
     picture[y < family['top']] = 0
+    if family.get('flared'):
+        # Clips wider than the cloth: its sides are drawn on upwards.
+        rows = np.arange(family['top'] + 40, family['top'] + 140)
+        for side in (0, -1):
+            edge = np.polyval(np.polyfit(rows, [np.where(picture[row, :, 3] > 128)[0][side] for row in rows], 1), y)
+            outside = (x < edge) if side == 0 else (x > edge)
+            picture[..., 3][outside & (y < family['top'] + 40)] = 0
     return picture
 
 scaled = lambda picture, size: np.array(Image.fromarray(picture).convert('RGBa').resize(size, Image.LANCZOS).convert('RGBA'))
@@ -201,17 +240,18 @@ for family in BOTTOMS:
 for name, body in DRAWN.items():
     if name in ('gomlek', 'cizgili'): shirt(name, read(name), 256, body, DRAWN_COLLAR, DRAWN_SHIRT, 60)
     else: save(name, read(name), 256, body)
+for name, body in dict([('canta-suet', 563)]).items(): save(name, read(name), 281, body)
 for name, seams in DRAWN_JACKETS.items(): jacket(name, read(name), 256, 226, seams, 60)
 
 known = re.findall(r"^  '?([\w-]+)'?: require", (root / 'src/starters.ts').read_text(), re.M)
-shoes = re.compile('bot|sneaker|loafer|klasik|bez|retro|postal|chelsea')
+shoes = re.compile('bot|cizme|sandalet|kosu|sneaker|loafer|klasik|bez|retro|postal|chelsea')
 missing = [name for name in known if name not in written and not shoes.match(name)]
 if missing: raise SystemExit(f'No outline for: {", ".join(missing)}')
 # Shoes are worn as they are; their width counts as one.
 for name in known:
     if name not in written: picture = read(name); save(name, picture, picture.shape[1] / 2, picture.shape[1], longest=560)
 
-worn_below = [name for family in BOTTOMS for name in family['names']] + ['etek', 'jean', 'pantolon', 'sort', 'canta', 'sal']
+worn_below = [name for family in BOTTOMS for name in family['names']] + ['canta-suet', 'etek', 'jean', 'pantolon', 'sort', 'canta', 'sal']
 def line(name, entry, part=''):
     numbers = ', '.join(f'{key}: {value}' for key, value in entry.items() if key in ('wide', 'tall', 'axis', 'edge'))
     if not shoes.match(name) and part not in ('back', 'collar') and not name in worn_below: numbers += f", line: {entry['line']}, hem: {entry['hem']}"

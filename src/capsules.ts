@@ -37,7 +37,7 @@ export const PIECES: Record<string, Piece> = {
   'bot-kalin': piece('Siyah kalın tabanlı bot', 'Ayakkabılar', 'Bot', 'Siyah', 'Düz', ['Minimal', 'Sokak stili'], SMART, W, 'Sıcak', { rainReady: true }),
   // Pictures made for the capsules.
   'palto-antrasit': piece('Antrasit yün palto', 'Dış giyim', 'Palto', 'Gri', 'Düz', ['Klasik', 'Minimal'], SMART, ['Kış'], 'Sıcak'),
-  'mont-siyah': piece('Siyah şişme mont', 'Dış giyim', 'Şişme mont', 'Siyah', 'Bol', ['Sokak stili', 'Sportif'], DAILY, ['Kış'], 'Sıcak', { rainReady: true }),
+  'mont-siyah': piece('Siyah kapitone mont', 'Dış giyim', 'Şişme mont', 'Siyah', 'Bol', ['Sokak stili', 'Sportif'], DAILY, ['Kış'], 'Sıcak', { rainReady: true }),
   'balikci-ekru': piece('Ekru balıkçı yaka triko', 'Üstler', 'Balıkçı yaka', 'Ekru', 'Düz', ['Klasik', 'Minimal'], WORK, W, 'Sıcak'),
   'kapsonlu-gri': piece('Gri kapüşonlu sweatshirt', 'Üstler', 'Kapüşonlu', 'Gri', 'Bol', ['Sokak stili', 'Sportif'], DAILY, W, 'Orta'),
   'triko-zeytin': piece('Zeytin yeşili triko', 'Üstler', 'Triko', 'Yeşil', 'Düz', ['Minimal', 'Klasik'], WORK, W, 'Orta'),
@@ -45,20 +45,19 @@ export const PIECES: Record<string, Piece> = {
   'pantolon-kahve': piece('Kahve pileli pantolon', 'Altlar', 'Pantolon', 'Kahve', 'Bol', ['Klasik', 'Minimal'], WORK, A, 'Orta'),
   'pantolon-gri': piece('Antrasit pileli pantolon', 'Altlar', 'Pantolon', 'Gri', 'Bol', ['Klasik', 'Minimal'], SMART, NOT_SUMMER, 'Orta'),
   'bot-kahve': piece('Kahve chelsea bot', 'Ayakkabılar', 'Chelsea bot', 'Kahve', 'Düz', ['Sokak stili', 'Klasik'], WORK, W, 'Sıcak'),
-  'polo-ekru': piece('Ekru triko polo', 'Üstler', 'Polo', 'Ekru', 'Düz', ['Klasik', 'Minimal'], WORK, S, 'Hafif', { collection: 'Erkek' }),
+  'polo-ekru': piece('Ekru kısa kollu triko', 'Üstler', 'Triko', 'Ekru', 'Düz', ['Klasik', 'Minimal'], WORK, S, 'Hafif', { collection: 'Erkek' }),
   'chino-bej': piece('Bej chino pantolon', 'Altlar', 'Pantolon', 'Ekru', 'Düz', ['Klasik', 'Minimal'], WORK, M, 'Orta', { collection: 'Erkek' }),
-  'sandalet-kahve': piece('Kahve deri sandalet', 'Ayakkabılar', 'Sandalet', 'Kahve', 'Düz', ['Minimal', 'Sokak stili'], DAILY, ['Yaz'], 'Hafif', { collection: 'Erkek' }),
   'gomlek-mavi': piece('Açık mavi gömlek', 'Üstler', 'Gömlek', 'Mavi', 'Bol', ['Minimal', 'Klasik'], WORK, A, 'Hafif'),
   'pantolon-ekru': piece('Ekru pantolon', 'Altlar', 'Pantolon', 'Ekru', 'Bol', ['Minimal', 'Romantik'], WORK, S, 'Hafif'),
   'palto-camel': piece('Camel yün palto', 'Dış giyim', 'Palto', 'Kahve', 'Düz', ['Klasik', 'Romantik'], SMART, W, 'Sıcak', { hex: '#A78663' }),
-  'kazak-orgu': piece('Ekru saç örgülü kazak', 'Üstler', 'Triko', 'Ekru', 'Bol', ['Minimal', 'Romantik'], DAILY, W, 'Sıcak', { collection: 'Kadın' }),
+  'kazak-orgu': piece('Ekru uzun kazak', 'Üstler', 'Triko', 'Ekru', 'Bol', ['Minimal', 'Romantik'], DAILY, W, 'Sıcak', { collection: 'Kadın' }),
   'jean-acik': piece('Açık mavi jean', 'Altlar', 'Jean', 'Mavi', 'Düz', ['Sokak stili', 'Minimal'], DAILY, A, 'Orta'),
   'cizme-kahve': piece('Kahve deri çizme', 'Ayakkabılar', 'Çizme', 'Kahve', 'Düz', ['Klasik', 'Romantik'], SMART, W, 'Sıcak', { collection: 'Kadın', rainReady: true }),
   'elbise-triko': piece('Kahve triko elbise', 'Elbiseler', 'Elbise', 'Kahve', 'Düz', ['Klasik', 'Romantik'], SMART, W, 'Sıcak', { collection: 'Kadın' }),
   'trenckot-bej': piece('Bej trençkot', 'Dış giyim', 'Trençkot', 'Ekru', 'Düz', ['Klasik', 'Minimal'], SMART, M, 'Orta', { collection: 'Kadın', rainReady: true }),
-  'etek-saten': piece('Ekru saten midi etek', 'Altlar', 'Etek', 'Ekru', 'Düz', ['Romantik', 'Klasik'], SMART, NOT_SUMMER, 'Hafif', { collection: 'Kadın' }),
+  'etek-saten': piece('Ekru midi etek', 'Altlar', 'Etek', 'Ekru', 'Düz', ['Romantik', 'Klasik'], SMART, NOT_SUMMER, 'Hafif', { collection: 'Kadın' }),
   'sandalet-bantli': piece('Taba bantlı sandalet', 'Ayakkabılar', 'Sandalet', 'Kahve', 'Düz', ['Romantik', 'Minimal'], SMART, ['Yaz'], 'Hafif', { collection: 'Kadın' }),
-  'elbise-beyaz': piece('Beyaz keten elbise', 'Elbiseler', 'Elbise', 'Beyaz', 'Bol', ['Romantik', 'Minimal'], [...DAILY, 'Davet'], ['Yaz'], 'Hafif', { collection: 'Kadın' }),
+  'elbise-beyaz': piece('Beyaz yazlık elbise', 'Elbiseler', 'Elbise', 'Beyaz', 'Düz', ['Romantik', 'Minimal'], [...DAILY, 'Davet'], ['Yaz'], 'Hafif', { collection: 'Kadın' }),
   // Colours that carry this season's looks: tobacco, chocolate, butter, cherry, cobalt, washed denim.
   'palto-siyah': piece('Siyah yün palto', 'Dış giyim', 'Palto', 'Siyah', 'Düz', ['Klasik', 'Minimal'], SMART, W, 'Sıcak', { hex: '#2A2A2C' }),
   'palto-lacivert': piece('Lacivert yün palto', 'Dış giyim', 'Palto', 'Lacivert', 'Düz', ['Klasik', 'Minimal'], SMART, W, 'Sıcak', { hex: '#1E273B' }),
@@ -81,8 +80,8 @@ export const PIECES: Record<string, Piece> = {
   'jean-gri': piece('Yıkanmış gri jean', 'Altlar', 'Jean', 'Gri', 'Düz', ['Sokak stili', 'Minimal'], DAILY, A, 'Orta'),
   'loafer-bordo': piece('Bordo loafer', 'Ayakkabılar', 'Loafer', 'Bordo', 'Düz', ['Klasik', 'Minimal'], SMART, A, 'Orta', { hex: '#4B1B23' }),
   // Pictures still to be made; a look waits for them.
-  'ceket-suet': piece('Taba süet ceket', 'Dış giyim', 'Süet ceket', 'Kahve', 'Düz', ['Klasik', 'Sokak stili'], WORK, M, 'Orta', { hex: '#8A5F3E' }),
-  'canta-suet': piece('Kahve süet çanta', 'Çantalar', 'Omuz çantası', 'Kahve', 'Düz', ['Klasik', 'Minimal', 'Romantik'], SMART, A, 'Orta', { hex: '#5C4333' }),
+  'ceket-suet': piece('Taba gömlek ceket', 'Dış giyim', 'Ceket', 'Kahve', 'Düz', ['Klasik', 'Sokak stili'], WORK, M, 'Orta', { hex: '#8A5F3E' }),
+  'canta-suet': piece('Kahve deri çanta', 'Çantalar', 'Omuz çantası', 'Kahve', 'Düz', ['Klasik', 'Minimal', 'Romantik'], SMART, A, 'Orta', { hex: '#5C4333' }),
   'yelek-orgu': piece('Desenli örgü süveter', 'Üstler', 'Yelek', 'Bordo', 'Bol', ['Klasik'], WORK, NOT_SUMMER, 'Orta'),
 };
 
@@ -93,18 +92,18 @@ export const LOOKS: Look[] = [
   look('e-kis-kontrast', 'Erkek', 'Kış', 'Siyahın altında ekru', 'Üst tamamen siyah, ekru denim ortayı açıyor. Balıkçı yakayı içeri sok, bel çizgisi görünsün.', 'Dışarıda', ['palto-siyah', 'balikci-siyah', 'jean-ekru', 'chelsea-siyah']),
   look('e-kis-flanel', 'Erkek', 'Kış', 'Griye bordo', 'Bordo trikonun altından beyaz yaka çıkıyor, aynı bordo loaferda tekrar ediyor.', 'İş', ['palto-antrasit', 'triko-bordo', 'gomlek-beyaz', 'pantolon-gri', 'loafer-bordo']),
   look('e-kis-lacivert', 'Erkek', 'Kış', 'Lacivert palto, çizgili yaka', 'Gri triko ve gri jean aynı tonda; çizgili gömleğin yakası ile manşeti dışarıda kalsın.', 'Dışarıda', ['palto-lacivert', 'triko-gri', 'gomlek-cizgili', 'jean-gri', 'loafer-bordo']),
-  look('e-kis-sokak', 'Erkek', 'Kış', 'Hacim ve süet', 'Mont ile kapüşonlu büyük, pantolon pileli. Süet bot spor havayı şehre çekiyor.', 'Günlük', ['mont-siyah', 'kapsonlu-gri', 'pantolon-kahve', 'bot-suet']),
+  look('e-kis-sokak', 'Erkek', 'Kış', 'Kapüşon ve süet', 'Mont ile kapüşonlu spor, pantolon pileli. Süet bot spor havayı şehre çekiyor.', 'Günlük', ['mont-siyah', 'kapsonlu-gri', 'pantolon-kahve', 'bot-suet']),
   // Men, spring
   look('e-ilk-omuz', 'Erkek', 'İlkbahar', 'Omuzda tereyağı', 'Trikoyu giyme, omzuna at. Çizgili gömlek ve ekru denim, lacivert blazerı ofisten çıkarıyor.', 'İş', ['blazer-lacivert', 'gomlek-cizgili', 'triko-tereyagi', 'jean-ekru', 'loafer-kahve']),
   look('e-ilk-takim', 'Erkek', 'İlkbahar', 'Takım, ama rahat', 'Blazer ve pileli pantolon aynı gri. Kravat yerine tişört, klasik ayakkabı yerine sneaker.', 'Dışarıda', ['blazer-gri', 'tisort-beyaz', 'pantolon-gri', 'sneaker-bej']),
   look('e-ilk-denim', 'Erkek', 'İlkbahar', 'Mavi ile çikolata', 'Denim ceket, çizgili triko ve kahve pileli pantolon. Paçayı bir kat kıvır, bordo loafer görünsün.', 'Günlük', ['ceket-denim', 'triko-cizgili', 'pantolon-kahve', 'loafer-bordo']),
   look('e-ilk-koyu', 'Erkek', 'İlkbahar', 'Yıkanmış gri, düz siyah', 'Blazer resmî, yıkanmış jean değil. Siyah tişört ve siyah deri sneaker ikisini bağlıyor.', 'Dışarıda', ['blazer-gri', 'tisort-siyah', 'jean-gri', 'sneaker-siyah']),
-  look('e-ilk-suet', 'Erkek', 'İlkbahar', 'Süet ve açık mavi', 'Taba süet, açık mavi gömleğin yanında ısınıyor. Gömleğin bir ucunu dışarıda bırak.', 'Günlük', ['ceket-suet', 'gomlek-mavi', 'jean-ekru', 'loafer-kahve']),
+  look('e-ilk-suet', 'Erkek', 'İlkbahar', 'Taba ve açık mavi', 'Taba ceket, açık mavi gömleğin yanında ısınıyor. Gömleğin bir ucunu dışarıda bırak.', 'Günlük', ['ceket-suet', 'gomlek-mavi', 'jean-ekru', 'loafer-kahve']),
   // Men, summer
   look('e-yaz-acik', 'Erkek', 'Yaz', 'Önü açık gömlek', 'Açık mavi gömlek ceket gibi, içinde beyaz tişört. Ekru pileli pantolon bol insin.', 'Dışarıda', ['gomlek-mavi', 'tisort-beyaz', 'pantolon-ekru', 'loafer-kahve']),
   look('e-yaz-tereyagi', 'Erkek', 'Yaz', 'Tereyağı ve çikolata', 'Açık sarı gömlek koyu kahveyle yumuşuyor. Kolları iki kat kıvır, gömleğin önü açık.', 'Dışarıda', ['gomlek-tereyagi', 'tisort-beyaz', 'pantolon-kahve', 'loafer-bordo']),
   look('e-yaz-cizgi', 'Erkek', 'Yaz', 'Çizgi ve ekru denim', 'Çizgili gömleği tişörtün üstüne aç. Gri retro sneaker şıklığı kırıyor.', 'Günlük', ['gomlek-cizgili', 'tisort-beyaz', 'jean-ekru', 'retro-gri']),
-  look('e-yaz-polo', 'Erkek', 'Yaz', 'Örgü polo', 'İnce örgü polo ve pileli pantolon, akşam yemeğinde gömleğin yerini tutuyor.', 'Dışarıda', ['polo-ekru', 'pantolon-kahve', 'sandalet-kahve', 'canta-suet']),
+  look('e-yaz-polo', 'Erkek', 'Yaz', 'İnce örgü, geniş paça', 'Kısa kollu ince triko ve pileli pantolon, akşam yemeğinde gömleğin yerini tutuyor. Trikoyu içeri sok.', 'Dışarıda', ['polo-ekru', 'pantolon-kahve', 'loafer-kahve', 'canta-suet']),
   // Men, autumn
   look('e-son-deri', 'Erkek', 'Sonbahar', 'Çikolata deri, koyu denim', 'Siyah deri yerine kahve. Ekru örgü ortayı aydınlatıyor, süet bot rengi aşağı taşıyor.', 'Dışarıda', ['deri-kahve', 'triko-ekru', 'jean-indigo', 'bot-suet']),
   look('e-son-kiremit', 'Erkek', 'Sonbahar', 'Kiremit ve ekru', 'Kiremit triko mavi denimin karşısında parlıyor. Ekru jean ve koyu kahve bot sakinleştiriyor.', 'Günlük', ['ceket-denim', 'triko-kiremit', 'jean-ekru', 'bot-trekking']),
@@ -115,8 +114,8 @@ export const LOOKS: Look[] = [
   look('k-kis-visne', 'Kadın', 'Kış', 'Vişne ve camel', 'Tek canlı parça triko. Bordo loafer kırmızıyı koyultup aşağıda tekrar ediyor.', 'Dışarıda', ['palto-camel', 'triko-visne', 'pantolon-kahve', 'loafer-bordo']),
   look('k-kis-tereyagi', 'Kadın', 'Kış', 'Lacivert altında tereyağı', 'Açık sarı triko ve açık denim koyu paltonun içinde ışık gibi. Çizgili yaka dışarıda.', 'Günlük', ['palto-lacivert', 'triko-tereyagi', 'gomlek-cizgili', 'jean-acik', 'bot-kalin']),
   look('k-kis-pudra', 'Kadın', 'Kış', 'Griye pudra', 'Antrasit palto ve pileli pantolon sert, pudra triko yumuşak. Beyaz yaka araya giriyor.', 'İş', ['palto-antrasit', 'triko-pudra', 'gomlek-beyaz', 'pantolon-gri', 'loafer-bordo']),
-  look('k-kis-saten', 'Kadın', 'Kış', 'Yün üstü saten', 'Mat palto, parlak etek. Balıkçı yakayı eteğin içine sok, çizme etek ucunun altında kaybolsun.', 'Davet', ['palto-siyah', 'balikci-siyah', 'etek-saten', 'cizme-kahve', 'canta-suet']),
-  look('k-kis-orgu', 'Kadın', 'Kış', 'Kalın örgü, beyaz denim', 'Saç örgülü kazak ve ekru jean aynı tonda; siyah mont çerçeve oluyor.', 'Günlük', ['mont-siyah', 'kazak-orgu', 'jean-ekru', 'bot-trekking']),
+  look('k-kis-saten', 'Kadın', 'Kış', 'Siyah yün, ekru etek', 'Siyahın ortasında ekru etek ışık gibi. Balıkçı yakayı eteğin içine sok, çizme etek ucunun altında kaybolsun.', 'Davet', ['palto-siyah', 'balikci-siyah', 'etek-saten', 'cizme-kahve', 'canta-suet']),
+  look('k-kis-orgu', 'Kadın', 'Kış', 'Açık örgü, ekru denim', 'Uzun kazak ve ekru jean aynı tonda; siyah mont çerçeve oluyor.', 'Günlük', ['mont-siyah', 'kazak-orgu', 'jean-ekru', 'bot-trekking']),
   // Women, spring
   look('k-ilk-blazer', 'Kadın', 'İlkbahar', 'Gri blazer, sarı triko', 'Erkek kesim blazer, tereyağı triko ve ekru denim. Beyaz yakayı trikonun üstüne çıkar.', 'İş', ['blazer-gri', 'triko-tereyagi', 'gomlek-beyaz', 'jean-ekru', 'loafer-bordo']),
   look('k-ilk-denizci', 'Kadın', 'İlkbahar', 'Çizgili triko, lacivert blazer', 'Çizgi, ekru denim ve siyah loafer. Blazerın kollarını sıva, çizgili manşet görünsün.', 'Dışarıda', ['blazer-lacivert', 'triko-cizgili', 'jean-ekru', 'loafer-siyah']),
@@ -126,13 +125,13 @@ export const LOOKS: Look[] = [
   look('k-yaz-tereyagi', 'Kadın', 'Yaz', 'Sarı gömlek, açık denim', 'Tereyağı ve açık mavi. Gömleğin önü açık, tişört içeride, kollar sıvalı.', 'Günlük', ['gomlek-tereyagi', 'tisort-beyaz', 'jean-acik', 'loafer-kahve']),
   look('k-yaz-cizgi', 'Kadın', 'Yaz', 'Çizgili gömlek, bol ekru', 'Gömleği bol pantolonun beline yarım sok. Topuğu bej olan beyaz sneaker ekruyu yakalıyor.', 'Dışarıda', ['gomlek-cizgili', 'tisort-beyaz', 'pantolon-ekru', 'sneaker-bej']),
   look('k-yaz-mavi', 'Kadın', 'Yaz', 'Açık mavi ve çikolata', 'Gömlek ceket gibi açık. Koyu kahve pantolon yaz mavisini ağırlaştırmadan topluyor.', 'Dışarıda', ['gomlek-mavi', 'tisort-beyaz', 'pantolon-kahve', 'loafer-bordo']),
-  look('k-yaz-elbise', 'Kadın', 'Yaz', 'Keten elbise, açık mavi gömlek', 'Gömleği elbisenin üstüne aç, uçlarını belde bağla. Taba sandalet ve süet çanta aynı aileden.', 'Dışarıda', ['elbise-beyaz', 'gomlek-mavi', 'sandalet-bantli', 'canta-suet']),
+  look('k-yaz-elbise', 'Kadın', 'Yaz', 'Beyaz elbise, açık mavi gömlek', 'Gömleği elbisenin üstüne aç, uçlarını belde bağla. Taba sandalet ve kahve çanta aynı aileden.', 'Dışarıda', ['elbise-beyaz', 'gomlek-mavi', 'sandalet-bantli', 'canta-suet']),
   // Women, autumn
   look('k-son-deri', 'Kadın', 'Sonbahar', 'Çikolata deri, ekru yaka', 'Kısa deri ceket, ince balıkçı yaka, koyu denim. Loafer bordo, kahveden bir ton canlı.', 'Dışarıda', ['deri-kahve', 'balikci-ekru', 'jean-indigo', 'loafer-bordo']),
   look('k-son-kobalt', 'Kadın', 'Sonbahar', 'Kobalt ve çikolata', 'Kahve blazerın içinden kobalt çıkıyor. Ekru jean ve kahve bot gerisini sakin tutuyor.', 'İş', ['blazer-kahve', 'triko-kobalt', 'jean-ekru', 'bot-kahve']),
   look('k-son-sert', 'Kadın', 'Sonbahar', 'Deri ve pudra', 'Siyah deri ile kalın taban sert, pudra triko yumuşak. Beyaz gömlek ucu alttan görünsün.', 'Dışarıda', ['ceket-deri', 'triko-pudra', 'gomlek-beyaz', 'jean-gri', 'bot-kalin']),
-  look('k-son-etek', 'Kadın', 'Sonbahar', 'Çizgi, saten, süet', 'Çizgili trikonun ucunu eteğin beline sok. Süet ceket saten parlaklığını gündüze indiriyor.', 'Dışarıda', ['ceket-suet', 'triko-cizgili', 'etek-saten', 'cizme-kahve']),
-  look('k-son-elbise', 'Kadın', 'Sonbahar', 'Örgü elbise, deri ceket', 'Kahve üstüne kahve: örgü, deri ve süet. Ceket kısa, elbise uzun; oran buradan geliyor.', 'Dışarıda', ['deri-kahve', 'elbise-triko', 'cizme-kahve', 'canta-suet']),
+  look('k-son-etek', 'Kadın', 'Sonbahar', 'Çizgi, taba, ekru', 'Çizgili trikonun ucunu eteğin beline sok. Taba ceket ile kahve çizme eteği iki yandan ısıtıyor.', 'Dışarıda', ['ceket-suet', 'triko-cizgili', 'etek-saten', 'cizme-kahve']),
+  look('k-son-elbise', 'Kadın', 'Sonbahar', 'Örgü elbise, deri ceket', 'Kahve üstüne kahve: örgü ve deri. Ceket kısa, elbise uzun; oran buradan geliyor.', 'Dışarıda', ['deri-kahve', 'elbise-triko', 'cizme-kahve', 'canta-suet']),
 ];
 
 const pieceId = (art: string) => `kapsul-${art}`;

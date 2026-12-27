@@ -49,7 +49,8 @@ export function dress(worn: Worn[], beside = false): Figure {
   const spot = (entry: Worn, place: Box) => spots.push({ item: entry.item, left: place.left, top: place.top, wide: place.wide, tall: place.tall });
 
   // Of two tops the first is the outer one: a knit over a shirt, or an open shirt over a tee.
-  const [over, second] = tops, openShirt = second && !!over.cloth.open && !second.cloth.collar ? over : undefined, top = openShirt ? second : over;
+  // Over a dress a shirt is worn open as well, or it would hide the dress.
+  const [over, second] = tops, openShirt = over?.cloth.open && (second ? !second.cloth.collar : robe && !outer) ? over : undefined, top = openShirt ? second : over;
   const covered = !!outer?.cloth.back || !!openShirt, size = (entry: Worn) => LOOSE.includes(kind(entry)) ? covered ? .98 : 1.08 : 1;
   const jacketTop = -.03, coat = outer && LONG.includes(kind(outer)), jacketSize = coat ? 1.1 : 1.07;
   if (outer?.cloth.back) put(outer, outer.cloth.back, box(outer.cloth.back, jacketSize, jacketTop), '-back');
@@ -62,6 +63,9 @@ export function dress(worn: Worn[], beside = false): Figure {
 
   // The waistband lies higher when the top is too short to reach under it.
   let hem = 0, waist = WAIST;
+  // A vest has no sleeves, so those of the shirt under it show. The trousers go over the shirt's hem.
+  const sleeves = top && second && !openShirt && !covered && kind(top) === 'Yelek' && second.cloth.collar ? second : undefined;
+  if (sleeves) put(sleeves, sleeves.cloth, box(sleeves.cloth, .98, neck(top) - .1), '-under');
   const wearLegs = () => {
     if (!legs) return;
     const short = SHORT.includes(kind(legs)), start = top || robe ? waist : 0, place = put(legs, legs.cloth, box(legs.cloth, short ? .94 : .93, start));
@@ -99,7 +103,7 @@ export function dress(worn: Worn[], beside = false): Figure {
       spot(openShirt, { ...place, wide: -.3 - place.left }); spot(openShirt, { ...place, left: .3, wide: place.left + place.wide - .3 });
     }
   };
-  if (covered && top) { wearTop(); if (outer?.cloth.back) wearOpenShirt(); wearLegs(); if (!outer?.cloth.back) wearOpenShirt(); } else { if (top) waist = Math.min(WAIST, neck(top) + low(top.cloth) * size(top) - .1); wearLegs(); wearTop(); }
+  if (covered && top) { wearTop(); if (outer?.cloth.back) wearOpenShirt(); wearLegs(); if (!outer?.cloth.back) wearOpenShirt(); } else { if (top) waist = Math.min(WAIST, neck(top) + low(top.cloth) * size(top) - .1); wearLegs(); wearTop(); wearOpenShirt(); }
   if (outer?.cloth.back) {
     const place = put(outer, outer.cloth, box(outer.cloth, jacketSize, jacketTop)), edge = openShirt ? INSIDE : .28;
     spot(outer, { ...place, wide: -edge - place.left }); spot(outer, { ...place, left: edge, wide: place.left + place.wide - edge });
