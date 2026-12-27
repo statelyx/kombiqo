@@ -304,8 +304,9 @@ extension GarmentPixels {
 
   /// Ready to be shown: cropped, with an empty border for its shadow. Sizes are told in widths of the body. `line` is the
   /// shoulder line: how far below the top the cloth begins, at the places LINE in src/dress.ts, first left, then right;
-  /// `hem`: how far down the body reaches, sleeves may be longer.
-  func framed(axis: Int, body: Int) -> (picture: GarmentPixels, wide: Double, tall: Double, axis: Double, edge: Double, line: [Double], hem: Double)? {
+  /// `hem`: how far down the body reaches, sleeves may be longer. `sleeves`: the last row in which something hangs beside the body with a gap in between,
+  /// not counting the end, where a curved hem parts too.
+  func framed(axis: Int, body: Int) -> (picture: GarmentPixels, wide: Double, tall: Double, axis: Double, edge: Double, line: [Double], hem: Double, sleeves: Double)? {
     guard body > 0, let left = (0..<width).first(where: { x in (0..<height).contains { rgba[($0 * width + x) * 4 + 3] > 20 } }), let cut = trimmed(margin: 0) else { return nil }
     let border = max(cut.width, cut.height) * 6 / 100, w = cut.width + 2 * border, h = cut.height + 2 * border, unit = Double(body)
     var out = [UInt8](repeating: 0, count: w * h * 4)
@@ -314,8 +315,9 @@ extension GarmentPixels {
       let x = axis - left + Int((side * at * unit).rounded())
       return Double((0..<cut.height).first { cut.shown(x, $0) } ?? cut.height) / unit
     } }
+    let hanging = (0..<cut.height * 3 / 4).last { y in (0..<cut.width).filter { cut.shown($0, y) && !cut.shown($0 - 1, y) }.count > 1 } ?? 0
     let beside = axis - left - body * 12 / 100, hem = Double((0..<cut.height).last { cut.shown(beside, $0) } ?? cut.height) / unit
-    return (GarmentPixels(rgba: out, width: w, height: h), Double(cut.width) / unit, Double(cut.height) / unit, Double(axis - left) / Double(cut.width), Double(border) / unit, line, hem)
+    return (GarmentPixels(rgba: out, width: w, height: h), Double(cut.width) / unit, Double(cut.height) / unit, Double(axis - left) / Double(cut.width), Double(border) / unit, line, hem, Double(hanging) / unit)
   }
 
   /// The far side of the jacket, in the shade behind the person. Only the part between the ends of the collar: its

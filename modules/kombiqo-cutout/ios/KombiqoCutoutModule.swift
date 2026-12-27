@@ -106,7 +106,7 @@ public class KombiqoCutoutModule: Module {
       guard let worn = part == "legs" ? product.wornLegs() : product.wornTop(jacket: part == "jacket") else { return [:] }
       func told(_ garment: GarmentPixels, axis: Int) -> [String: Any]? {
         guard let made = garment.framed(axis: axis, body: worn.body), part == "legs" || (0.4...0.6).contains(made.axis), let image = cgImage(from: made.picture), let png = UIImage(cgImage: image).pngData() else { return nil }
-        return ["image": "data:image/png;base64," + png.base64EncodedString(), "wide": made.wide, "tall": made.tall, "axis": made.axis, "edge": made.edge, "line": made.line, "hem": made.hem]
+        return ["image": "data:image/png;base64," + png.base64EncodedString(), "wide": made.wide, "tall": made.tall, "axis": made.axis, "edge": made.edge, "line": made.line, "hem": made.hem, "sleeves": made.sleeves]
       }
       guard part == "jacket" else { return told(worn.picture, axis: worn.axis).map { ["front": $0] } ?? [:] }
       let open = worn.picture.opened(axis: worn.axis)

@@ -204,7 +204,10 @@ def save(name, picture, axis, body, part='', longest=LONGEST):
     middle = axis - x0
     line = [int(np.argmax(cut[:, column, 3] > 128)) if 0 <= column < width and (cut[:, column, 3] > 128).any() else height for column in (round(middle + at * body) for at in LINE)]
     centre = np.where(cut[:, min(width - 1, max(0, round(middle - body * .12))), 3] > 128)[0]
-    entry = dict(wide=round(width / body, 3), tall=round(height / body, 3), axis=round((axis - x0) / width, 3), edge=round(around / body, 3), line=[round(value / body, 2) for value in line], hem=round(int(centre.max()) / body, 2) if len(centre) else round(height / body, 2))
+    # Rows in which something hangs beside the body with a gap in between. A curved hem parts too, so not near the end.
+    solid = (cut[:height * 3 // 4, :, 3] > 128).astype(np.int8)
+    beside = np.where((np.diff(solid, axis=1, prepend=0) == 1).sum(1) > 1)[0]
+    entry = dict(wide=round(width / body, 3), tall=round(height / body, 3), axis=round((axis - x0) / width, 3), edge=round(around / body, 3), line=[round(value / body, 2) for value in line], hem=round(int(centre.max()) / body, 2) if len(centre) else round(height / body, 2), sleeves=round(int(beside.max()) / body, 2) if len(beside) else 0)
     if not part: written[name] = entry
     else: written[name][part] = entry
 
@@ -255,12 +258,13 @@ worn_below = [name for family in BOTTOMS for name in family['names']] + ['canta-
 def line(name, entry, part=''):
     numbers = ', '.join(f'{key}: {value}' for key, value in entry.items() if key in ('wide', 'tall', 'axis', 'edge'))
     if not shoes.match(name) and part not in ('back', 'collar') and not name in worn_below: numbers += f", line: {entry['line']}, hem: {entry['hem']}"
+    if name.startswith('elbise'): numbers += f", sleeves: {entry['sleeves']}"
     parts = ''.join(f', {key}: {line(name, entry[key], key)}' for key in ('back', 'collar', 'open') if key in entry)
     return f"{{ source: require('../assets/garments/worn/{name}{FILES[part]}.png'), {numbers}{parts} }}"
 
 lines = ''.join(f"  '{name}': {line(name, entry)},\n" for name, entry in written.items())
-(root / 'src/worn-pictures.ts').write_text(f'''/** A garment without its hanger, as it is worn. `wide` and `tall`: its size in widths of the body; `axis`: the middle of the body, as a share of its width; `edge`: the empty border around it, room for its shadow; `line`: its shoulder line, see LINE in dress.ts; `hem`: how far down the body of a top reaches, its sleeves may be longer. */
-export type Cloth = {{ source: number | {{ uri: string }}; wide: number; tall: number; axis: number; edge?: number; line?: number[]; hem?: number; /** The lining behind the person, for a jacket worn open. */ back?: Cloth; /** The collar alone, to lie over a crew neck. */ collar?: Cloth; /** With an open front, over another top. */ open?: Cloth }};
+(root / 'src/worn-pictures.ts').write_text(f'''/** A garment without its hanger, as it is worn. `wide` and `tall`: its size in widths of the body; `axis`: the middle of the body, as a share of its width; `edge`: the empty border around it, room for its shadow; `line`: its shoulder line, see LINE in dress.ts; `hem`: how far down the body of a top reaches, its sleeves may be longer; `sleeves`: how far down the sleeves of a dress hang beside it. */
+export type Cloth = {{ source: number | {{ uri: string }}; wide: number; tall: number; axis: number; edge?: number; line?: number[]; hem?: number; sleeves?: number; /** The lining behind the person, for a jacket worn open. */ back?: Cloth; /** The collar alone, to lie over a crew neck. */ collar?: Cloth; /** With an open front, over another top. */ open?: Cloth }};
 /** Written by scripts/worn-pictures.py from the pictures in starters.ts. */
 export const WORN: Record<string, Cloth> = {{
 {lines}}};
