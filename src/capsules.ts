@@ -103,7 +103,7 @@ export const LOOKS: Look[] = [
   look('e-yaz-acik', 'Erkek', 'Yaz', 'Önü açık gömlek', 'Açık mavi gömlek ceket gibi, içinde beyaz tişört. Ekru pileli pantolon bol insin.', 'Dışarıda', ['gomlek-mavi', 'tisort-beyaz', 'pantolon-ekru', 'loafer-kahve']),
   look('e-yaz-tereyagi', 'Erkek', 'Yaz', 'Tereyağı ve çikolata', 'Açık sarı gömlek koyu kahveyle yumuşuyor. Kolları iki kat kıvır, gömleğin önü açık.', 'Dışarıda', ['gomlek-tereyagi', 'tisort-beyaz', 'pantolon-kahve', 'loafer-bordo']),
   look('e-yaz-cizgi', 'Erkek', 'Yaz', 'Çizgi ve ekru denim', 'Çizgili gömleği tişörtün üstüne aç. Gri retro sneaker şıklığı kırıyor.', 'Günlük', ['gomlek-cizgili', 'tisort-beyaz', 'jean-ekru', 'retro-gri']),
-  look('e-yaz-polo', 'Erkek', 'Yaz', 'İnce örgü, geniş paça', 'Kısa kollu ince triko ve pileli pantolon, akşam yemeğinde gömleğin yerini tutuyor. Trikoyu içeri sok.', 'Dışarıda', ['polo-ekru', 'pantolon-kahve', 'loafer-kahve', 'canta-suet']),
+  look('e-yaz-polo', 'Erkek', 'Yaz', 'İnce örgü, pileli pantolon', 'Kısa kollu ince triko ve pileli pantolon, akşam yemeğinde gömleğin yerini tutuyor. Trikoyu içeri sok.', 'Dışarıda', ['polo-ekru', 'pantolon-kahve', 'loafer-kahve', 'canta-suet']),
   // Men, autumn
   look('e-son-deri', 'Erkek', 'Sonbahar', 'Çikolata deri, koyu denim', 'Siyah deri yerine kahve. Ekru örgü ortayı aydınlatıyor, süet bot rengi aşağı taşıyor.', 'Dışarıda', ['deri-kahve', 'triko-ekru', 'jean-indigo', 'bot-suet']),
   look('e-son-kiremit', 'Erkek', 'Sonbahar', 'Kiremit ve ekru', 'Kiremit triko mavi denimin karşısında parlıyor. Ekru jean ve koyu kahve bot sakinleştiriyor.', 'Günlük', ['ceket-denim', 'triko-kiremit', 'jean-ekru', 'bot-trekking']),
