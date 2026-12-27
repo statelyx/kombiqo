@@ -21,6 +21,8 @@ struct GarmentPixels {
 
   /// Beyond this hue difference (OKLab) the picture is no longer the same garment.
   static let maximumDrift: Float = 0.09
+  /// How much the light has to vary around a place, squared, to be a print or a seam rather than a fold.
+  static let foldLimit: Float = 0.006
 
   private static let linear: [Float] = (0..<256).map {
     let v = Float($0) / 255
@@ -244,6 +246,76 @@ struct GarmentPixels {
     return Colour(mean: SIMD3(Float(sum.x / k), Float(sum.y / k), Float(sum.z / k)), pixels: n)
   }
 
+  /// The mean colour of the darkest eighth of the garment, of the next one, and so on.
+  private func tones() -> [SIMD3<Float>] {
+    var seen = [SIMD3<Float>]()
+    for y in stride(from: 0, to: height, by: 2) { for x in stride(from: 0, to: width, by: 2) {
+      let i = (y * width + x) * 4
+      if rgba[i + 3] > 200 { seen.append(Self.lab(rgba[i], rgba[i + 1], rgba[i + 2])) }
+    } }
+    guard seen.count >= 80 else { return [] }
+    seen.sort { $0.x < $1.x }
+    return (0..<8).map { band -> SIMD3<Float> in
+      let part = seen[seen.count * band / 8..<seen.count * (band + 1) / 8]
+      let sum: SIMD3<Float> = part.reduce(SIMD3<Float>(repeating: 0)) { $0 + $1 }
+      return sum / Float(part.count)
+    }
+  }
+
+  /// Irons on the phone. Takes out most of the light and shadow that folds make, and touches neither the weave, which is
+  /// finer than a fold, nor prints and seams, which are clearer. No pixel is drawn anew, so it stays the very same garment.
+  func ironed() -> GarmentPixels {
+    let count = width * height, longest = Double(max(width, height))
+    let fine = max(1, Int(longest * 0.0045)), broad = max(8, Int(longest * 0.08))
+    var light = [Float](repeating: 0, count: count), inside = [Float](repeating: 0, count: count)
+    for i in 0..<count where rgba[i * 4 + 3] > 200 {
+      light[i] = Self.lab(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]).x; inside[i] = 1
+    }
+    /// The mean over a square around every pixel, of the garment only.
+    func mean(_ values: [Float], _ reach: Int) -> [Float] {
+      let row = width + 1
+      var sums = [Double](repeating: 0, count: row * (height + 1)), counts = sums
+      for y in 0..<height {
+        var sum = 0.0, n = 0.0
+        for x in 0..<width {
+          let i = y * width + x
+          if inside[i] > 0 { sum += Double(values[i]); n += 1 }
+          sums[(y + 1) * row + x + 1] = sums[y * row + x + 1] + sum
+          counts[(y + 1) * row + x + 1] = counts[y * row + x + 1] + n
+        }
+      }
+      var out = [Float](repeating: 0, count: count)
+      for y in 0..<height {
+        let top = max(0, y - reach) * row, bottom = min(height, y + reach + 1) * row
+        for x in 0..<width where inside[y * width + x] > 0 {
+          let left = max(0, x - reach), right = min(width, x + reach + 1)
+          let n = counts[bottom + right] - counts[bottom + left] - counts[top + right] + counts[top + left]
+          let sum = sums[bottom + right] - sums[bottom + left] - sums[top + right] + sums[top + left]
+          out[y * width + x] = Float(sum / max(1, n))
+        }
+      }
+      return out
+    }
+    // A mean that follows clear edges: where the light varies much around a pixel, the pixel keeps its own.
+    let calm = mean(light, fine), around = mean(calm, broad)
+    let squares = mean(calm.map { $0 * $0 }, broad)
+    var slope = [Float](repeating: 0, count: count), rest = slope
+    for i in 0..<count where inside[i] > 0 {
+      let varied = max(0, squares[i] - around[i] * around[i])
+      slope[i] = varied / (varied + Self.foldLimit)
+      rest[i] = around[i] * (1 - slope[i])
+    }
+    let slopes = mean(slope, broad), rests = mean(rest, broad)
+    var out = self
+    for i in 0..<count where inside[i] > 0 {
+      var c = Self.lab(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2])
+      let fold: Float = calm[i] - (slopes[i] * calm[i] + rests[i])
+      c.x = max(0, min(1, c.x - fold * 0.85))
+      (out.rgba[i * 4], out.rgba[i * 4 + 1], out.rgba[i * 4 + 2]) = Self.rgb(c)
+    }
+    return out
+  }
+
   /// Pulls the studio picture back to the photographed garment's own colour.
   /// Returns how far the hue had drifted before the correction.
   mutating func lockColour(to photo: GarmentPixels, hung: Bool = false) -> Float {
@@ -253,6 +325,17 @@ struct GarmentPixels {
     let drift = hypotf(shift.y, shift.z)
     // Hue follows the photo; brightness only half way, because dim photos are what we are fixing.
     shift.x = max(-0.12, min(0.12, shift.x * 0.5))
+    // Each tone is pulled back for itself: a dark ground may have turned blue while the pale letters on it stayed as they were.
+    let wanted = photo.tones(), given = tones()
+    func turn(_ light: Float) -> SIMD2<Float> {
+      guard wanted.count == given.count, let first = given.first, let last = given.last else { return SIMD2(shift.y, shift.z) }
+      let moves = zip(wanted, given).map { SIMD2<Float>($0.y - $1.y, $0.z - $1.z) }
+      if light <= first.x { return moves[0] }
+      if light >= last.x { return moves[moves.count - 1] }
+      let next = max(1, given.firstIndex { $0.x >= light } ?? 1), low = given[next - 1].x, wide = given[next].x - low
+      let share: Float = wide > 0.0001 ? (light - low) / wide : 0
+      return moves[next - 1] * (1 - share) + moves[next] * share
+    }
     // The hanger is not part of the photo and keeps its own wood colour. On a garment of nearly that colour the two
     // cannot be told apart: there everything moves together, or a patch of the chest would stay behind.
     let wood = SIMD2<Float>(0.045, 0.085)
@@ -263,7 +346,8 @@ struct GarmentPixels {
       if hung, distinct, y * 3 < height, abs(2 * x - width) * 5 < width * 2, c.x > 0.45, hypotf(c.y - wood.x, c.z - wood.y) < 0.055 { continue }
       // Leave pure white prints and deep blacks neutral.
       let tone = max(0, min(1, (0.99 - c.x) / 0.12)) * max(0, min(1, c.x / 0.2))
-      c.x += shift.x * tone; c.y += shift.y * tone; c.z += shift.z * tone
+      let hue = turn(c.x)
+      c.x += shift.x * tone; c.y += hue.x * tone; c.z += hue.y * tone
       (rgba[i], rgba[i + 1], rgba[i + 2]) = Self.rgb(c)
     }
     return drift
@@ -497,6 +581,11 @@ struct GarmentPixels {
       } }
     }
     if !clips { layHanger() }
+    if let opening, opening.high {
+      for y in max(0, opening.top + lift)..<outHeight { for x in 0..<outWidth where x - wide <= opening.left + 1 || x - wide >= opening.right - 1 {
+        for k in 0..<4 { out[(y * outWidth + x) * 4 + k] = 0 }
+      } }
+    }
     // The bar that joins both arms, where the garment is open that far down.
     if let opening, let bar = opening.bar {
       let half = opening.size * 0.042, colours = (light: SIMD3<Float>(0.99, 0.86, 0.71), dark: SIMD3<Float>(0.78, 0.55, 0.36))
@@ -566,6 +655,21 @@ struct GarmentPixels {
     return GarmentPixels(rgba: bytes, width: outWidth, height: outHeight).trimmed()
   }
 
+  /// How wide trousers are at the knee and at the hem, as shares of the hips. Empty when they are not seen from top to bottom.
+  func legs() -> [Double] {
+    var wide = [Int](repeating: 0, count: height)
+    for y in 0..<height { for x in 0..<width where rgba[(y * width + x) * 4 + 3] > 128 { wide[y] += 1 } }
+    let high = (wide.lastIndex { $0 > 0 } ?? 0) + 1
+    guard high > 60 else { return [] }
+    // A hanger or its clips above the waist are much narrower than the waist.
+    guard let most = wide.max(), let waist = wide.firstIndex(where: { $0 * 100 > most * 55 }) else { return [] }
+    let length = Double(high - waist)
+    func at(_ share: Double) -> Double { Double(wide[min(high - 1, waist + Int(length * share))]) }
+    let hips = max(at(0.15), at(0.2), at(0.25))
+    guard hips > 0, length > hips * 1.7 else { return [] }
+    return [at(0.6) / hips, at(0.88) / hips]
+  }
+
   /// Where a garment is open at the neck.
   struct Neck {
     var left: Int, right: Int, top: Int
@@ -573,6 +677,8 @@ struct GarmentPixels {
     var edges: [(left: Float, right: Float)]
     /// The row in which the bar of the hanger shows, when the garment is open that far down.
     var bar: Float?
+    /// A collar that stands up like a tube: nothing beside it hides the arms of the hanger.
+    var high = false
     var size: Float { Float(right - left) }
     /// How far inside the opening a place is, in pixels; negative on the front of the garment.
     func depth(_ x: Int, _ y: Int) -> Float {
@@ -601,11 +707,12 @@ struct GarmentPixels {
     guard size * 100 >= width * 10, size * 100 <= width * 46 else { return nil }
     let top = max(tops[left], tops[right])
     guard top < height / 6, abs(tops[left] - tops[right]) * 3 < size else { return nil }
-    // A roll neck goes straight down like a tube and has no opening at the front.
+    // A roll neck or a stand-up collar goes straight down like a tube, and may be closed at the front.
     let below = min(height - 1, top + size * 45 / 100), row = (0..<width).filter { shown($0, below) }
     guard let first = row.first, let last = row.last else { return nil }
     let rows = min(height - top - 3, size)
-    if (last - first) * 100 < size * 130 || rows < 12 { return Neck(left: left, right: right, top: top, edges: []) }
+    let tube = (last - first) * 100 < size * 130
+    if rows < 12 { return Neck(left: left, right: right, top: top, edges: [], high: tube) }
 
     // Lightness, evened out a little. Dark cloth is spread more, so that it shows its lines as clearly as pale cloth.
     var lights = [Float](repeating: 0, count: size * 2 * (rows + 4))
@@ -657,7 +764,18 @@ struct GarmentPixels {
     }
     let near = edge(left, 1), far = edge(right, -1), at = max(1, size / 10)
     var neck = Neck(left: Int(near.path[at]), right: Int(far.path[at]), top: top, edges: (0..<rows).map { (near.path[$0], far.path[$0]) })
-    guard neck.right - neck.left > size / 3 else { return Neck(left: left, right: right, top: top, edges: []) }
+    guard neck.right - neck.left > size / 3 else { return Neck(left: left, right: right, top: top, edges: [], high: tube) }
+    if tube {
+      // The inside of a stand-up collar lies in its own shade. Without that there is only the front, up to its rim.
+      let aside = max(3, size / 10)
+      var inside: Float = 0, outside: Float = 0
+      for r in size / 12..<rows where near.path[r] + Float(size) * 0.25 < far.path[r] {
+        inside += light(Int(near.path[r]) + aside, top + r) + light(Int(far.path[r]) - aside, top + r)
+        outside += light(Int(near.path[r]) - aside, top + r) + light(Int(far.path[r]) + aside, top + r)
+      }
+      guard inside > 0, inside < outside * 0.97 else { return Neck(left: left, right: right, top: top, edges: [], high: true) }
+      neck.high = true
+    }
     let bar = Int(neck.size * 0.86)
     if bar + 2 < rows, neck.edges[bar].right - neck.edges[bar].left > neck.size * 0.4 { neck.bar = Float(top + bar) }
     return neck

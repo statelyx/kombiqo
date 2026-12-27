@@ -1,9 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-const pressGarment = vi.fn(), removeBackground = vi.fn(), productPicture = vi.fn(), coverLogos = vi.fn(), localEvidence = vi.fn();
-vi.mock('../src/cutout', () => ({ pressAvailable: true, coverLogos: (...a: unknown[]) => coverLogos(...a), productPicture: (...a: unknown[]) => productPicture(...a), pressGarment: (...a: unknown[]) => pressGarment(...a), removeBackground: (...a: unknown[]) => removeBackground(...a) }));
+const pressGarment = vi.fn(), removeBackground = vi.fn(), productPicture = vi.fn(), coverLogos = vi.fn(), localEvidence = vi.fn(), ironPicture = vi.fn();
+vi.mock('../src/cutout', () => ({ pressAvailable: true, coverLogos: (...a: unknown[]) => coverLogos(...a), ironPicture: (...a: unknown[]) => ironPicture(...a), productPicture: (...a: unknown[]) => productPicture(...a), pressGarment: (...a: unknown[]) => pressGarment(...a), removeBackground: (...a: unknown[]) => removeBackground(...a) }));
 vi.mock('../src/local-analysis', () => ({ localEvidence: (...a: unknown[]) => localEvidence(...a) }));
 import { DEMO_ITEMS } from '../src/domain';
-import { displayed, ironed, onShelf, pressPiece, shownAs, studioDay, studioPicture, stuck, waiting } from '../src/studio';
+import { displayed, ironed, ironedHere, onShelf, pressPiece, shownAs, studioDay, studioPicture, stuck, waiting } from '../src/studio';
 import { PressError } from '../src/press-domain';
 
 const piece = { category: 'Altlar' as const, subtype: 'Jean', colorName: 'Mavi', worn: true };
@@ -70,6 +70,12 @@ it('irons only when the piece stays the same, and never takes a lookalike or cov
   await expect(ironed('photo', piece)).rejects.toThrow('aynı kalacak'); expect(coverLogos).not.toHaveBeenCalled();
   pressGarment.mockReset().mockRejectedValue(new PressError('Hak doldu.'));
   await expect(ironed('photo', piece)).rejects.toThrow('Hak doldu');
+});
+it('irons on the phone when nobody wears the piece', async () => {
+  ironPicture.mockResolvedValue('same');
+  expect(await ironedHere('photo', { ...piece, worn: false })).toBe('same'); expect(pressGarment).not.toHaveBeenCalled();
+  expect(await ironedHere('photo', piece)).toBeUndefined(); expect(ironPicture).toHaveBeenCalledTimes(1);
+  ironPicture.mockRejectedValue(new Error('x')); expect(await ironedHere('photo', { ...piece, worn: false })).toBeUndefined();
 });
 it('prefers the real photo of a shop to a lookalike', async () => {
   localEvidence.mockResolvedValue(jeans); pressGarment.mockResolvedValue(drawn('other', .6)); productPicture.mockResolvedValue('real');

@@ -5,12 +5,12 @@ import { fabricIn } from './fabrics';
 /** Another product shown on a page, with the way to its own page. */
 export type Offer = { link: string; image: string; name?: string };
 /** What a shop's product page says about the product. `offers`: the page shows several products, such as a whole look. */
-export type Product = { name?: string; brand?: string; colorName?: string; category?: Category; subtype?: string; fabric?: string; images: string[]; offers?: Offer[] };
+export type Product = { name?: string; brand?: string; colorName?: string; /** The shop's own word for the colour. */ shade?: string; category?: Category; subtype?: string; fabric?: string; images: string[]; offers?: Offer[] };
 /**
  * What the page sends back. `meta` and `data` are its own description of the product, for search engines and link previews;
  * `moved` says that the person has walked on inside the shop since, so that description may belong to an earlier product.
  */
-export type PageFacts = { url: string; title: string; refused: boolean; meta: Record<string, string>; data: string[]; pictures: string[]; moved?: boolean; heading?: string; about?: string; alts?: string[]; offers?: Offer[] };
+export type PageFacts = { url: string; title: string; refused: boolean; meta: Record<string, string>; data: string[]; pictures: string[]; moved?: boolean; heading?: string; about?: string; alts?: string[]; offers?: Offer[]; /** There is a basket and a price: this is a shop. */ sells?: boolean };
 
 /** The first web address in a text. Shops add words around it when a product is shared. */
 export function findLink(text: string): string | undefined {
@@ -44,7 +44,7 @@ export const readPage = (walk: boolean) => `(function () {
       var meta = {};
       document.querySelectorAll('meta[property], meta[name]').forEach(function (m) {
         var key = (m.getAttribute('property') || m.getAttribute('name') || '').toLowerCase();
-        if (/^(og:(title|image|image:secure_url|site_name|description)|description|twitter:image|product:(brand|color|material)|robots)$/.test(key) && m.content && !meta[key]) meta[key] = String(m.content).slice(0, 2000);
+        if (/^(og:(title|type|image|image:secure_url|site_name|description)|description|rating|twitter:image|product:(brand|color|material)|robots)$/.test(key) && m.content && !meta[key]) meta[key] = String(m.content).slice(0, 2000);
       });
       var data = [];
       document.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) { if (/Product/.test(s.textContent) && data.length < 6) data.push(s.textContent.slice(0, 200000)); });
@@ -63,9 +63,12 @@ export const readPage = (walk: boolean) => `(function () {
           met[url] = 1; if (pictures.length < 16) { pictures.push(url); if (i.alt && alts.length < 4) alts.push(i.alt.slice(0, 300)); }
         }
       });
+      var words = (document.body.innerText || '').slice(0, 60000);
+      var basket = /sepet|add to (cart|bag|basket)/i.test(words) || !!document.querySelector('a[href*="sepet"], a[href*="cart"], a[href*="basket"], a[href*="checkout"], [aria-label*="sepet" i], [aria-label*="cart" i], [aria-label*="basket" i]');
+      var sells = basket && /(₺|€|£|\\$)\\s?\\d|\\d[\\d.,]*\\s?(₺|TL\\b|TRY\\b|€|EUR\\b|£|USD\\b)/.test(words);
       var h = document.querySelector('main h1') || document.querySelector('h1'), first = '', title = document.title || '';
       try { first = new URL(performance.getEntriesByType('navigation')[0].name).pathname; } catch (e) {}
-      window.ReactNativeWebView.postMessage(JSON.stringify({ kombiqo: 'page', url: location.href, title: title.slice(0, 300), refused: /access denied|just a moment|attention required|captcha/i.test(title), meta: meta, data: data, pictures: pictures, alts: alts, offers: offers, moved: !!first && first !== location.pathname, heading: h ? (h.innerText || '').trim().slice(0, 200) : '', about: ((document.querySelector('main') || document.body).innerText || '').slice(0, 8000) }));
+      window.ReactNativeWebView.postMessage(JSON.stringify({ kombiqo: 'page', url: location.href, title: title.slice(0, 300), refused: /access denied|just a moment|attention required|captcha/i.test(title), meta: meta, data: data, pictures: pictures, alts: alts, offers: offers, sells: sells, moved: !!first && first !== location.pathname, heading: h ? (h.innerText || '').trim().slice(0, 200) : '', about: ((document.querySelector('main') || document.body).innerText || '').slice(0, 8000) }));
     } catch (e) { if (WALK) window.ReactNativeWebView.postMessage(JSON.stringify({ kombiqo: 'page', url: location.href, title: '' })); }
   }
   if (!WALK) { read(); setTimeout(read, 1500); setTimeout(read, 4000); return; }
@@ -108,6 +111,18 @@ const NOUNS: [RegExp, Category, string?][] = [
   [/ (elbise|elbisesi|dress) /, 'Elbiseler', 'Elbise'], [/ (tulum) /, 'Elbiseler', 'Tulum'], [/ (sırt çantası) /, 'Çantalar', 'Sırt çantası'], [/ (omuz çantası) /, 'Çantalar', 'Omuz çantası'], [/ (çanta|çantası) /, 'Çantalar'],
   [/ (kemer) /, 'Aksesuarlar', 'Kemer'], [/ (şal) /, 'Aksesuarlar', 'Şal'], [/ (eşarp|fular) /, 'Aksesuarlar', 'Eşarp'], [/ (şapka|bere|kep) /, 'Aksesuarlar', 'Şapka'], [/ (gözlük|gözlüğü) /, 'Aksesuarlar', 'Gözlük'],
 ];
+/** The shop's own word for the colour, where it is a Turkish one: "Taba", "Vizon". */
+export function shopShade(value: string): string | undefined {
+  const word = COLOURS.map(([pattern]) => low(value).match(pattern)?.[1]).find(Boolean);
+  return word && !/^(navy|indigo|khaki|green|mint|olive|gr[ea]y|burgundy|beige|stone|ecru|bone|cream|brown|tan|black|white|blue|pink|red|orange|yellow|purple|ten|melanj|kum|kemik)$/.test(word) ? word.charAt(0).toLocaleUpperCase('tr') + word.slice(1) : undefined;
+}
+/** Shops often leave the colour out of the name, because it is chosen beside it. In a wardrobe it comes first: "Siyah pileli pantolon". */
+export function withColour(name: string, shade?: string): string {
+  const first = name.split(' ')[0];
+  if (!shade || !name || shopColour(name)) return name;
+  const rest = /^\p{Lu}[\p{Ll}\d-]*$/u.test(first) && !BRANDS.some(brand => low(name).startsWith(low(brand))) ? name.charAt(0).toLocaleLowerCase('tr') + name.slice(1) : name;
+  return `${shade} ${rest}`.length > 60 ? name : `${shade} ${rest}`;
+}
 export const shopColour = (value: string) => COLOURS.find(([pattern]) => pattern.test(low(value)))?.[1];
 export function shopKind(value: string): { category: Category; subtype?: string } | undefined {
   const name = low(value.split(/\s[-–|]\s/)[0]);
@@ -144,7 +159,7 @@ export function pageFacts(value: any): PageFacts | undefined {
   const offers = (Array.isArray(value.offers) ? value.offers : []).filter((offer: any) => typeof offer?.link === 'string' && typeof offer.image === 'string').slice(0, 12).map((offer: any) => ({ link: offer.link, image: offer.image, name: String(offer.name ?? '') }));
   return {
     url: value.url, title: String(value.title ?? ''), refused: value.refused === true, meta: value.meta && typeof value.meta === 'object' ? Object.fromEntries(Object.entries(value.meta).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) : {},
-    data: words(value.data, 6), pictures: words(value.pictures, 16), alts: words(value.alts, 4), offers, moved: value.moved === true, heading: String(value.heading ?? ''), about: String(value.about ?? ''),
+    data: words(value.data, 6), pictures: words(value.pictures, 16), alts: words(value.alts, 4), offers, sells: value.sells === true, moved: value.moved === true, heading: String(value.heading ?? ''), about: String(value.about ?? ''),
   };
 }
 /** The part of a picture's description that names its first garment. It may go on to what else the model wears. */
@@ -181,9 +196,10 @@ export function readProduct(facts: PageFacts): Product | undefined {
   if (!images.length && !look) return undefined;
   const about = facts.about ?? '', said = about.match(/(?:^|\n)\s*(?:renk|color|colour)\s*[:：]?\s*([^\n|]{2,30})/i)?.[1] ?? about.match(/(?:^|\n)\s*([\p{L} ]{3,30})\s*\|\s*\d{3,}\/\d{2,}/u)?.[1];
   const fabric = look ? undefined : fabricIn(`${title} ${text(own?.material)} ${facts.meta['product:material'] ?? ''}`, about, `${text(own?.description, 1500)} ${facts.meta['og:description'] ?? ''}`);
+  const colours = [text(own?.color), fits ? facts.meta['product:color'] ?? '' : '', said ?? '', title, fits ? facts.title : ''], colour = colours.find(shopColour), shade = colour && shopShade(colour);
   return {
     name: title ? productName(title) : undefined, brand: maker(own) || maker(own && group) || (fits ? text(facts.meta['product:brand'], 40) : '') || known || undefined,
-    colorName: shopColour(text(own?.color)) ?? (fits ? shopColour(facts.meta['product:color'] ?? '') : undefined) ?? shopColour(said ?? '') ?? shopColour(title) ?? (fits ? shopColour(facts.title) : undefined),
+    colorName: colour && shopColour(colour), ...(shade ? { shade } : {}),
     category: kind?.category, subtype: kind?.subtype, ...(fabric ? { fabric } : {}), images: [...new Map(images.map(image => [pictureKey(image), image])).values()].slice(0, 14), ...(look ? { offers: offers.slice(0, 8) } : {}),
   };
 }

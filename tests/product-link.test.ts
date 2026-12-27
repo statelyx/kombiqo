@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findLink, pageFacts, PageFacts, readProduct, shopColour, shopKind } from '../src/product-link';
+import { PageFacts, findLink, pageFacts, readProduct, shopColour, shopKind, shopShade, withColour } from '../src/product-link';
 import { SUBTYPES } from '../src/wardrobe-tools';
 
 const page = (facts: Partial<PageFacts>): PageFacts => ({ url: 'https://www.boyner.com.tr/bej-erkek-triko-kazak-p-15520450', title: '', refused: false, meta: {}, data: [], pictures: [], ...facts });
@@ -19,7 +19,7 @@ describe('reading the product', () => {
     { '@type': 'Product', name: 'Yırtık Detay Siyah Erkek Triko Kazak', color: 'Siyah', url: 'https://www.boyner.com.tr/siyah-p-1', image: 'https://cdn.example.com/siyah.jpg' },
     { '@type': 'Product', name: 'Yırtık Detay Bej Erkek Triko Kazak', color: 'Bej', url: 'https://www.boyner.com.tr/bej-erkek-triko-kazak-p-15520450', image: ['https://cdn.example.com/bej-1.jpg', 'https://cdn.example.com/bej-2.jpg'] }] });
   it('takes the colour whose page is open, not the first one', () => {
-    expect(readProduct(page({ data: [group], meta: { 'og:image': 'https://cdn.example.com/bej-1.jpg' } }))).toEqual({ name: 'Yırtık Detay Bej Erkek Triko Kazak', brand: 'Vincent', colorName: 'Ekru', category: 'Üstler', subtype: 'Triko', fabric: 'Triko örgü', images: ['https://cdn.example.com/bej-1.jpg', 'https://cdn.example.com/bej-2.jpg'] });
+    expect(readProduct(page({ data: [group], meta: { 'og:image': 'https://cdn.example.com/bej-1.jpg' } }))).toEqual({ name: 'Yırtık Detay Bej Erkek Triko Kazak', shade: 'Bej', brand: 'Vincent', colorName: 'Ekru', category: 'Üstler', subtype: 'Triko', fabric: 'Triko örgü', images: ['https://cdn.example.com/bej-1.jpg', 'https://cdn.example.com/bej-2.jpg'] });
   });
   it('manages with the preview picture and title alone, and knows the shop', () => {
     expect(readProduct(page({ url: 'https://www.zara.com/tr/tr/x-p1.html', meta: { 'og:title': 'RELAXED FIT DERİ CEKET | ZARA', 'og:image': '//static.zara.net/a.jpg' } }))).toMatchObject({ brand: 'Zara', category: 'Dış giyim', subtype: 'Deri ceket', images: ['https://static.zara.net/a.jpg'] });
@@ -31,11 +31,18 @@ describe('reading the product', () => {
     expect(readProduct(page({ data: ['{"@type":"Product","name":"Kazak","image":"javascript:1"}'] }))).toBeUndefined();
   });
 });
+it('puts the colour in front of a name that lacks it', () => {
+  expect(withColour('Pileli pantolon', 'Siyah')).toBe('Siyah pileli pantolon');
+  expect(withColour('%100 yün örgü hırka', 'Vizon')).toBe('Vizon %100 yün örgü hırka');
+  expect(withColour('Haki kargo pantolon', 'Yeşil')).toBe('Haki kargo pantolon');
+  expect(withColour('Pileli pantolon')).toBe('Pileli pantolon');
+  expect([shopShade('TABA'), shopShade('Black'), shopShade('Siyah | 1234')]).toEqual(['Taba', undefined, 'Siyah']);
+});
 describe('pages that say little about themselves', () => {
   const tee = { url: 'https://www.zara.com/tr/tr/basic-tisort-p01234567.html', heading: 'REGULAR FIT BASIC TİŞÖRT', pictures: ['https://static.zara.net/1.jpg?w=750', 'https://static.zara.net/1.jpg?w=1500', 'https://static.zara.net/2.jpg'] };
   it('names the product after the page, not after everything the model wears', () => {
     const read = readProduct(page({ ...tee, alts: ['Kırmızı tişört ve bol pantolon giyen erkek model'], about: 'REGULAR FIT BASIC TİŞÖRT\nKIRMIZI | 1234/567\nDIŞ KISIM\n%100 pamuk' }));
-    expect(read).toEqual({ name: 'Regular fit basic tişört', brand: 'Zara', colorName: 'Kırmızı', category: 'Üstler', subtype: 'Tişört', fabric: 'Pamuk', images: ['https://static.zara.net/1.jpg?w=1500', 'https://static.zara.net/2.jpg'] });
+    expect(read).toEqual({ name: 'Regular fit basic tişört', shade: 'Kırmızı', brand: 'Zara', colorName: 'Kırmızı', category: 'Üstler', subtype: 'Tişört', fabric: 'Pamuk', images: ['https://static.zara.net/1.jpg?w=1500', 'https://static.zara.net/2.jpg'] });
     expect(readProduct(page({ ...tee, url: 'https://www.zara.com/tr/tr/x-p01234567.html', heading: 'BASIC', meta: { 'og:title': 'BASIC', 'og:image': 'https://static.zara.net/1.jpg' }, alts: ['Kırmızı tişört ve bol pantolon giyen erkek model'] }))?.category).toBe('Üstler');
   });
   it('does not mix up products when the person walks on inside the shop', () => {

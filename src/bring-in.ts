@@ -1,4 +1,5 @@
 import { fromEvidence, nameFor, PLAIN } from './analysis-domain';
+import { cutIn } from './buy-advice';
 import { removeBackground } from './cutout';
 import { partOf } from './cutout-domain';
 import { COLORS, Garment } from './domain';
@@ -6,7 +7,7 @@ import { usualFabric, usualWeather } from './fabrics';
 import { habits } from './habits';
 import { persistPhoto } from './photos';
 import type { Found } from './product-finder';
-import type { Product } from './product-link';
+import { Product, withColour } from './product-link';
 import { SUBTYPES } from './wardrobe-tools';
 
 export const newId = () => `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -22,7 +23,7 @@ export async function bringIn(product: Omit<Product, 'images'>, found: Found): P
   const colorName = product.colorName ?? seen.colorName, color = COLORS.find(entry => entry.name === colorName) ?? COLORS[0];
   const cut = found.finished ? undefined : await removeBackground(found.image, category === 'Ayakkabılar', partOf(category)).catch(() => undefined);
   return {
-    id: newId(), name: product.name || nameFor(colorName, subtype?.toLocaleLowerCase('tr') ?? PLAIN[category]), brand: product.brand ?? seen.brand, category, subtype, color: color.hex, colorName: color.name, fit: 'Düz', ...habits(subtype), ...usualWeather(subtype), fabric: product.fabric ?? usualFabric(subtype), backdrop: 'Krem',
+    id: newId(), name: (product.name && withColour(product.name, product.shade ?? (seen.colorName === colorName ? seen.shade : colorName))) || (seen.category === category && seen.subtype === subtype && seen.colorName === colorName && seen.name ? seen.name : nameFor(colorName, subtype?.toLocaleLowerCase('tr') ?? PLAIN[category])), brand: product.brand ?? seen.brand, category, subtype, color: color.hex, colorName: color.name, fit: cutIn(product.name) ?? seen.fit ?? 'Düz', ...habits(subtype), ...usualWeather(subtype), fabric: product.fabric ?? seen.fabric ?? usualFabric(subtype), backdrop: 'Krem',
     image: persistPhoto(found.finished ?? cut ?? found.image), ...(found.finished || cut ? { cutout: true, originalImage: persistPhoto(found.image) } : {}), ...(found.finished ? { studio: true } : {}), worn: found.worn || undefined, shop: true,
   };
 }
