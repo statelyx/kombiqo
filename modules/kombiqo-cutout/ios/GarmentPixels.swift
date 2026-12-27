@@ -581,11 +581,6 @@ struct GarmentPixels {
       } }
     }
     if !clips { layHanger() }
-    if let opening, opening.high {
-      for y in max(0, opening.top + lift)..<outHeight { for x in 0..<outWidth where x - wide <= opening.left + 1 || x - wide >= opening.right - 1 {
-        for k in 0..<4 { out[(y * outWidth + x) * 4 + k] = 0 }
-      } }
-    }
     // The bar that joins both arms, where the garment is open that far down.
     if let opening, let bar = opening.bar {
       let half = opening.size * 0.042, colours = (light: SIMD3<Float>(0.99, 0.86, 0.71), dark: SIMD3<Float>(0.78, 0.55, 0.36))
@@ -606,6 +601,12 @@ struct GarmentPixels {
     let arms: [Int] = (0..<outWidth).map { x -> Int in
       let first: Int? = (max(0, drop + lift)..<outHeight).first { behind[($0 * outWidth + x) * 4 + 3] > 0.5 }
       return first ?? 0
+    }
+    // Nothing hides the arms beside a collar that stands up, so there they end.
+    if let opening, opening.high {
+      for y in max(0, opening.top + lift)..<outHeight { for x in 0..<outWidth where x - wide < opening.left || x - wide > opening.right {
+        for k in 0..<4 { out[(y * outWidth + x) * 4 + k] = 0 }
+      } }
     }
     for y in 0..<picture.height { for x in 0..<picture.width {
       var colour = at(picture, x, y)
