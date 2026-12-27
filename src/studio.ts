@@ -1,7 +1,7 @@
 import { localEvidence } from './local-analysis';
 import { looksLike } from './analysis-domain';
 import { partOf } from './cutout-domain';
-import { coverLogos, pressAvailable, Pressed, pressGarment, productPicture, removeBackground } from './cutout';
+import { coverLogos, ironPicture, pressAvailable, Pressed, pressGarment, productPicture, removeBackground } from './cutout';
 import { Garment } from './domain';
 import { PressError } from './press-domain';
 
@@ -57,7 +57,14 @@ export async function pressPiece(cut: string, piece: Piece): Promise<StudioPictu
   return { image, similar: true };
 }
 /**
- * Irons a piece on the person's wish. The picture is drawn anew from the photo, so it has to pass for the very same garment:
+ * Irons a piece where it is: only light and shadow of the folds are taken out of its own photo, so weave, letters and colour
+ * are the product's own. Costs nothing and sends nothing. Undefined when somebody wears it or the photo does not suit.
+ */
+export async function ironedHere(source: string, piece: Piece): Promise<string | undefined> {
+  return piece.worn ? undefined : ironPicture(source, piece.category).catch(() => undefined);
+}
+/**
+ * Irons a badly creased piece in the studio. The picture is drawn anew from the photo, so it has to pass for the very same garment:
  * nothing is covered and no lookalike is ever taken. Throws when neither of two attempts comes close enough.
  */
 export async function ironed(source: string, piece: Piece): Promise<string> {

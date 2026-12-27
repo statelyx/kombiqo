@@ -30,12 +30,12 @@ public class KombiqoCutoutModule: Module {
       if #available(iOS 17.0, *) { garment = try? cutGarment(image, person: person, pair: true, part: GarmentMask.Part(rawValue: part ?? "") ?? .auto) }
       let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
       let box = garment?.bounds ?? whole
-      let kinds = (try? kindsOfGarment(image, garment: garment, box: box)) ?? []
+      let read = (try? readGarment(image, garment: garment, box: box)) ?? (kinds: [], traits: [:])
       let middle = whole.insetBy(dx: whole.width * 0.3, dy: whole.height * 0.25)
       var plain = garment
       if plain == nil { plain = try? pixels(of: image) }
       let samples = plain?.samples(24, in: garment == nil ? middle : box) ?? []
-      return ["labels": labels, "text": Array(text.prefix(30)), "pixels": samples, "kinds": kinds, "person": person]
+      return ["labels": labels, "text": Array(text.prefix(30)), "pixels": samples, "kinds": read.kinds, "traits": read.traits, "legs": person ? [] : garment?.legs() ?? [], "person": person]
     }
 
     // Everything the person in a mirror photo wears, already cut out. Empty when nobody is in the photo.
@@ -91,15 +91,12 @@ public class KombiqoCutoutModule: Module {
     // the photo is not such a picture. `pose` 0 asks for a plain ground and an upright garment, 1 also takes a coloured
     // ground and sets a slanted garment upright, 2 takes the product however it lies.
     AsyncFunction("productPicture") { (source: String, kind: String, hanger: String?, clips: Bool?, pose: Int?) -> String in
-      guard #available(iOS 17.0, *), let view = GarmentPixels.Kind(rawValue: kind) else { return "" }
-      let photo = try loadImage(source, longestSide: 1024), whole = try pixels(of: photo), pose = pose ?? 0
-      guard pose > 0 || whole.plainBackdrop(), !hasPerson(VNImageRequestHandler(cgImage: photo, options: [:])) else { return "" }
-      var garment = try cutGarment(photo, person: false, pair: view == .shoes, part: .all)
-      if whole.plainBackdrop() { garment.fillInside(from: whole); garment.removeRim(of: whole.ground()) }
-      if pose > 0 || view == .hung, garment.trimmed()?.hook() == nil, garment.touchesEdge() { return "" }
-      guard let product = try finished(garment, view: view, hanger: hanger, clips: clips ?? false, pose: pose), product.width >= 200,
-            let image = cgImage(from: product), let png = UIImage(cgImage: image).pngData() else { return "" }
-      return "data:image/png;base64," + png.base64EncodedString()
+      try photographed(source, kind: kind, hanger: hanger, clips: clips ?? false, pose: pose ?? 0, iron: false)
+    }
+
+    // The same with its folds ironed out on the phone, for a garment nobody wears.
+    AsyncFunction("ironPicture") { (source: String, kind: String, hanger: String?, clips: Bool?, pose: Int?) -> String in
+      try photographed(source, kind: kind, hanger: hanger, clips: clips ?? false, pose: pose ?? 0, iron: true)
     }
 
     // The garment as it is worn in an outfit: without its hanger, a jacket with an open front and its lining apart. Empty when
@@ -174,16 +171,33 @@ public class KombiqoCutoutModule: Module {
         result.fillInside(from: whole)
         if result.touchesEdge() { throw CutoutError("Stüdyo görseli yeterince iyi çıkmadı, bu yüzden kullanılmadı.") }
       }
+      let want = photo.colour().mean, given = result.colour().mean
       let drift = result.lockColour(to: photo, hung: view == .hung)
       guard drift < GarmentPixels.maximumDrift,
             let product = try finished(result, view: view, hanger: hanger, clips: clips ?? false, pose: 0), let image = cgImage(from: product),
             let png = UIImage(cgImage: image).pngData() else {
         throw CutoutError("Stüdyo görseli yeterince iyi çıkmadı, bu yüzden kullanılmadı.")
       }
-      let strays = abs(photo.contrast() - product.contrast(hung: view == .hung)) + drift
+      // A dim photo makes white look grey, but a real colour that comes back much lighter or darker is another garment.
+      let paler: Float = hypotf(want.y, want.z) > 0.03 ? max(0, abs(want.x - given.x) - 0.15) : 0
+      let strays: Float = abs(photo.contrast() - product.contrast(hung: view == .hung)) + drift + paler
       return ["image": "data:image/png;base64," + png.base64EncodedString(), "strays": Double(strays)]
     }
   }
+}
+
+/// The photographed garment itself as a product picture, or nothing when the photo does not suit.
+private func photographed(_ source: String, kind: String, hanger: String?, clips: Bool, pose: Int, iron: Bool) throws -> String {
+  guard #available(iOS 17.0, *), let view = GarmentPixels.Kind(rawValue: kind) else { return "" }
+  let photo = try loadImage(source, longestSide: 1024), whole = try pixels(of: photo)
+  guard pose > 0 || whole.plainBackdrop(), !hasPerson(VNImageRequestHandler(cgImage: photo, options: [:])) else { return "" }
+  var garment = try cutGarment(photo, person: false, pair: view == .shoes, part: .all)
+  if whole.plainBackdrop() { garment.fillInside(from: whole); garment.removeRim(of: whole.ground()) }
+  if pose > 0 || view == .hung, garment.trimmed()?.hook() == nil, garment.touchesEdge() { return "" }
+  if iron { garment = garment.ironed() }
+  guard let product = try finished(garment, view: view, hanger: hanger, clips: clips, pose: pose), product.width >= 200,
+        let image = cgImage(from: product), let png = UIImage(cgImage: image).pngData() else { return "" }
+  return "data:image/png;base64," + png.base64EncodedString()
 }
 
 /// The finished picture of a cut out garment. Clothes without a hanger are put on ours.
@@ -335,10 +349,10 @@ private func cutClothes(_ image: CGImage, area: CGRect, part: GarmentMask.Part) 
 }
 
 /// The shoes on the feet of a standing person, or nothing when they are not clearly visible.
-private func cutShoes(_ image: CGImage, figure: Figure) -> (garment: GarmentPixels, kinds: [[String: Any]])? {
+private func cutShoes(_ image: CGImage, figure: Figure) -> (garment: GarmentPixels, read: Seen)? {
   guard figure.standing, let left = figure.joints[.leftAnkle], let right = figure.joints[.rightAnkle] else { return nil }
   let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height), size = figure.box.height
-  var best: (score: Double, garment: GarmentPixels, kinds: [[String: Any]])?
+  var best: (score: Double, garment: GarmentPixels, read: Seen)?
   // The network needs to see some leg to know a shoe, but not so much that the shoe gets small. Try a few distances.
   for (margin, above) in [(0.13, 0.08), (0.15, 0.25), (0.2, 0.42)] as [(CGFloat, CGFloat)] {
     let minX = min(left.x, right.x) - margin * size, maxX = max(left.x, right.x) + margin * size
@@ -354,43 +368,43 @@ private func cutShoes(_ image: CGImage, figure: Figure) -> (garment: GarmentPixe
     // Cut off by the edge of the photo.
     if (shoes.left && area.minX <= 0) || (shoes.right && area.maxX >= whole.maxX) || (shoes.bottom && area.maxY >= whole.maxY) { continue }
     guard let garment = try? cutOut(image, area: area, outline: shoes.outline), let box = garment.bounds,
-          let kinds = try? kindsOfGarment(image, garment: garment, box: box) else { continue }
+          let read = try? readGarment(image, garment: garment, box: box) else { continue }
     var sure = 0.0
-    for kind in kinds where GarmentModels.shoes.contains(kind["kind"] as? String ?? "") { sure += (kind["confidence"] as? Double) ?? 0 }
+    for kind in read.kinds where GarmentModels.shoes.contains(kind["kind"] as? String ?? "") { sure += (kind["confidence"] as? Double) ?? 0 }
     let score = sure * Double(shoes.certainty)
-    if sure >= 0.7 && score > (best?.score ?? 0) { best = (score, garment, kinds) }
+    if sure >= 0.7 && score > (best?.score ?? 0) { best = (score, garment, read) }
   }
-  return best.map { ($0.garment, $0.kinds) }
+  return best.map { ($0.garment, $0.read) }
 }
 
 /// Every garment the person in the photo wears: a dress, or an upper and a lower garment, and shoes when they are clear.
 private func readOutfit(_ image: CGImage) throws -> [[String: Any]] {
   guard let figure = Figure(image), let worn = try? Worn(image, area: figure.area) else { return [] }
-  func piece(_ part: String, _ garment: GarmentPixels, _ kinds: [[String: Any]]) -> [String: Any]? {
+  func piece(_ part: String, _ garment: GarmentPixels, _ read: Seen) -> [String: Any]? {
     guard let box = garment.bounds, let trimmed = garment.trimmed(margin: 0),
           let png = cgImage(from: part == "shoes" ? trimmed.closingGap() : trimmed).flatMap({ UIImage(cgImage: $0).pngData() }) else { return nil }
-    return ["part": part, "image": "data:image/png;base64," + png.base64EncodedString(), "kinds": kinds, "pixels": garment.samples(24, in: box)]
+    return ["part": part, "image": "data:image/png;base64," + png.base64EncodedString(), "kinds": read.kinds, "traits": read.traits, "pixels": garment.samples(24, in: box)]
   }
-  func cut(_ part: GarmentMask.Part) -> (garment: GarmentPixels, kinds: [[String: Any]])? {
+  func cut(_ part: GarmentMask.Part) -> (garment: GarmentPixels, read: Seen)? {
     guard let garment = try? worn.cut(part, from: image), let box = garment.bounds,
-          let kinds = try? kindsOfGarment(image, garment: garment, box: box) else { return nil }
-    return (garment, kinds)
+          let read = try? readGarment(image, garment: garment, box: box) else { return nil }
+    return (garment, read)
   }
   let shoes = cutShoes(image, figure: figure)
   var found = [[String: Any]?]()
   // The kinds come most likely first.
-  if worn.hip != nil, let all = cut(.all), let first = all.kinds.first,
+  if worn.hip != nil, let all = cut(.all), let first = all.read.kinds.first,
      first["kind"] as? String == "elbise", let share = first["confidence"] as? Double, share > 0.5 {
-    found.append(piece("all", all.garment, all.kinds))
+    found.append(piece("all", all.garment, all.read))
   } else {
-    if let upper = cut(.upper) { found.append(piece("upper", upper.garment, upper.kinds)) }
+    if let upper = cut(.upper) { found.append(piece("upper", upper.garment, upper.read)) }
     // Without a knee in the picture only a strip of the lower garment would be visible.
     if worn.hip != nil, figure.joints[.leftKnee] != nil || figure.joints[.rightKnee] != nil, var lower = cut(.lower) {
       if let shoes { lower.garment.removeShoes(shoes.garment) }
-      found.append(piece("lower", lower.garment, lower.kinds))
+      found.append(piece("lower", lower.garment, lower.read))
     }
   }
-  if let shoes { found.append(piece("shoes", shoes.garment, shoes.kinds)) }
+  if let shoes { found.append(piece("shoes", shoes.garment, shoes.read)) }
   return found.compactMap { $0 }
 }
 
@@ -425,26 +439,30 @@ private func cutOut(_ image: CGImage, area: CGRect, outline: [Float]) throws -> 
   return result
 }
 
-/// What the garment inside `box` is, most likely first. Judged on the photo and, when there is one, on the cutout.
-private func kindsOfGarment(_ image: CGImage, garment: GarmentPixels?, box: CGRect) throws -> [[String: Any]] {
+/// What a garment is, most likely kind first, and what else the network sees in it: sleeves, pattern, material.
+private typealias Seen = (kinds: [[String: Any]], traits: [String: Double])
+/// Judged on the photo inside `box` and, when there is one, on the cutout.
+private func readGarment(_ image: CGImage, garment: GarmentPixels?, box: CGRect) throws -> Seen {
   let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
   let area = box.insetBy(dx: -whole.width * 0.04, dy: -whole.height * 0.04).intersection(whole).integral
   let sources: [CGImage?] = [image, garment.flatMap { cgImage(from: $0) }]
   let crops = sources.compactMap { $0?.cropping(to: area) }
-  guard !crops.isEmpty else { return [] }
+  guard !crops.isEmpty else { return ([], [:]) }
   let side = 224, scale = CGFloat(side) / max(area.width, area.height)
   let size = CGSize(width: area.width * scale, height: area.height * scale)
   let frame = CGRect(x: (CGFloat(side) - size.width) / 2, y: (CGFloat(side) - size.height) / 2, width: size.width, height: size.height)
-  var total = [Float](repeating: 0, count: GarmentModels.kinds.count)
+  var total = [Float](repeating: 0, count: GarmentModels.kinds.count), traits = [String: Double]()
   for crop in crops {
     let bytes = try drawn(crop, width: side, height: side, in: frame, paper: CGColor(srgbRed: 235 / 255, green: 232 / 255, blue: 226 / 255, alpha: 1))
     var input = [Float]()
     input.reserveCapacity(side * side * 3)
     for i in stride(from: 0, to: bytes.count, by: 4) { for k in 0..<3 { input.append(Float(bytes[i + k])) } }
-    let shares = try GarmentModels.run(.kinds, input, side: side, folder: modelFolder)
-    for i in 0..<min(total.count, shares.count) { total[i] += shares[i] / Float(crops.count) }
+    let read = GarmentModels.read(try GarmentModels.run(.kinds, input, side: side, folder: modelFolder))
+    for i in 0..<min(total.count, read.kinds.count) { total[i] += read.kinds[i] / Float(crops.count) }
+    for (name, share) in zip(GarmentModels.traits, read.traits) { traits[name, default: 0] += Double(share) / Double(crops.count) }
   }
-  return zip(GarmentModels.kinds, total).sorted { $0.1 > $1.1 }.map { ["kind": $0.0, "confidence": Double($0.1)] }
+  let kinds: [[String: Any]] = zip(GarmentModels.kinds, total).sorted { $0.1 > $1.1 }.map { ["kind": $0.0, "confidence": Double($0.1)] }
+  return (kinds, traits)
 }
 
 private var modelFolder: Bundle { Bundle(for: KombiqoCutoutModule.self) }

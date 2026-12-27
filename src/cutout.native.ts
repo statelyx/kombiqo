@@ -11,6 +11,7 @@ type CutoutModule = {
   onWhite?(image: string): Promise<string>;
   readOutfit?(image: string): Promise<OutfitPiece[]>;
   productPicture?(image: string, kind: string, hanger: string | null, clips: boolean, pose: number): Promise<string>;
+  ironPicture?(image: string, kind: string, hanger: string | null, clips: boolean, pose: number): Promise<string>;
   coverLogos?(cutout: string): Promise<string>;
   prepareForPress?(cutout: string, kind: string): Promise<{ image: string; backdrop: string }>;
   finishPress?(pressed: string, cutout: string, kind: string, hanger: string | null, clips: boolean): Promise<{ image: string; strays: number }>;
@@ -49,6 +50,13 @@ export async function productPicture(image: string, category: Category, pose?: P
   if (!pressAvailable || !native?.productPicture || (pose === undefined && showing(category) === 'hung')) return undefined;
   const { hanger, clips } = await hangerFor(category);
   return await native.productPicture(photoUri(image), showing(category), hanger, clips, pose ?? 0) || undefined;
+}
+/** The photographed garment itself with its folds ironed out on the phone, on our hanger. Undefined when somebody wears it or the photo does not suit. */
+export async function ironPicture(image: string, category: Category): Promise<string | undefined> {
+  if (!pressAvailable || !native?.ironPicture || showing(category) !== 'hung') return undefined;
+  const { hanger, clips } = await hangerFor(category);
+  for (const pose of [1, 2]) { const made = await native.ironPicture(photoUri(image), showing(category), hanger, clips, pose); if (made) return made; }
+  return undefined;
 }
 /** The cutout with its lettering painted over, for a logo that the studio refuses. Undefined when there is none. */
 export async function coverLogos(cutout: string): Promise<string | undefined> {

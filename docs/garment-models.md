@@ -27,3 +27,13 @@ Measured on 2,274 crops kept out of the training: the category (tops, bottoms, o
 ## Coat or puffer jacket
 
 `palto` was split off from `mont` on 2026-12-26: only the last layer changed, by one straight line fitted on 410 photos sorted by eye (236 coats, 174 puffers and parkas; Open Images and a public set of clothes photographed at home). On photos kept out of the fit it was right about 94% of the time; naming a garment also depends on the kinds next to it, so a coat may still be called "dış giyim" and a short wool blazer "palto". Trench coats count as `palto`. The order of `GarmentModels.kinds` must match the network's 29 outputs. After any change to a network, recompute `check/expected.json`; the build compares it with what Core ML gives on the Mac.
+
+## Groups, traits and names
+
+The first `kinds` network called our own jumpers on a hanger tees, because it had mostly seen jumpers worn. Its backbone is unchanged; the last layer now gives plain scores for the 29 old kinds, 17 groups and 18 traits (sleeves, knit, pattern, material). `GarmentModels.read` turns them into shares: the group decides most, the old answer settles the kind within it. Trained on Open Images crops with Fashionpedia-style attributes (annotations CC BY 4.0, pictures CC BY 2.0), clothing-dataset (CC0) and our own garment pictures.
+
+On 621 home photos by people whose photos were not used in training, 78 % get the right group (62 % before); jumpers 75 % (10 %), shirts 76 % (29 %). Of our 68 product pictures 65 are right when each is held out. Still weak: cardigans (27 %) and blazers in home photos (33 %).
+
+`src/garment-name.ts` builds the name: shade, pattern or cut, fabric, kind. A trait counts only above a level where it was reliable. Pleats, cargo pockets and V-necks are not recognised and are never claimed; they come from a shop's own product name. The cut of trousers is measured on the cutout (`GarmentPixels.legs`), only when nobody wears them. `colorName` stays one of the 14 colours outfits work with.
+
+Scripts: project files, `kiyafet-modeli/kazak/`.

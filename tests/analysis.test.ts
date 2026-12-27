@@ -37,8 +37,8 @@ describe('garment kinds', () => {
   });
   it('tells a coat from a puffer jacket', () => {
     const taupe = Array.from({ length: 40 }, () => [110, 98, 93, 255]).flat();
-    expect(fromEvidence({ pixels: taupe, kinds: [{ kind: 'palto', confidence: .85 }, { kind: 'mont', confidence: .08 }] })).toMatchObject({ category: 'Dış giyim', subtype: 'Palto', name: 'Kahve palto' });
-    expect(fromEvidence({ pixels: taupe, kinds: [{ kind: 'mont', confidence: .6 }, { kind: 'palto', confidence: .15 }] })).toMatchObject({ subtype: 'Mont', name: 'Kahve mont' });
+    expect(fromEvidence({ pixels: taupe, kinds: [{ kind: 'palto', confidence: .85 }, { kind: 'mont', confidence: .08 }] })).toMatchObject({ category: 'Dış giyim', subtype: 'Palto', name: 'Vizon palto' });
+    expect(fromEvidence({ pixels: taupe, kinds: [{ kind: 'mont', confidence: .6 }, { kind: 'palto', confidence: .15 }] })).toMatchObject({ subtype: 'Mont', name: 'Vizon mont' });
   });
   it('falls back to the category, and stays silent when nothing leads', () => {
     expect(fromEvidence({ pixels: grey, kinds: [{ kind: 'jean', confidence: .26 }, { kind: 'pantolon', confidence: .25 }, { kind: 'tayt', confidence: .24 }] })).toMatchObject({ category: 'Altlar', name: 'Gri alt' });

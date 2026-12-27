@@ -26,17 +26,18 @@ function useAnswer<A>(patience: number) {
 }
 
 /** The shop's own page, in sight of the person who opened it. What it publishes about the product is read once it is there. */
-export function LinkView({ ref, url, onFacts, onLoading, onFail }: LinkViewProps) {
+export function LinkView({ ref, url, pass, onPlace, onFacts, onLoading, onFail }: LinkViewProps) {
   const view = useRef<WebView>(null), place = useRef(url), page = useAnswer<PageFacts>(5000);
-  useImperativeHandle(ref, () => ({ read: () => page.ask(() => view.current?.injectJavaScript(readPage(true))) }), []);
+  useImperativeHandle(ref, () => ({ read: () => page.ask(() => view.current?.injectJavaScript(readPage(true))), back: () => view.current?.goBack(), forward: () => view.current?.goForward() }), []);
   const look = () => view.current?.injectJavaScript(readPage(false));
   return <WebView {...COMMON} ref={view} source={{ uri: url }} style={{ flex: 1, backgroundColor: C.panel }}
     // Links that would open another app stay closed.
-    onShouldStartLoadWithRequest={request => /^(https:|about:)/.test(request.url)}
+    // What a page embeds is part of it; only where the person goes is looked at.
+    onShouldStartLoadWithRequest={request => /^(https:|about:)/.test(request.url) && (request.isTopFrame === false || pass(request.url))}
     onLoadStart={() => onLoading(true)}
     onLoadEnd={() => { onLoading(false); look(); }}
     // Many shops change the product without loading a new page.
-    onNavigationStateChange={state => { if (state.url === place.current) return; place.current = state.url; if (!state.loading) look(); }}
+    onNavigationStateChange={state => { if (/^https:/.test(state.url)) onPlace(state.url, state.canGoBack, state.canGoForward); if (state.url === place.current) return; place.current = state.url; if (!state.loading) look(); }}
     onError={onFail} onContentProcessDidTerminate={onFail}
     onMessage={event => { const facts = pageFacts(message(event.nativeEvent.data)); if (facts && !page.answer(facts)) onFacts(facts); }} />;
 }
