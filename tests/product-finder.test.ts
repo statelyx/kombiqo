@@ -41,7 +41,7 @@ it('goes on when single pictures cannot be loaded, and gives up only when none c
 it('makes a full garment that has its place in the row at once', async () => {
   const product = { name: 'Basic tişört', brand: 'Zara', colorName: 'Kırmızı', category: 'Üstler' as const, subtype: 'Tişört', fabric: 'Pamuk' };
   const done = (await bringIn(product, { image: 'photo', finished: 'clean', evidence: alone, worn: false }))!;
-  expect(done).toMatchObject({ name: 'Basic tişört', brand: 'Zara', colorName: 'Kırmızı', fabric: 'Pamuk', image: 'clean', originalImage: 'photo', studio: true }); expect(onShelf(done)).toBe(true);
+  expect(done).toMatchObject({ name: 'Kırmızı basic tişört', brand: 'Zara', colorName: 'Kırmızı', fabric: 'Pamuk', image: 'clean', originalImage: 'photo', studio: true }); expect(onShelf(done)).toBe(true);
   removeBackground.mockResolvedValue('cut');
   const later = (await bringIn(product, { image: 'photo', evidence: worn, worn: true }))!;
   expect(later).toMatchObject({ image: 'cut', cutout: true, worn: true, shop: true }); expect(onShelf(later)).toBe(false);

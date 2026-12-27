@@ -9,6 +9,34 @@ enum GarmentModels {
 
   static let shoes: Set<String> = ["bot", "klasik", "sandalet", "sneaker", "topuklu"]
 
+  /// The `kinds` network gives plain scores in three parts: the 29 kinds above, these groups, and these traits. The groups were
+  /// learnt from products photographed alone as well as worn, which tells a jumper from a tee far better than the kinds do.
+  static let groups = ["tisort", "polo", "gomlek", "bluz", "triko", "hirka", "sweat", "blazer", "dis", "jean", "pantolon", "esofman", "sort", "etek", "elbise", "ayak", "sapka"]
+  static let traits = ["knit", "hood", "long", "short", "none", "turtle", "stripe", "check", "floral", "graphic", "plain", "leather", "quilt", "fur", "maxi", "mini", "denim", "loose"]
+  private static let members: [String: Set<String>] = ["dis": ["ceket", "mont", "palto"], "pantolon": ["pantolon", "tayt"], "ayak": shoes]
+
+  private static func shares(_ scores: ArraySlice<Float>) -> [Float] {
+    let top = scores.max() ?? 0, powers = scores.map { exp($0 - top) }, sum = powers.reduce(0, +)
+    return powers.map { $0 / sum }
+  }
+  /// How likely each kind and each trait is. The group decides most of it, the kind within the group is the network's old answer.
+  static func read(_ scores: [Float]) -> (kinds: [Float], traits: [Float]) {
+    let first = kinds.count, second = first + groups.count
+    guard scores.count == second + traits.count else { return ([], []) }
+    let old = shares(scores[0..<first]), seen = shares(scores[first..<second])
+    let inside: [[Int]] = groups.map { group in kinds.indices.filter { (members[group] ?? [group]).contains(kinds[$0]) } }
+    let before: [Float] = inside.map { $0.reduce(0) { $0 + old[$1] } }, known = before.reduce(0, +)
+    var mixed: [Float] = groups.indices.map { pow(seen[$0], 0.8) * pow(before[$0] + 0.02, 0.2) }
+    let sum = mixed.reduce(0, +)
+    mixed = mixed.map { $0 / sum * known }
+    var result = old
+    for group in groups.indices { for kind in inside[group] {
+      let part: Float = (old[kind] + 0.0001) / (before[group] + 0.0001 * Float(inside[group].count))
+      result[kind] = mixed[group] * part
+    } }
+    return (result, scores[second...].map { 1 / (1 + exp(-$0)) })
+  }
+
   private static var loaded = [Name: MLModel]()
   private static let lock = NSLock()
 

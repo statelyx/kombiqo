@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { analyzePhoto, onlineAnalysisAvailable } from './analysis';
 import { Analysis, fromEvidence, nameFor, PLAIN } from './analysis-domain';
 import { BRANDS } from './brands';
+import { cutIn } from './buy-advice';
 import { cutoutAvailable, cutoutHint, pressAvailable, productPicture, readOutfit, removeBackground } from './cutout';
 import { OutfitPiece, Part, partOf, plainMessage } from './cutout-domain';
 import { CATEGORIES, Category, COLORS, Fit, Garment, OCCASIONS, Occasion, STYLES, Style } from './domain';
@@ -24,11 +25,11 @@ import { readImage } from './photo-input';
 import { persistPhoto } from './photos';
 import { pressDisclosure, PressError } from './press-domain';
 import type { Found } from './product-finder';
-import { findLink, Product } from './product-link';
+import { findLink, Product, withColour } from './product-link';
 import { SelectList } from './profile';
 import { SafePage } from './safe-page';
 import { SmartAdd } from './smart-add';
-import { ironed, pressPiece, stuck, studioDay } from './studio';
+import { ironed, ironedHere, pressPiece, stuck, studioDay } from './studio';
 import { C, T, themed } from './theme';
 import { SUBTYPES } from './wardrobe-tools';
 
@@ -50,11 +51,13 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
   const [person, setPerson] = useState(!!item?.worn), [told, setTold] = useState(false), [part, setPart] = useState<Part>('auto'), [outfit, setOutfit] = useState<OutfitPiece[]>([]);
   const [stage, setStage] = useState(''), [need, setNeed] = useState<Need>(item && stuck([item]).length ? 'poor' : ''), [failed, setFailed] = useState(false), [note, setNote] = useState(''), [error, setError] = useState('');
   // The picture before and after it was ironed on request, to choose between.
-  const [pressed, setPressed] = useState<{ before: string; similar: boolean; after: string }>();
+  const [pressed, setPressed] = useState<{ before: string; similar: boolean; /** Ironed on the phone, and drawn by the studio. */ here?: string; drawn?: string }>();
   const [details, setDetails] = useState(false), [link, setLink] = useState<string | true>(), [brushOpen, setBrushOpen] = useState(false), [confirmDelete, setConfirmDelete] = useState(false);
   const busy = !!stage, isNew = original !== (item?.originalImage ?? item?.image);
   // Answers the person gave themselves are never overwritten by what the phone reads.
   const own = useRef(new Set<string>(item ? ['name', 'category', 'color', 'subtype', 'brand', 'styles', 'occasions', 'fit', 'fabric', 'weather'] : []));
+  // What the name is made of, so that it follows when the person corrects the colour or the kind.
+  const called = useRef<{ shade?: string; noun?: string }>({});
   const latest = useRef(0), asking = useRef<AbortController>(undefined), fromShop = useRef(!!item?.shop), now = useRef({ category, subtype, color: color.name, person }), scroll = useRef<ScrollView>(null);
   now.current = { category, subtype, color: color.name, person };
   useEffect(() => () => { latest.current++; asking.current?.abort(); }, []);
@@ -65,6 +68,8 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
     if (seen && !own.current.has('color')) setColor(seen);
     if (fields.brand && !own.current.has('brand')) setBrand(fields.brand);
     if (fields.name && !own.current.has('name')) setName(fields.name);
+    if (fields.fit && !own.current.has('fit')) setFit(fields.fit);
+    called.current = { shade: fields.shade ?? fields.colorName, noun: fields.noun };
     if (fields.category) { const usual = habits(fields.subtype); if (!own.current.has('styles')) setStyles(usual.styles); if (!own.current.has('occasions')) setOccasions(usual.occasions); }
     if (!own.current.has('fabric')) setFabric(previous => fields.fabric ?? usualFabric(fields.subtype) ?? previous);
     if (fields.category && !own.current.has('weather')) { const usual = usualWeather(fields.subtype); setWarmth(usual.warmth); setSeasons(usual.seasons ?? []); }
@@ -91,7 +96,11 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
       if (late()) return;
       const read = fromEvidence(evidence), fields: Analysis = { ...read, ...known }, worn = !!evidence.person;
       if (known.category && !known.subtype && known.category !== read.category) fields.subtype = undefined;
-      if (!known.name && known.category) fields.name = nameFor(fields.colorName, (fields.subtype ?? known.category).toLocaleLowerCase('tr'));
+      // A shop's word on the colour or the kind counts more than the photo, and the exact name then has to fit it.
+      if (known.colorName && known.colorName !== read.colorName) fields.shade = known.colorName;
+      if (known.category && (known.category !== read.category || (known.subtype && known.subtype !== read.subtype))) fields.noun = fields.subtype?.toLocaleLowerCase('tr') ?? PLAIN[known.category];
+      if (known.name) fields.fit = cutIn(known.name) ?? fields.fit;
+      else if (known.category) fields.name = nameFor(fields.shade ?? fields.colorName, fields.noun ?? PLAIN[known.category]);
       setPerson(worn); fill(fields);
       const kind = mine ?? fields.category;
       if (!cutoutAvailable) { setNote(cutoutHint); return; }
@@ -134,17 +143,23 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
     setNeed(''); setNote(''); setStage('Mağaza görünümü hazırlanıyor…');
     try { await press(cut, { category, subtype, colorName: color.name, worn: person, photo: fromShop.current && !person ? original : undefined }, late, true); } finally { if (!late()) setStage(''); }
   }
-  /** Irons what is shown. The picture from before stays at hand until the person has decided. */
-  async function smooth(allowed = pressAllowed) {
+  /**
+   * Irons what is shown. The phone does it on the product's own photo; only `studio`, or a photo with somebody in it, has the
+   * picture drawn anew. The picture from before stays at hand until the person has decided.
+   */
+  async function smooth(studio = false, allowed = pressAllowed) {
     const source = original ?? photo;
     if (!source || !photo || busy) return;
-    if (!allowed) { setNeed('iron'); return; }
     const turn = ++latest.current, late = () => turn !== latest.current, before = pressed?.before ?? photo, was = pressed?.similar ?? similar;
+    const piece = { category, subtype, colorName: color.name, worn: person };
     setNeed(''); setNote(''); setStage('Ütüleniyor, ürün aynı kalacak…');
     try {
-      const after = await ironed(source, { category, subtype, colorName: color.name, worn: person });
+      const here = studio ? undefined : await ironedHere(source, piece);
       if (late()) return;
-      setPressed({ before, similar: was, after }); setMade(after); setPhoto(after); setSimilar(false); setBrush([]); setFailed(false);
+      if (!here && !allowed) { setNeed('iron'); return; }
+      const after = here ?? await ironed(source, piece);
+      if (late()) return;
+      setPressed(previous => ({ ...previous, before, similar: was, ...(here ? { here } : { drawn: after }) })); setMade(after); setPhoto(after); setSimilar(false); setBrush([]); setFailed(false);
     } catch (problem) { if (!late()) setNote(plainMessage(problem, 'Şimdi ütülenemedi. Görselini değiştirmedim.')); }
     finally { if (!late()) setStage(''); }
   }
@@ -162,7 +177,7 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
     // The page already gave a finished picture and says what the product is.
     if (finished && known?.category) {
       const turn = latest.current;
-      if (!known.name) known.name = nameFor(known.colorName, (known.subtype ?? known.category).toLocaleLowerCase('tr'));
+      if (!known.name) known.name = nameFor(known.shade ?? known.colorName, known.noun ?? known.subtype?.toLocaleLowerCase('tr') ?? PLAIN[known.category]);
       setStage(''); setNeed(''); setFailed(false); setNote(''); setError(''); fill(known); setMade(finished); setPhoto(finished); void inspect(finished, () => turn !== latest.current); return;
     }
     // A mirror photo of a whole outfit: offer every garment in it. An existing piece only gets a new photo.
@@ -200,7 +215,9 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
   function takeProduct(image: string, product: Product, found?: Found) {
     setLink(undefined);
     const read = found && fromEvidence(found.evidence), same = !!read?.category && read.category === product.category;
-    void start(found?.image ?? image, { category: product.category, subtype: product.category && product.subtype && SUBTYPES[product.category].includes(product.subtype) ? product.subtype : same ? read.subtype : undefined, colorName: product.colorName ?? read?.colorName, brand: product.brand, name: product.name, fabric: product.fabric }, true, found?.finished);
+    const shade = product.shade ?? (!product.colorName || product.colorName === read?.colorName ? read?.shade : product.colorName);
+    void start(found?.image ?? image, { category: product.category, subtype: product.category && product.subtype && SUBTYPES[product.category].includes(product.subtype) ? product.subtype : same ? read.subtype : undefined, colorName: product.colorName ?? read?.colorName, brand: product.brand, name: product.name && withColour(product.name, shade), fabric: product.fabric ?? (same ? read.fabric : undefined), fit: cutIn(product.name) ?? (same ? read.fit : undefined),
+      shade, noun: same && (!product.subtype || product.subtype === read.subtype) ? read.noun : undefined }, true, found?.finished);
   }
   const studio = !!photo && photo === made;
   const preview: Garment = { id: 'preview', brand: brand || undefined, name: name || 'Yeni parça', category, color: color.hex, colorName: color.name, fit, styles, occasions, image: photo, cutout: !!photo && (photo === cut || studio), studio, shop: fromShop.current || undefined, similar: studio && similar, worn: person, subtype: SUBTYPES[category].includes(subtype) ? subtype : undefined, collection, coverage, backdrop, brush, secondImage: second.image, secondOriginal: second.original, secondCutout: second.cutout, preferredAngle: second.angle, art: item?.art, laundry, warmth, seasons, rainReady, fabric: fabric || undefined, lastWorn: item?.lastWorn, wearCount: item?.wearCount, washedAt: item?.laundry && !laundry ? item.wearCount ?? 0 : item?.washedAt, addedAt: item?.addedAt, restUntil: item?.restUntil,
@@ -224,9 +241,13 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
     try { const image = await removeBackground(second.original ?? second.image!); setSecond(previous => ({ ...previous, image, cutout: true, angle: 'second' })); }
     catch { setError('İkinci açı temizlenemedi; orijinal korundu.'); } finally { setStage(''); }
   }
-  const chooseKind = (value: Category) => { own.current.add('category'); setCategory(value); if (!SUBTYPES[value].includes(subtype)) setSubtype(''); if (!own.current.has('name')) setName(nameFor(color.name, value === category && subtype ? subtype.toLocaleLowerCase('tr') : PLAIN[value])); };
+  const chooseKind = (value: Category) => { own.current.add('category'); setCategory(value); if (!SUBTYPES[value].includes(subtype)) setSubtype(''); if (value !== category) rename({ noun: PLAIN[value] }); };
+  function rename(change: { shade?: string; noun?: string }) {
+    called.current = { ...called.current, ...change };
+    if (!own.current.has('name')) setName(nameFor(called.current.shade ?? color.name, called.current.noun ?? (subtype ? subtype.toLocaleLowerCase('tr') : PLAIN[category])));
+  }
   const sources = <View style={{ gap: 10 }}>
-    <View style={s.pair}><Source icon="images-outline" label="Galeriden seç" onPress={() => { void pick(); }} disabled={busy} />{Platform.OS !== 'web' && <Source icon="camera-outline" label="Fotoğraf çek" onPress={() => { void pick(true); }} disabled={busy} />}{linkAvailable && <Source icon="link-outline" label="Ürün linki" onPress={() => setLink(true)} disabled={busy} />}</View>
+    <View style={s.pair}><Source icon="images-outline" label="Galeriden seç" onPress={() => { void pick(); }} disabled={busy} />{Platform.OS !== 'web' && <Source icon="camera-outline" label="Fotoğraf çek" onPress={() => { void pick(true); }} disabled={busy} />}{linkAvailable && <Source icon="storefront-outline" label="Mağazada gez" onPress={() => setLink(true)} disabled={busy} />}</View>
     <PasteButton onPaste={pasted => { void paste(pasted); }} disabled={busy} />
   </View>;
   const complaint = !!error && <Text accessibilityLiveRegion="polite" style={s.error}>{error}</Text>;
@@ -246,10 +267,10 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
         </View>
         {outfit.length > 0 && !busy ? <><OutfitPick pieces={outfit} onAdd={addOutfit} onSingle={() => { setOutfit([]); if (original) void prepare(original, 'auto'); }} />{complaint}</> : <>
           {!busy && need === 'allow' && <View style={s.panel}><Text style={p.lineTitle}>Mağaza görünümü hazırlansın mı?</Text><Text style={p.muted}>{pressDisclosure} Görsel yapay zekâ ile hazırlanır; küçük ayrıntılarda fark olabilir.</Text><Big label="İzin ver ve hazırla" icon="sparkles-outline" onPress={() => { onPressAllowed(true); void goOn(); }} /></View>}
-          {!busy && need === 'iron' && <View style={s.panel}><Text style={p.lineTitle}>Ütülensin mi?</Text><Text style={p.muted}>{pressDisclosure} Sonuç ürünün aynısı değilse kullanılmaz.</Text><Big label="İzin ver ve ütüle" icon="sparkles-outline" onPress={() => { onPressAllowed(true); void smooth(true); }} /></View>}
+          {!busy && need === 'iron' && <View style={s.panel}><Text style={p.lineTitle}>Ütülensin mi?</Text><Text style={p.muted}>{pressDisclosure} Sonuç ürünün aynısı değilse kullanılmaz.</Text><Big label="İzin ver ve ütüle" icon="sparkles-outline" onPress={() => { onPressAllowed(true); void smooth(true, true); }} /></View>}
           {!busy && !!photo && !!original && pressAvailable && !need && !outfit.length && partOf(category) !== 'object' && (pressed
-            ? <View style={{ marginTop: 14, gap: 8 }}><View accessibilityRole="radiogroup" accessibilityLabel="Askıda görünecek görsel" style={[s.wrap, { justifyContent: 'center' }]}><Chip label="Ütülü" selected={photo === pressed.after} onPress={() => { setMade(pressed.after); setPhoto(pressed.after); setSimilar(false); setBrush([]); }} /><Chip label="Ütüsüz" selected={photo === pressed.before} onPress={() => { if (pressed.before !== cut) setMade(pressed.before); setPhoto(pressed.before); setSimilar(pressed.similar); setBrush([]); }} /></View><Text style={[p.muted, { textAlign: 'center' }]}>Karşılaştır, beğendiğini kaydet.</Text></View>
-            : <View style={{ marginTop: 14 }}><Big secondary label="Ütüle" icon="sparkles-outline" onPress={() => { void smooth(); }} /><Text style={[p.muted, { textAlign: 'center', marginTop: 8 }]}>Kırışıkları giderir, ürün aynı kalır. Sonra ütüsüz hâline dönebilirsin.</Text></View>)}
+            ? <View style={{ marginTop: 14, gap: 8 }}><View accessibilityRole="radiogroup" accessibilityLabel="Askıda görünecek görsel" style={[s.wrap, { justifyContent: 'center' }]}>{([['Ütülü', pressed.here], [pressed.here ? 'Stüdyo ütüsü' : 'Ütülü', pressed.drawn]] as const).map(([label, picture]) => picture && <Chip key={label} label={label} selected={photo === picture} onPress={() => { setMade(picture); setPhoto(picture); setSimilar(false); setBrush([]); }} />)}<Chip label="Ütüsüz" selected={photo === pressed.before} onPress={() => { if (pressed.before !== cut) setMade(pressed.before); setPhoto(pressed.before); setSimilar(pressed.similar); setBrush([]); }} /></View><Text style={[p.muted, { textAlign: 'center' }]}>Karşılaştır, beğendiğini kaydet.</Text>{!pressed.drawn && <Pressable accessibilityRole="button" onPress={() => { void smooth(true); }} style={[s.more, { justifyContent: 'center' }]}><Text style={p.link}>Hâlâ çok kırışıksa stüdyoda ütüle</Text></Pressable>}{!!pressed.drawn && <Text style={[p.muted, { textAlign: 'center' }]}>Stüdyo ütüsü yapay zekâ ile yeniden çizilir; küçük ayrıntılarda fark olabilir.</Text>}</View>
+            : <View style={{ marginTop: 14 }}><Big secondary label="Ütüle" icon="sparkles-outline" onPress={() => { void smooth(); }} /><Text style={[p.muted, { textAlign: 'center', marginTop: 8 }]}>Kendi fotoğrafındaki kat izlerini yumuşatır; dokusu, yazısı ve rengi aynı kalır.</Text></View>)}
           {!busy && need === 'kind' && <View style={s.panel}><Text style={p.lineTitle}>Bunun ne olduğunu seçemedim</Text><Text style={p.muted}>Türünü seç, gerisini ben hazırlayayım. Fotoğraf net değilse ürünün mağaza sitesindeki görselini de ekleyebilirsin.</Text><View style={s.wrap}>{CATEGORIES.map(value => <Chip key={value} label={value} selected={own.current.has('category') && category === value} onPress={() => chooseKind(value)} />)}</View>{pressAvailable && <Big label="Hazırla" icon="sparkles-outline" disabled={!own.current.has('category')} onPress={() => { if (original) void prepare(original, part); }} />}</View>}
           {!busy && problem && <View accessibilityLiveRegion="polite" style={s.panel}><Text style={p.lineTitle}>Daha net bir görsel gerekiyor</Text><Text style={p.text}>Ürününün net görünmesi ve iyi kombinlenebilmesi için, ürünün internet mağazasındaki stüdyo çekim görselini eklemeni rica ediyoruz.</Text><Text style={p.muted}>Mağazada veya Google’da görselin üzerine basılı tut, Kopyala de, sonra Yapıştır’a dokun.</Text>{sources}{!!note && <Text style={p.muted}>{note}</Text>}</View>}
           {!busy && need === 'later' && <View style={s.tip}><Ionicons name="time-outline" size={20} color={C.green} /><Text style={[p.muted, { flex: 1 }]}>{note}</Text></View>}
@@ -264,9 +285,9 @@ export function GarmentEditor({ item, online, onOnline, pressAllowed, onPressAll
           {problem && !busy && !details && <Pressable accessibilityRole="button" onPress={() => setDetails(true)} style={s.more}><Text style={p.lineTitle}>Ayrıntılar</Text><Ionicons name="chevron-down" size={18} color={C.muted} /></Pressable>}
           {details && !busy && <>
             <Text style={p.label}>Kategori</Text><View style={s.wrap}>{CATEGORIES.map(value => <Chip key={value} label={value} selected={category === value} onPress={() => chooseKind(value)} />)}</View>
-            <Text style={p.label}>Ana renk · {color.name}</Text><View style={s.wrap}>{COLORS.map(value => <Pressable key={value.name} accessibilityRole="button" accessibilityLabel={value.name} accessibilityState={{ selected: color.name === value.name }} onPress={() => { own.current.add('color'); setColor(value); }} style={[s.color, { backgroundColor: value.hex }, color.name === value.name && { borderColor: C.coral, borderWidth: 3 }]} />)}</View>
+            <Text style={p.label}>Ana renk · {color.name}</Text><View style={s.wrap}>{COLORS.map(value => <Pressable key={value.name} accessibilityRole="button" accessibilityLabel={value.name} accessibilityState={{ selected: color.name === value.name }} onPress={() => { own.current.add('color'); setColor(value); rename({ shade: value.name }); }} style={[s.color, { backgroundColor: value.hex }, color.name === value.name && { borderColor: C.coral, borderWidth: 3 }]} />)}</View>
             <View style={{ marginTop: 14 }}>
-              <SelectList row label="Ürün türü" options={SUBTYPES[category]} values={SUBTYPES[category].includes(subtype) ? [subtype] : []} onChange={([value]) => { own.current.add('subtype'); setSubtype(value ?? ''); }} />
+              <SelectList row label="Ürün türü" options={SUBTYPES[category]} values={SUBTYPES[category].includes(subtype) ? [subtype] : []} onChange={([value]) => { own.current.add('subtype'); setSubtype(value ?? ''); rename({ noun: value?.toLocaleLowerCase('tr') ?? PLAIN[category] }); }} />
               <SelectList row label="Marka" options={BRANDS} values={brand ? [brand] : []} custom onChange={([value]) => { own.current.add('brand'); setBrand(value ?? ''); }} />
               <SelectList row label="Tarz" options={STYLES} values={styles} multiple least={1} onChange={value => { own.current.add('styles'); setStyles(value as Style[]); }} />
               <SelectList row label="Nerede giyersin" options={OCCASIONS} values={occasions} multiple least={1} onChange={value => { own.current.add('occasions'); setOccasions(value as Occasion[]); }} />

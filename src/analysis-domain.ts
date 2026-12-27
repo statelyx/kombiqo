@@ -1,9 +1,10 @@
 import { OutfitPiece, WORN } from './cutout-domain';
+import { describe, Kind, shadeOf, Traits } from './garment-name';
 import { habits } from './habits';
 import { CATEGORIES, COLORS, STYLES, OCCASIONS, Category, Garment, Style, Occasion, Fit } from './domain';
 
-export type Analysis = { category?: Category; colorName?: string; brand?: string; styles?: Style[]; occasions?: Occasion[]; fit?: Fit; name?: string; subtype?: string; fabric?: string };
-export type Evidence = { labels?: { label: string; confidence: number }[]; text?: string[]; pixels?: number[]; kinds?: { kind: string; confidence: number }[]; person?: boolean };
+export type Analysis = { category?: Category; colorName?: string; brand?: string; styles?: Style[]; occasions?: Occasion[]; fit?: Fit; name?: string; subtype?: string; fabric?: string; /** The exact shade and what the piece is called without it: "Hardal", "çizgili triko". */ shade?: string; noun?: string };
+export type Evidence = { labels?: { label: string; confidence: number }[]; text?: string[]; pixels?: number[]; kinds?: { kind: string; confidence: number }[]; person?: boolean; traits?: Traits; /** Width of trousers at the knee and the hem, as shares of the hips. */ legs?: number[] };
 const brands = ['Adidas', 'Bershka', 'Beymen', 'Columbia', 'DeFacto', 'Diesel', 'H&M', 'Koton', 'Lacoste', 'LC Waikiki', 'Mango', 'Massimo Dutti', 'New Balance', 'Nike', 'Puma', 'Reebok', 'Skechers', 'Stradivarius', 'The North Face', 'Tommy Hilfiger', 'Under Armour', 'Vakko', 'Zara'];
 const norm = (s: string) => s.normalize('NFKC').toLocaleLowerCase('en').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
@@ -21,9 +22,9 @@ export function sanitizeAnalysis(value: unknown): Analysis {
   return out;
 }
 
-// The garment's middle tone, named by hue. Folds in shadow, highlights and small prints fall outside the middle.
+// The garment's middle tone. Folds in shadow, highlights and small prints fall outside the middle.
 // A shoe is named after its upper: a pale sole, stripe or laces do not count while a good part of it has another colour.
-export function dominantColor(pixels: number[], shoe = false): string | undefined {
+function middleTone(pixels: number[], shoe: boolean): number[] | undefined {
   let seen: number[][] = [];
   for (let i = 0; i + 3 < pixels.length; i += 4) {
     const [r, g, b, a] = pixels.slice(i, i + 4);
@@ -37,14 +38,19 @@ export function dominantColor(pixels: number[], shoe = false): string | undefine
   const light = ([r, g, b]: number[]) => r * .3 + g * .59 + b * .11;
   seen.sort((a, b) => light(a) - light(b));
   const kept = seen.slice(Math.floor(seen.length * .25), Math.max(Math.floor(seen.length * .25) + 1, Math.ceil(seen.length * .9)));
-  const [r, g, b] = [0, 1, 2].map(k => kept.map(pixel => pixel[k]).sort((x, y) => x - y)[Math.floor(kept.length / 2)]);
+  return [0, 1, 2].map(k => kept.map(pixel => pixel[k]).sort((x, y) => x - y)[Math.floor(kept.length / 2)]);
+}
+/** One of the wardrobe's colours, by hue. Outfits, filters and counts work with these; the name of a piece gives its exact shade. */
+export function dominantColor(pixels: number[], shoe = false): string | undefined { const tone = middleTone(pixels, shoe); return tone && baseColour(tone); }
+function baseColour([r, g, b]: number[]): string {
   const high = Math.max(r, g, b), low = Math.min(r, g, b), span = high - low, rich = high ? span / high : 0;
   const hue = !span ? 0 : ((high === r ? (g - b) / span : high === g ? 2 + (b - r) / span : 4 + (r - g) / span) * 60 + 360) % 360;
   const blue = hue >= 170 && hue < 262;
   if (blue && high < 105 && rich > .22) return 'Lacivert';
-  if (high < 62 || (high < 85 && rich < .2)) return 'Siyah';
-  if (low > 222 && rich < .07) return 'Beyaz';
-  if (rich < .1) return high > 205 ? (r > b + 6 ? 'Ekru' : 'Beyaz') : 'Gri';
+  if (high < 62 || (high < 78 && rich < .2)) return 'Siyah';
+  if (low > 222 && rich < .07 && r <= b + 10) return 'Beyaz';
+  // White in the shade keeps no colour; a pale grey knit leans to blue.
+  if (rich < .1) return high > (b > r + 8 ? 225 : 205) ? (r > b + 6 ? 'Ekru' : 'Beyaz') : 'Gri';
   if (hue >= 18 && hue < 66 && high > 175 && rich < .32) return 'Ekru';
   if (blue) return 'Mavi';
   // Dark yellow is what people call olive.
@@ -83,6 +89,12 @@ export function looksLike(category: Category, evidence: Evidence): boolean {
   const upper: Category[] = ['Üstler', 'Dış giyim', 'Elbiseler'], near = upper.includes(category) ? upper : [category];
   return evidence.kinds.reduce((sum, entry) => sum + (near.includes(KINDS[entry.kind]?.[0]) && Number.isFinite(entry.confidence) ? entry.confidence : 0), 0) >= .5;
 }
+/** The colour, its exact shade, and what the piece is called. */
+function details(pixels: number[] | undefined, kind: Kind & { category: Category }, traits?: Traits, legs?: number[], text: string[] = []) {
+  const tone = middleTone(pixels ?? [], kind.category === 'Ayakkabılar'), colorName = tone && baseColour(tone), exact = describe(kind, traits, legs, text.some(line => line.replace(/[^\p{L}]/gu, '').length > 1));
+  const shade = colorName && (exact.mixed ? colorName : shadeOf(colorName, tone));
+  return { colorName, shade, noun: exact.noun, subtype: exact.subtype, fabric: exact.fabric, fit: exact.fit, name: nameFor(shade, exact.noun) };
+}
 export const nameFor = (colorName: string | undefined, noun: string) => { const text = colorName ? `${colorName} ${noun}` : noun; return text.charAt(0).toLocaleUpperCase('tr') + text.slice(1); };
 
 export function fromEvidence(e: Evidence): Analysis {
@@ -95,10 +107,9 @@ export function fromEvidence(e: Evidence): Analysis {
   const text = ' ' + norm((e.text ?? []).join(' ')) + ' ';
   out.brand = brands.find(brand => text.includes(' ' + norm(brand) + ' '));
   const kind = fromKinds(e.kinds ?? []);
-  out.colorName = dominantColor(e.pixels ?? [], (kind?.category ?? out.category) === 'Ayakkabılar');
-  if (kind) { out.category = kind.category; out.subtype = kind.subtype; }
-  if (out.category) out.name = nameFor(out.colorName, kind?.noun ?? PLAIN[out.category]);
-  return out;
+  const category = kind?.category ?? out.category;
+  if (!category) { out.colorName = dominantColor(e.pixels ?? []); return out; }
+  return { ...out, category, ...details(e.pixels, { noun: PLAIN[category], ...kind, category }, e.traits, e.legs, e.text) };
 }
 
 /**
@@ -110,9 +121,9 @@ export function fromPiece(piece: OutfitPiece): Garment & { sure: boolean } {
   const kinds = (piece.kinds ?? []).filter(entry => allowed.includes(KINDS[entry.kind]?.[0]) && Number.isFinite(entry.confidence));
   const total = kinds.reduce((sum, entry) => sum + entry.confidence, 0);
   const found = total > 0 ? fromKinds(kinds.map(entry => ({ ...entry, confidence: entry.confidence / total }))) : undefined;
-  const category = found?.category ?? allowed[0], colorName = dominantColor(piece.pixels ?? [], category === 'Ayakkabılar');
+  const category = found?.category ?? allowed[0], { colorName, name, subtype, fabric } = details(piece.pixels, { noun: PLAIN[category], ...found, category }, piece.traits);
   const color = COLORS.find(entry => entry.name === colorName) ?? COLORS[0];
-  return { id: '', name: nameFor(colorName, found?.noun ?? PLAIN[category]), category, subtype: found?.subtype, color: color.hex, colorName: color.name, fit: 'Düz', ...habits(found?.subtype), image: piece.image, cutout: true, worn: true, sure: total >= .35 };
+  return { id: '', name, category, subtype, ...(fabric && { fabric }), color: color.hex, colorName: color.name, fit: 'Düz', ...habits(subtype), image: piece.image, cutout: true, worn: true, sure: total >= .35 };
 }
 
 export function hasAnalysis(a: Analysis) { return Object.values(a).some(v => v !== undefined && (!Array.isArray(v) || v.length > 0)); }

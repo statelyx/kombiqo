@@ -58,6 +58,10 @@ Eklenen parça hemen askıda kendi grubunun sonunda yerini alır, ama ham kesim 
 
 Durum (25 Aralık 2026): buluttaki tarayıcıda Boyner’in bir ürün sayfası bir kez okundu, sonraki denemeler reddedildi; Zara reddetti; Mavi yurt dışı sitesine yönlendirdi. Üçü de gerçek iPhone’da henüz denenmedi.
 
+### Mağaza tarayıcısı
+
+"Mağazada gez" ürün linki istemez: mağaza listesi, adres ve arama kutusu, geri/ileri ve Google vardır. Kurallar `src/shop-browser.ts` içinde. Bilinen mağazalar hemen açılır; tanınmayan site önce örtülü yüklenir ve yalnızca bir şey satıyorsa (`sells`: sepet ve fiyat ya da ürün verisi) gösterilir. Google aramaları her zaman mağazalarla sınırlanır (`searchFor`) ve güvenli arama açıktır. Böylece tarayıcı bütün internete açılmaz; Apple bütün internete açılan tarayıcıya 16+ yaş sınırı verir, uygulama 13+. Bu sınırları kaldıran, App Store Connect'teki "Unrestricted Web Access" yanıtını da değiştirmelidir. Amazon kapalıdır.
+
 ## İnternetten aldıklarım
 
 `src/shop-import.tsx`: kişi mağazayı seçer, mağazanın kendi sayfasında giriş yapar, siparişlerini açar ve düğmeye dokunur. `READ_ORDERS` (`src/order-read.ts`) yalnızca o an açık sayfadaki görselleri ve yanlarındaki yazıları okur; bir şeye tıklamaz, başka sayfa açmaz. `readPurchases` kıyafetleri ayıklar; adres, fiyat ve sipariş numarası atılır. Kişi seçer, telefon görselleri indirir (`largerPictures` önce büyüğünü dener), adı okunamayan parçanın türünü telefondaki ağ bulur. Parçalar gardıroba girer, mağaza görünümleri sırayla hazırlanır.
@@ -68,6 +72,8 @@ Durum (25 Aralık 2026): buluttaki tarayıcıda Boyner’in bir ürün sayfası 
 - Gerçek bir hesapla henüz denenmedi. Okuyucu üç örnek sayfa düzeninde sınandı.
 
 ## Ütüle
+
+İlk dokunuş telefonda ütüler (`ironPicture`, Swift'te `GarmentPixels.ironed`): ürünün kendi fotoğrafındaki kat gölgeleri azaltılır, bundan ince olan doku ile daha belirgin olan yazı ve dikişe dokunulmaz. Hiçbir piksel yeniden çizilmez, internet ve günlük hak gerekmez. Çok buruşuk ürünü düzleştiremez; onun için "stüdyoda ütüle" vardır, aşağıda anlatılan o yoldur. Stüdyo renkleri artık ton ton geri çekilir (`lockColour`): koyu gri zemini laciverte çevirdiği görülmüştü.
 
 “Ütüle”, kullanıcının izniyle kesilmiş ve en çok 511 piksele küçültülmüş parçayı düz bir fon üzerinde `kombiqo-studio` Worker’ına (`server/studio.mjs`) gönderir; türü ve rengi de gider. Worker görseli Cloudflare Workers AI üzerindeki FLUX.2 klein 4B modeline iletir ve saklamaz. Fon silme, rengi fotoğrafa sabitleme, denetim ve kırpma telefonda yapılır (`GarmentPixels.swift`).
 
