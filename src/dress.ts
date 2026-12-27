@@ -85,9 +85,14 @@ export function dress(worn: Worn[], beside = false): Figure {
     if (!legs) hem = Math.max(hem, window ? window.top + window.tall : place.top + place.tall);
   };
   if (robe) {
-    const place = box(robe.cloth, 1, covered ? below(robe.cloth, 1, .05) : 0), half = Math.min(1.3, place.tall * .6);
-    // Its skirt is free, its sleeves are inside the jacket's.
-    if (covered) { put(robe, robe.cloth, place, '-upper', { left: -INSIDE, top: place.top, wide: 2 * INSIDE, tall: half }); put(robe, robe.cloth, place, '', { ...place, top: place.top + half - .01, tall: place.tall - half + .01 }); } else put(robe, robe.cloth, place);
+    const place = box(robe.cloth, 1, covered ? below(robe.cloth, 1, .05) : 0), half = Math.min(Math.max(1.3, openShirt ? 0 : hemOfJacket - .35 - place.top), place.tall * .85);
+    // Its skirt is free, its sleeves are inside the jacket's as far down as they reach.
+    if (covered) {
+      const free = Math.max(half, Math.min(place.tall, robe.cloth.sleeves ?? 0) + .02);
+      put(robe, robe.cloth, place, '-upper', { left: -INSIDE, top: place.top, wide: 2 * INSIDE, tall: half });
+      if (free > half) put(robe, robe.cloth, place, '-middle', { left: -INSIDE - .15, top: place.top + half - .01, wide: 2 * INSIDE + .3, tall: free - half + .01 });
+      if (free < place.tall) put(robe, robe.cloth, place, '', { ...place, top: place.top + free - .01, tall: place.tall - free + .01 });
+    } else put(robe, robe.cloth, place);
     spot(robe, place); hem = place.top + place.tall;
   }
   const wearOpenShirt = () => {

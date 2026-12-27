@@ -52,3 +52,11 @@ it('never dresses a picture that could not be made ready: the drawing of its kin
   await prepareWorn(own);
   expect(wornAs(own)).toEqual({ item: own, cloth: WORN.triko, tint: own.color });
 });
+it('hides the sleeves of a dress under a jacket and leaves its skirt whole', () => {
+  const boot = one('Ayakkabılar', 'chelsea-siyah', 'Chelsea bot'), parts = (dressed: string) => dress([one('Dış giyim', 'ceket-suet', 'Ceket'), one('Elbiseler', dressed, 'Elbise'), boot].map(wornAs)).layers.filter(layer => layer.item.category === 'Elbiseler');
+  const [upper, middle, skirt] = parts('elbise-triko');
+  for (const layer of [upper, middle]) expect(layer.window!.wide).toBeLessThan(1.25);
+  expect(middle.window!.top + middle.window!.tall).toBeGreaterThan(upper.top + WORN['elbise-triko'].sleeves!);
+  expect(skirt.window!.wide).toBeCloseTo(WORN['elbise-triko'].wide, 2);
+  expect(parts('elbise-beyaz')).toHaveLength(2);
+});
