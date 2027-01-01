@@ -67,4 +67,6 @@ export const SMALL: Record<string, number> = {
   'canta-suet': require('../assets/garments/small/canta-suet.png'),
   'cizme-kahve': require('../assets/garments/small/cizme-kahve.png'),
   'sandalet-bantli': require('../assets/garments/small/sandalet-bantli.png'),
+  'kosu-bej': require('../assets/garments/small/kosu-bej.png'),
+  'sandalet-kahve': require('../assets/garments/small/sandalet-kahve.png'),
 };

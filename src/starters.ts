@@ -69,6 +69,8 @@ export const STARTERS: Record<string, number> = {
   'canta-suet': require('../assets/garments/canta-suet.png'),
   'cizme-kahve': require('../assets/garments/cizme-kahve.png'),
   'sandalet-bantli': require('../assets/garments/sandalet-bantli.png'),
+  'kosu-bej': require('../assets/garments/kosu-bej.png'),
+  'sandalet-kahve': require('../assets/garments/sandalet-kahve.png'),
 };
 /** The bundled picture of a sample piece. A photo the person added themselves always comes first. */
 export const starterFor = (item: Pick<Garment, 'art' | 'image'>): number | undefined => !item.image && item.art ? STARTERS[item.art] : undefined;
