@@ -1,0 +1,20 @@
+# Asks Apple how the newest TestFlight builds stand. Changes nothing, needs no Mac.
+name: TestFlight state
+on:
+  push:
+    branches: [claude/project-thread-n7xdsd]
+    paths: [ci/ask-github.txt]
+permissions:
+  contents: read
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - run: node scripts/testflight-state.mjs
+        env:
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}

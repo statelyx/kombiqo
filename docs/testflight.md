@@ -20,6 +20,7 @@
 ## İki yol: GitHub ve yedeği Codemagic (26 Aralık 2026'dan beri)
 
 - Önce GitHub: `ci/testflight.txt` dosyasını değiştir. Depo herkese açık kaldıkça dakika sınırı yok.
+- Apple'daki durumu sormak için `ci/ask-github.txt` dosyasını değiştir; yanıt "TestFlight state" işinin notlarında çıkar.
 - GitHub "The job was not acquired" derse Mac sırası uzundur: `ci/testflight.txt` sonuna tek başına `intel` satırı ekle. Intel Mac daha yavaştır (derleme 20 dakika kadar), ama sırası ayrıdır. Sonraki sürümde satırı kaldır.
 - GitHub derleyemezse Codemagic: `ci/codemagic.txt` dosyasını değiştir. Ayda 250 ücretsiz dakika, ayın 1'inde yenilenir.
 - Bir sürüm için yalnızca bir dosya değişir. Derleme numarası iki yolda da `scripts/build-number.sh` ile verilir ve hep artar.
