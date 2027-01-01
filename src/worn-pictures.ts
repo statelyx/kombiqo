@@ -85,4 +85,6 @@ export const WORN: Record<string, Cloth> = {
   'loafer-bordo': { source: require('../assets/garments/worn/loafer-bordo.png'), wide: 1.0, tall: 0.534, axis: 0.5, edge: 0.061 },
   'cizme-kahve': { source: require('../assets/garments/worn/cizme-kahve.png'), wide: 1.0, tall: 0.877, axis: 0.5, edge: 0.061 },
   'sandalet-bantli': { source: require('../assets/garments/worn/sandalet-bantli.png'), wide: 1.0, tall: 0.561, axis: 0.5, edge: 0.061 },
+  'kosu-bej': { source: require('../assets/garments/worn/kosu-bej.png'), wide: 1.0, tall: 0.495, axis: 0.5, edge: 0.061 },
+  'sandalet-kahve': { source: require('../assets/garments/worn/sandalet-kahve.png'), wide: 1.0, tall: 0.412, axis: 0.5, edge: 0.061 },
 };
